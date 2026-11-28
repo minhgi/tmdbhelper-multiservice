@@ -1,3 +1,6 @@
+v7.5.53
+- Changed: on a new install the watch services (Trakt, MDBList, Simkl, WeTrakr) start switched off; switch one on in Settings, Accounts, to sign in. An upgraded install is not changed.
+
 v7.5.52
 - Changed: new defaults for Cross-Service Sync, for a new install and for any option you never changed: "Run when something changes" is Off (it was On), "Removals" is Log only (it was Watchlist and collection), and "MDBList and Simkl resume points" is Log only (it was On). Values you already chose are kept. Log only writes what would be done to the log and changes nothing on the other services.
 

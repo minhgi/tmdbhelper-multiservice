@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.52 — Complete Features & Functions Guide
+# TMDb Helper 7.5.53 — Complete Features & Functions Guide
 
-**Version:** 7.5.52 (Enhanced Fork — Personal Build)
+**Version:** 7.5.53 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -15,11 +15,11 @@
 4. [Navigation & Menus](#4-navigation--menus)
 5. [Anime and Asian Cinema & TV](#5-anime-and-asian-cinema--tv)
 6. [Calendars](#6-calendars)
-7. [Progress Menus (Trakt, MDBList, Simkl)](#7-progress-menus-trakt-mdblist-simkl)
+7. [Progress Menus (Trakt, MDBList, Simkl, WeTrakr)](#7-progress-menus-trakt-mdblist-simkl-wetrakr)
 8. [Playing Things — Players](#8-playing-things--players)
 9. [Item Context Menu](#9-item-context-menu)
 10. [Widgets & Skins](#10-widgets--skins)
-11. [Trakt, MDBList and Simkl Integration](#11-trakt-mdblist-and-simkl-integration)
+11. [Trakt, MDBList, Simkl and WeTrakr Integration](#11-trakt-mdblist-simkl-and-wetrakr-integration)
 12. [Cross-Service Sync](#12-cross-service-sync)
 13. [Kodi Library Integration](#13-kodi-library-integration)
 14. [Tools & Maintenance](#14-tools--maintenance)
@@ -31,14 +31,14 @@
 
 ## 1. What Is TMDb Helper?
 
-TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on TMDb, Trakt, MDBList, Simkl, TVDb and AniList into movie, TV show, person and list menus, and it can hand any title to a *player* add-on (Seren, Prism, Red Light, Fen Light, Otaku Testing, Umbrella, POV and others) to play it. It does not host or find streams itself.
+TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on TMDb, Trakt, MDBList, Simkl, WeTrakr, TVDb and AniList into movie, TV show, person and list menus, and it can hand any title to a *player* add-on (Seren, Prism, Red Light, Fen Light, Otaku Testing, Umbrella, POV and others) to play it. It does not host or find streams itself.
 
 **Core concept:** Browse a list or calendar → select a title → TMDb Helper asks your chosen player add-on to play it → your watching is recorded to the accounts you connected.
 
 **What this fork adds to the stock add-on:**
 
-- **MDBList and Simkl** next to Trakt: sign-in, watched marks, resume points, scrobbling, context-menu actions and menus.
-- **Cross-Service Sync** between Trakt, MDBList and Simkl.
+- **MDBList, Simkl and WeTrakr** next to Trakt: sign-in, watched marks, resume points, scrobbling, context-menu actions and menus.
+- **Cross-Service Sync** between Trakt, MDBList, Simkl and WeTrakr (any two).
 - **Native Anime and Asian Cinema & TV** menus (no Otaku add-on needed).
 - **Calendars:** a Seren-style month poster grid for movies and a scrollable one-day show page for TV.
 - **Progress menus** for each service, split into everything / movies and TV shows / anime / Asian.
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.52_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.53_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -55,13 +55,13 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 | Kodi | 20 (Nexus) or newer (the add-on asks for Python API 3.0.1); tested on Kodi 22 |
 | Add-on dependencies | `script.module.jurialmunkey`, `script.module.infotagger` (hosted in the repository), plus `requests`, `pil`, `addon.signals`, `beautifulsoup4` from Kodi's own repository |
 | To play titles | A player add-on, and a player file for it (see section 8) |
-| Optional | Trakt, MDBList and Simkl accounts; OMDb, fanart.tv and TVDb keys |
+| Optional | Trakt, MDBList, Simkl and WeTrakr accounts; OMDb, fanart.tv and TVDb keys |
 
 ---
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.52. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.53. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -198,7 +198,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.5
 - **Simkl options on an episode show their menu** (7.0.29). A Simkl episode has just one action, and picking Simkl from the episode's context menu used to run it at once, marking the episode watched or unwatched without asking. The menu now always shows its list first. An action started by name, such as a skin button for Simkl watched, still runs at once.
 - **Trakt stop points and Simkl episode ticks** (7.0.30). After you stopped an episode early, its resume point only showed in the episode list once you had opened Trakt In Progress, because the playback points of a show were read with a request Trakt rejects (HTTP 400). They are now read from the list that In Progress uses, so the stop point shows straight away. And with Simkl as the only service showing watched marks, an episode you finished or set as watched on Simkl is now ticked in the episode list (an episode you only marked on the Simkl website still shows no tick).
 - **A Simkl "not found" answer is no longer taken as watched** (7.0.31). When Simkl did not recognise a movie or episode by its TMDb id it still answered OK but recorded nothing, so the item stayed unwatched on Simkl while TMDb Helper showed it watched. TMDb Helper now reads the answer, tries once more with the IMDb and TVDB ids, and marks the item watched in its own lists only when Simkl took it. The same check now applies when a watched mark or a plan-to-watch add is copied to Simkl from the Trakt or MDBList menus. A show that Simkl lists as anime is recognised but its episode is still not added, because Simkl numbers anime differently.
-- **Cross-Service Sync copies removals made elsewhere** (7.0.32). New setting under Cross-service sync, *Copy removals made elsewhere*: *Off*; *Log only* (writes what it would remove to the Kodi log and removes nothing); *Watchlist and collection* (the default: an item you take off a Trakt, MDBList or Simkl watchlist or collection on the website or in an app is taken off the other services too); or *Also watched history* (the same, and marking an item unwatched elsewhere unwatches it on the others; this deletes every play of the item on the other services, so it is a separate choice). Before this, such a removal was only never undone. Safeguards: an item must be missing on two sync runs in a row before anything is removed; if many items disappear from a service at once (more than 10, or 5% of what was synced) nothing is removed, because that looks like an incomplete read; an item that was played again on another service since the last run is kept and put back; a Simkl item that only moved to another status (dropped, on hold, completed) is not treated as removed; and everything the sync removes is first written, with its watch dates, to *bridge_removals.jsonl* in the add-on's data folder. Trakt removes an item from its watchlist when you watch it, so that now also takes it off your MDBList and Simkl watchlists. If you turn Cross-service sync back on after a long break, leave *Also watched history* off until one run has finished.
+- **Cross-Service Sync copies removals made elsewhere** (7.0.32). New setting under Cross-service sync, *Copy removals made elsewhere*: *Off*; *Log only* (writes what it would remove to the Kodi log and removes nothing); *Watchlist and collection* (the default at the time, *Log only* since 7.5.52: an item you take off a Trakt, MDBList or Simkl watchlist or collection on the website or in an app is taken off the other services too); or *Also watched history* (the same, and marking an item unwatched elsewhere unwatches it on the others; this deletes every play of the item on the other services, so it is a separate choice). Before this, such a removal was only never undone. Safeguards: an item must be missing on two sync runs in a row before anything is removed; if many items disappear from a service at once (more than 10, or 5% of what was synced) nothing is removed, because that looks like an incomplete read; an item that was played again on another service since the last run is kept and put back; a Simkl item that only moved to another status (dropped, on hold, completed) is not treated as removed; and everything the sync removes is first written, with its watch dates, to *bridge_removals.jsonl* in the add-on's data folder. Trakt removes an item from its watchlist when you watch it, so that now also takes it off your MDBList and Simkl watchlists. If you turn Cross-service sync back on after a long break, leave *Also watched history* off until one run has finished.
 - **The sync no longer overwrites newer resume points** (7.0.31, 7.0.32). The sync copies Trakt's resume points to MDBList and Simkl. It used to send them on every run from a local copy that was not refreshed first, which could put a finished item back In Progress or overwrite progress made on MDBList or Simkl since. It now refreshes the copy first and sends nothing if it cannot; it sends a point only when the other service has none for the item or Trakt's is newer; it skips an item that MDBList or Simkl recorded as watched after Trakt saved the point (Trakt marks watched from 80%, they from 75%); and Simkl, which keeps one resume point per show, gets only the episode stopped most recently. Posts that get no usable answer are counted in the Kodi log.
 - **MyAnimeList rank and popularity fall back to jikan-edge** (7.0.33). Tenrai is still asked first. When Tenrai cannot be reached, errors or answers with something unreadable, the rank and popularity come from jikan-edge (jikan.lucashdo.com) so they keep showing while Tenrai is down. jikan-edge is not asked about a title Tenrai says MyAnimeList does not have, and only the MyAnimeList id is sent. If Tenrai hangs instead of failing, the first open of each title waits for it and shows no rank; the rank appears from the second open. jikan-edge is a one-person service with no uptime promise, so it is a second source, not a guarantee. AniList scores are not affected. See section 10.
 
@@ -219,7 +219,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.5
 
 ### Cross-Service Sync: runs on changes, anime episodes and anime un-watches (7.0.42–7.0.55)
 
-- **Run when something changes** (7.0.42, 7.0.43, 7.0.46). New switch *Run when something changes* (Settings → Accounts → Cross-service sync, on by default; it matters only while *Mirror actions across enabled services* is on). The sync no longer waits for its interval: it runs about 20 seconds after you mark something watched, change a list in Kodi or finish a video, and when Trakt, MDBList or Simkl report new activity (checked every 2 to 5 minutes, so a change made on a website or in an app is found too). *Sync Interval* stays as a safety net. A removal made elsewhere must now have been missing for 3 minutes before it is copied to the other services, and a run that leaves removals waiting is followed by another about 3 minutes later; a removal that never finishes (for example one Simkl keeps refusing) counts only for a few minutes, so it no longer causes extra runs after every change. MDBList's activity answer carries the server's clock, which differs on every request, so it is ignored; otherwise MDBList would have started a full sync every 5 minutes. A resume point that Simkl refuses twice in a row (a title it does not know answers 404) is no longer posted again on every run, only when it changes or after a day.
+- **Run when something changes** (7.0.42, 7.0.43, 7.0.46). New switch *Run when something changes* (Settings → Accounts → Cross-service sync, on by default at the time, off since 7.5.52; it matters only while *Mirror actions across enabled services* is on). The sync no longer waits for its interval: it runs about 20 seconds after you mark something watched, change a list in Kodi or finish a video, and when Trakt, MDBList or Simkl report new activity (checked every 2 to 5 minutes, so a change made on a website or in an app is found too). *Sync Interval* stays as a safety net. A removal made elsewhere must now have been missing for 3 minutes before it is copied to the other services, and a run that leaves removals waiting is followed by another about 3 minutes later; a removal that never finishes (for example one Simkl keeps refusing) counts only for a few minutes, so it no longer causes extra runs after every change. MDBList's activity answer carries the server's clock, which differs on every request, so it is ignored; otherwise MDBList would have started a full sync every 5 minutes. A resume point that Simkl refuses twice in a row (a title it does not know answers 404) is no longer posted again on every run, only when it changes or after a day.
 - **Anime episodes from Simkl** (7.0.48–7.0.50, 7.0.53). New setting *Anime episodes from Simkl* (Off / Log only / On; default *Log only*). Simkl numbers every anime cour from episode 1, so its anime episodes never matched the TMDb numbers Trakt and MDBList use. Each entry's episodes are now matched to TMDb seasons with the Fribb anime list; an entry that needs an episode offset, or shares its TMDb season with another entry, is only taken for episodes whose air dates AniZip and TMDb agree on (7.0.53 also places the second cour of a series that TMDb keeps in season 1, such as Solo Leveling, by episode counts, each episode confirmed by its air date). With the setting On, the episodes you watched on Simkl are copied to Trakt and MDBList with the date Simkl recorded, also when MDBList (which stores no date) is the service that sends them. An episode that cannot be matched with confidence, or whose TMDb season does not exist, is left out, never guessed. *Log only* writes what would be copied to the Kodi log and changes nothing.
 - **Anime episodes to Simkl** (7.0.51, 7.0.52). New setting *Anime episodes to Simkl* (Off / Log only / On; default *Log only*) sends the anime episodes you watched on Trakt to Simkl. Each episode is matched to its Simkl entry with the Fribb list and the AniZip air date, checked by reading it back through the same mapping, and sent as an anime episode with Trakt's own watch date. Entries you dropped on Simkl are skipped, what Simkl already has is not sent again (an entry Simkl holds as completed in one go counts as already watched), and everything sent is written to *bridge_anime_simkl.jsonl* in the add-on's data folder. Episodes watched before this version are included.
 - **Anime un-watches** (7.0.54, 7.0.55). New setting *Anime un-watches* (Off / Log only / On; default *Log only*): an anime episode you un-watch on Simkl is un-watched on Trakt and MDBList, and one you un-watch on Trakt or MDBList is un-watched on Simkl. Simkl is judged by the entry and episode number it really recorded, never by TMDb numbers, so a changed mapping cannot remove anything; entries moved to dropped or plan-to-watch, or that lose every episode at once, are left alone. It works on top of *Copy removals made elsewhere* (set that to *Also watched history*) and its guards. An episode played again on a service shortly after the bridge removed it there is kept and carried to the other services instead of being removed again (7.0.55).
@@ -397,8 +397,8 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.5
 
 ### WeTrakr as a fourth service (7.5.0–7.5.13)
 
-- **WeTrakr** (wetrakr.com) now sits next to Trakt, MDBList and Simkl: sign-in, scrobbling, watched marks, resume points, ratings, its own menu, context-menu options, a copy of your other services' watched marks and an Up Next source. It is a free account on wetrakr.com. **Enable WeTrakr** (Settings → Accounts → WeTrakr API, on by default) switches the whole thing; with it off the WeTrakr row leaves the main menu, as for the other services.
-- **Sign in with a QR code** (7.5.0, 7.5.2, 7.5.12). Settings → Accounts → WeTrakr API → *Authorize WeTrakr account…* opens a window with a QR code, the address (`wetrakr.com/activate`), a code and the time left. Scan the QR code with a phone and the activation page opens with the code filled in, or open the address on any device and type the code. Back cancels. There is no app key to enter: TMDb Helper has its own WeTrakr app key built in (an expert-level setting, *WeTrakr app key (client ID), optional*, is only for someone who wants to use their own WeTrakr developer app; leave it empty), and no client secret is ever used. *Logout of WeTrakr account…* signs out. WeTrakr offers no Account Info to other apps, so there is no such entry. If WeTrakr refuses the stored login you are told once to authorize again.
+- **WeTrakr** (wetrakr.com) now sits next to Trakt, MDBList and Simkl: sign-in, scrobbling, watched marks, resume points, ratings, its own menu, context-menu options, a copy of your other services' watched marks and an Up Next source. It is a free account on wetrakr.com. **Enable WeTrakr** (Settings → Accounts → WeTrakr API; on by default up to 7.5.52, off on a new install since 7.5.53) switches the whole thing; with it off the WeTrakr row leaves the main menu, as for the other services.
+- **Sign in with a QR code** (7.5.0, 7.5.2, 7.5.12). Settings → Accounts → WeTrakr API → *Authorize WeTrakr account…* opens a window with a QR code, the address (`wetrakr.com/activate`), a code and the time left. Scan the QR code with a phone and the activation page opens with the code filled in, or open the address on any device and type the code. Back cancels. There is no app key to enter: TMDb Helper has its own WeTrakr app key built in (an expert-level setting, *WeTrakr app key (client ID), optional*, is only for someone who wants to use their own WeTrakr developer app; leave it empty), and no client secret is ever used. *Logout of WeTrakr account…* signs out. An *Account Info* button was added in 7.5.22 (below). If WeTrakr refuses the stored login you are told once to authorize again.
 - **Scrobbling** (7.5.0). With *Scrobble items played via TMDbHelper* on (off by default), a movie or episode you play through TMDb Helper is reported to WeTrakr: now playing, pause, seek, and watched at 75 %. It stays silent while the WeTrakr Kodi add-on (`script.wetrakr`) already reports the same plays. Playback started by other add-ons is not reported to WeTrakr.
 - **Watched marks, resume points and ratings in the lists** (7.5.1, 7.5.7, 7.5.11). Two settings, both off by default: *Get watched indicators and episode counts (slower)* and *Get resume points (experimental) (slower)*. With the first on, movies, shows, seasons and episodes show what WeTrakr has watched, and your own WeTrakr ratings are read back so the context menu says *Change rating (8.5)* instead of *Add rating*; with the second on, an item you paused on WeTrakr gets its resume bar (4 to 96 per cent). The data is kept in a local copy (`WeTrakrSync.db`) and read again only when WeTrakr reports a change on your account (asked for at most every 10 minutes; a play made through TMDb Helper asks at once). An episode's own WeTrakr mark always counts, also while the Trakt or MDBList watched indicators are on; the lists show the highest count of all services.
 - **The WeTrakr menu** (7.5.4, 7.5.8). A main-menu row with your WeTrakr lists: In-Progress, In-Progress Episodes, Next Up, Watching, Plan to Watch, Recently Watched, On Hold and Dropped (each starts with a Restore entry since 7.5.28), plus *Movies and TV Shows Progress*, *Anime Progress* and *Asian Progress*, which open the In-Progress, In-Progress Episodes and Next Up lists limited to one kind of title, as the Simkl, MDBList and Trakt menus do. The menu rows carry WeTrakr icons. A list that cannot be read completely stays empty instead of showing part of it.
@@ -436,7 +436,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.5
 - **WeTrakr In-Progress lists the shows you are watching** (7.5.26). It now includes a show WeTrakr has as watching (a watched episode and more to watch), not only the shows with an episode paused part-way, like the website and the other services; the Anime, Asian and Movies and TV Shows Progress menus follow.
 - **WeTrakr: Put on hold and Drop show** (7.5.28). The WeTrakr options on a show have *Put on hold* and *Drop show* (shows only). They are one way, like MDBList's Drop show: the show moves to WeTrakr's On Hold or Dropped list and keeps its watch history, and the On Hold and Dropped lists start with *Restore Shows on Hold* / *Restore Dropped Shows*, which put the shows you pick back where their watch history places them.
 
-### WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.52)
+### WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.53)
 
 **Before you update, if** *Watched marks with WeTrakr* **is On:** in 7.5.29 it only copied watched marks to WeTrakr. From 7.5.30 WeTrakr is a full part of Cross-Service Sync, and two-way sync starts with the first sync after the update; you are not asked again. To see what would be copied first, set it to **Log only** before you update.
 
@@ -452,6 +452,8 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.5
 - **Dates are kept (7.5.31).** Copies made by the sync keep the date you watched the title; before, MDBList recorded the time of the copy and that date could then be passed on to Trakt. Dates already written are not changed.
 - **Menu fixes (7.5.41, 7.5.42, 7.5.44).** The Trakt and MDBList menus offer *Mark as unwatched* for a season with watched episodes (they never did), the WeTrakr menu offers the right option straight after a watched or unwatched mark, and the message after you add, change or remove a rating from the MDBList, Simkl or WeTrakr menu now names what you did.
 - **Fewer WeTrakr requests (7.5.43).** WeTrakr's daily request limit is shared by all users of the add-on, so it is asked less often while nothing happens: the check for changes made elsewhere runs every 30 minutes instead of 15 (such a change can take longer to start a sync), a sync run reads the activity once instead of twice, and after a too-many-requests answer the add-on stays quiet until WeTrakr's limit resets.
+- **MDBList and Simkl resume points (7.5.51) and new sync defaults (7.5.52).** New setting *MDBList and Simkl resume points* (Off / Log only / On). Since 7.5.52, for a new install and for any option you never changed, *Run when something changes* is Off, *Copy removals made elsewhere* is *Log only* and *MDBList and Simkl resume points* is *Log only*. Values you chose are kept.
+- **Watch services start off on a new install (7.5.53).** On a new install Trakt, MDBList, Simkl and WeTrakr start switched off; switch one on to sign in. An upgraded install is not changed.
 - **Not included yet.** Existing ratings are not synced between services, and Put on hold, Drop show and Reset resume position in the WeTrakr menu are not carried to the other services.
 
 ## 3. First-Time Setup
@@ -460,7 +462,7 @@ The full procedure, with addresses, is in the install instructions. In short:
 
 1. **Install the add-on from the repository.** Settings → File Manager → Add source → `https://minhgi.github.io/tmdbhelper-multiservice/` → install `repository.tmdbhelper-multiservice-1.0.0.zip` from it → Install from repository → TMDb Helper Multiservice → Video add-ons → TMDb Helper.
 2. **Install players.** TMDb Helper → Settings → Players → Install players → Install from URL → `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/players/tmdbhelper_players.zip`.
-3. **Connect accounts** in Settings → Accounts: *Authenticate Trakt account…*, *Authorize MDBList account…*, *Authorize Simkl account…* and *Authorize WeTrakr account…* (each shows an on-screen code or PIN; WeTrakr shows a QR code as well and needs no app key).
+3. **Connect accounts** in Settings → Accounts: *Authenticate Trakt account…*, *Authorize MDBList account…*, *Authorize Simkl account…* and *Authorize WeTrakr account…* (each shows an on-screen code or PIN; WeTrakr shows a QR code as well and needs no app key). On a new install switch the service on first (**Enable Trakt**, **Enable MDBList**, **Enable Simkl** or **Enable WeTrakr**): its sign-in entry appears once it is on.
 4. **Turn on what you want.** *Get watched indicators and episode counts* is **off** for all four services by default, and scrobbling is off for MDBList, Simkl and WeTrakr. Switch them on in each service's group.
 5. **Optional:** Cross-Service Sync (off by default), API keys (OMDb, fanart.tv, TVDb, TMDb user token).
 
@@ -523,7 +525,7 @@ The Trakt submenu (shown on its own from the main menu) holds the same Trakt row
 
 | Row | Notes |
 |---|---|
-| **All In-Progress …** (Movies / TV shows / Combined) | Everything in progress, unfiltered |
+| **All In-Progress …** (Movies / TV shows / Combined) | Everything in progress, unfiltered. **All In-Progress Episodes** lists the episodes you stopped part-way |
 | **All Next Up** | Next episode for each show you are watching |
 | **Movies and TV Shows Progress** | The same lists with anime and Asian titles left out |
 | **Anime Progress** | The same lists, anime only |
@@ -536,7 +538,7 @@ The Trakt submenu (shown on its own from the main menu) holds the same Trakt row
 
 ### Simkl menu
 
-All In-Progress (Movies / TV shows / Combined), All Next Up, Movies and TV Shows Progress, Anime Progress, Asian Progress, Watching, Plan to Watch, Recently Watched, On Hold, Dropped.
+All In-Progress (Movies / TV shows / Combined), All In-Progress Episodes, All Next Up, Movies and TV Shows Progress, Anime Progress, Asian Progress, Watching, Plan to Watch, Recently Watched, On Hold, Dropped.
 
 ### WeTrakr menu
 
@@ -613,10 +615,10 @@ These open a scrollable window instead of a list: a header row per show with its
 - Each episode shows its **air time** in your local time, in your region's time format.
 - On the **one-day pages** (All Calendar, All Premieres / New, the Asian Drama calendars and the Anime TV Calendar) a **Today** button appears at the left whenever a day other than today is open and jumps back to today.
 - A small **badge** beside an episode marks a **New show** (series premiere), **Premiere** (season premiere), **Finale** (season finale), and where Trakt gives them **Mid premiere**, **Mid finale** and **Series finale**. Normal episodes have none. Badges come from Trakt's calendar, so they appear on every calendar page but not in a show's Unwatched list. The Simkl-based pages mark a first episode and a season finale from Simkl's own data.
-- A green **tick** and a dimmed row mark an episode you have already watched (on Trakt, MDBList or Simkl). This needs **Get watched indicators and episode counts** switched on for that service. An episode with no air date reads **No air date**.
+- A green **tick** and a dimmed row mark an episode you have already watched (on Trakt, MDBList, Simkl or WeTrakr). This needs **Get watched indicators and episode counts** switched on for that service. An episode with no air date reads **No air date**.
 - Episode labels read `1x02. Title (Show)`; stacked episodes read `1x01-1x03. 3 Episodes (Show)`.
 - The **Asian Drama and Anime TV pages** read Simkl's public calendar file, kept for 12 hours, for days from yesterday to about five weeks ahead; other days use Trakt. If Simkl cannot be reached they fall back to Trakt at once and try Simkl again after 15 minutes. The file's times are UTC and are shown in your local time. An anime episode TMDb cannot place reads `E3` (the number Simkl gives) with no season, and selecting it opens the show.
-- The **Context Menu** key on a show or episode opens the same options as the regular lists (Trakt, MDBList and Simkl Options with Watched, Unwatched, Drop and so on) (7.0.113); the page shows the new state when you come back.
+- The **Context Menu** key on a show or episode opens the same options as the regular lists (Trakt, MDBList, Simkl and WeTrakr options with Watched, Unwatched, Drop and so on) (7.0.113); the page shows the new state when you come back.
 - The selected episode's **rating** is shown under its poster (7.0.127).
 - **Dates and words follow Kodi:** dates use your regional date format and your language's day and month names; Today, Tomorrow, Watched and the Today and Close buttons follow your Kodi language (7.0.113). **Right** on a long list reaches the scrollbar (on the day pages Left and Right still change the day).
 - **Quicker paging:** the All TV calendar builds the next and previous day in the background, Your TV Calendar keeps its page so Back from an unwatched list is instant, and a page is built again after a sync wrote new data (7.0.114–7.0.116, 7.0.120).
@@ -649,9 +651,9 @@ Each poster shows the **title, release date, a countdown badge** (days until rel
 
 ---
 
-## 7. Progress Menus (Trakt, MDBList, Simkl)
+## 7. Progress Menus (Trakt, MDBList, Simkl, WeTrakr)
 
-Each service has the same family of rows so the same question — *what am I in the middle of?* — has the same answer in all three:
+Each service has the same family of rows so the same question — *what am I in the middle of?* — has the same answer in each of them (the WeTrakr menu has the same rows too, section 4):
 
 | Row | Lists |
 |---|---|
@@ -737,12 +739,12 @@ State-dependent actions show only the option that applies (for example *Mark wat
 
 Any menu row can be used as a widget in a skin. TMDb Helper is built to work with skins such as **Titan Bingie Mod** without editing the skin.
 
-- **Instant refresh:** after any Trakt / MDBList / Simkl change (mark watched, rate, scrobble) TMDb Helper sets the reload properties skins already read (`TMDbHelper.Widgets.Reload`, `widgetreload`, `widgetreload2`, `widgetreload-movies`, `widgetreload-tvshows`).
+- **Instant refresh:** after any Trakt / MDBList / Simkl change (mark watched, rate, scrobble), and after a change made from the WeTrakr menu, TMDb Helper sets the reload properties skins already read (`TMDbHelper.Widgets.Reload`, `widgetreload`, `widgetreload2`, `widgetreload-movies`, `widgetreload-tvshows`).
 - **Disk widget cache:** a widget that is re-opened (for example after a trailer) is served from disk without refetching.
 - **Background rebuild** (Settings → Widgets → *Rebuild widgets in the background*, on by default): widgets you opened in the last 24 hours are rebuilt while idle, so opening one is a cache hit. Right after a restart a widget may briefly show its previous contents and then refresh. A widget that keeps failing is left alone for 30 minutes.
 - **Skin rows and banners** (7.0.4): *Settings → Widgets → Cache the rows and banners of the skin* (on) keeps the active skin's hub rows and banners on disk like widgets, and *Build every page of the skin in the background* (on) builds pages that have no cache yet once Kodi has been idle for 30 seconds. Turn either off if you prefer live lists or want less background work.
 - **Next page / hide watched:** *Next page item* adds a Next Page row to long widget lists; *Hide watched items* hides watched titles.
-- **List sort order** (7.0.17): Settings → Widgets → List sort order sorts the Trakt, MDBList and Simkl lists a widget shows. The setting is part of the widget cache key, so changing it gives a widget a freshly sorted list at once; while it stays on Service order, widgets cached earlier are used as before.
+- **List sort order** (7.0.17): Settings → Widgets → List sort order sorts the Trakt, MDBList, Simkl and WeTrakr lists a widget shows. The setting is part of the widget cache key, so changing it gives a widget a freshly sorted list at once; while it stays on Service order, widgets cached earlier are used as before.
 - **Hub widgets (Titan Bingie Mod):** hub widget paths that contain a `reload=` token are refreshed in place through `Skin.SetString()`, so watched badges update when you return from the context menu.
 - **Anime rating properties** (6.0.211): for Japanese and Chinese titles `myanimelist_rating`, `myanimelist_votes`, `myanimelist_rank`, `myanimelist_popularity`, `anilist_rating`, `anilist_rank` and `anilist_popularity` are set next to the other rating properties (as `ListItem.Property(...)` on the item and as `TMDbHelper.ListItem.<name>` window properties). A skin has to draw them: the stock Titan Bingie Mod does not.
 - **Hide watched needs `widget=true`.** *Hide watched items* only applies to a path that carries `widget=true`. Titan Bingie Mod's default widgets have it; a widget path built with the skin's own picker does not, so watched titles stay visible with a watched badge until `&widget=true` is added to the path (for example `…&tmdb_type=tv&anime_only=true&widget=true`).
@@ -750,7 +752,7 @@ Any menu row can be used as a widget in a skin. TMDb Helper is built to work wit
 
 ---
 
-## 11. Trakt, MDBList and Simkl Integration
+## 11. Trakt, MDBList, Simkl and WeTrakr Integration
 
 ### What each service gives you
 
@@ -771,8 +773,8 @@ Any menu row can be used as a widget in a skin. TMDb Helper is built to work wit
 
 In **Settings → Accounts**, per service (defaults in the Settings Reference):
 
-- **Enable Trakt / MDBList / Simkl** — master switch for the service.
-- **Scrobble items played via TMDbHelper** — playback is recorded.
+- **Enable Trakt / MDBList / Simkl / WeTrakr** — master switch for the service. Off on a new install since 7.5.53; an upgrade keeps what you had.
+- **Scrobble items played via TMDbHelper** — playback is recorded. For MDBList and Simkl this sends the watched mark; the position of a paused or stopped play is sent only while *Get resume points* is on too.
 - **Get watched indicators and episode counts (slower)** — watched marks and counts.
 - **Get resume points (experimental) (slower)** — resume bars on items.
 - **Scrobble items played by other add-ons** (on by default since 7.0.57; it has its own group, Playback started by other add-ons) — also records what other add-ons such as Elementum or Seren play; Include Trakt adds Trakt. See section 2.
@@ -787,12 +789,13 @@ Trakt only: **Get episode types (slower)** (premiere / finale labels), **Ignore 
 - **Dropped shows** are hidden from the Progress and Next Up lists. On Simkl the drop word differs between apps; TMDb Helper handles both names.
 - **Logging out** of MDBList or Simkl clears its local sync data.
 - **Resetting resume position** (MDBList, Simkl) clears the server resume point as well as the local one.
+- **WeTrakr** is the fourth service and is not in the table above. It has sign-in with a QR code, watched marks, scrobbling, resume points, ratings, Next Up, Plan to Watch, On Hold and Dropped lists, context-menu actions and Account Info (section 2, *WeTrakr as a fourth service*, and the WeTrakr menu in section 4).
 
 ---
 
 ## 12. Cross-Service Sync
 
-Two cooperating mechanisms keep Trakt, MDBList and Simkl in step. **Both are off until you turn on** *Mirror actions across enabled services* (Settings → Accounts → Cross-service sync), and the bridge needs **any two of Trakt, MDBList and Simkl**.
+Two cooperating mechanisms keep your services in step. **Both are off until you turn on** *Mirror actions across enabled services* (Settings → Accounts → Cross-service sync), and the bridge needs **any two of Trakt, MDBList, Simkl and WeTrakr** (WeTrakr counts only while *Watched marks with WeTrakr* is On).
 
 ### On-action mirror
 
@@ -810,10 +813,10 @@ A full reconciliation (Trakt, MDBList, Simkl and, since 7.5.30, WeTrakr) that ca
 | Action | Trakt↔MDBList | Trakt↔Simkl | MDBList↔Simkl |
 |---|:---:|:---:|:---:|
 | Watched / Unwatched | ✅ | ✅ | ✅ |
-| Watchlist | ✅ | ✅ add-only | ✅ add-only |
-| Rating | ✅ (on-action only) | — | — |
+| Watchlist | ✅ | ✅ | ✅ |
+| Rating | ✅ (on-action only) | ✅ on-action; into Simkl only with *Simkl ratings* On (Log only by default) | ✅ on-action; into Simkl only with *Simkl ratings* On (Log only by default) |
 | Collection | ✅ | — | — |
-| Progress (resume) | Trakt→MDBList | Trakt→Simkl | — |
+| Progress (resume) | Trakt→MDBList | Trakt→Simkl | both ways, for points Trakt does not hold (Log only by default) |
 
 Use **Tools → Sync Tools → Force a sync** to run it now. **Clear last sync time** forgets when each service was last synced but keeps the "data is complete" markers, so the next sync only re-checks. **Rebuild Database** removes all synced data and rebuilds it from scratch. Before 7.0.19, Force a sync stopped at 60% and marked Trakt as failed, because Trakt now answers its watched-episodes list without the show each episode belongs to; that step is now skipped (episodes are stored by the show sync) and the rest of the Trakt sync runs.
 
@@ -827,7 +830,7 @@ Resume points. Trakt's resume points are copied to MDBList and Simkl only when t
 
 ### Run when something changes (7.0.42–7.0.46)
 
-With *Run when something changes* on (it was the default until 7.5.51; since 7.5.52 it is Off for a new install and for any option you never changed; Settings → Accounts → Cross-service sync), the bridge does not wait for *Sync Interval*. It starts about 20 seconds after you mark something watched, change a list in Kodi or finish a video, and when Trakt, MDBList or Simkl report new activity, which is checked every 2 to 5 minutes so changes made on a website or in an app are found too. Marks made close together share one run. The interval stays as a safety net. A removal made elsewhere must have been missing for 3 minutes (as well as on two runs in a row) before it is copied, and a run that leaves a removal waiting is followed by another about 3 minutes later.
+With *Run when something changes* on (it was the default until 7.5.51; since 7.5.52 it is Off for a new install and for any option you never changed; Settings → Accounts → Cross-service sync), the bridge does not wait for *Sync Interval*. It starts about 20 seconds after you mark something watched, change a list in Kodi or finish a video, and when Trakt, MDBList, Simkl or (with *Watched marks with WeTrakr* On) WeTrakr report new activity. WeTrakr is checked every 30 minutes and the others every 2 to 5 minutes, so changes made on a website or in an app are found too. Marks made close together share one run. The interval stays as a safety net. A removal made elsewhere must have been missing for 3 minutes (as well as on two runs in a row) before it is copied, and a run that leaves a removal waiting is followed by another about 3 minutes later.
 
 ### Anime episodes (7.0.48–7.0.55)
 
@@ -843,11 +846,11 @@ Simkl keeps every season (cour) of an anime as its own entry and counts its epis
 
 ### Watched marks with WeTrakr (7.5.5, two-way since 7.5.30)
 
-*Watched marks with WeTrakr* (Settings → Accounts → Cross-service sync; Off, **Log only** or On; called *Watched marks to WeTrakr* before 7.5.30) makes WeTrakr a full part of the watched movie and episode sync. What Trakt, MDBList and Simkl hold is sent to your WeTrakr account with its own watch dates (up to 100 movies and 300 episodes a run), and what you watch on WeTrakr is copied to the other services; WeTrakr counts as one of the two services the sync needs. Unwatching works both ways when *Copy removals made elsewhere* includes watched history, also for marks you made on WeTrakr yourself; a title the bridge copied to WeTrakr is taken off again once you have unwatched it on the other services (two bridge runs and three minutes later). Specials (season 0) are left out. It needs WeTrakr signed in and at least one of the other services. *Log only* writes what would be copied to the Kodi log and changes nothing. If the setting is already On, read *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.52)* in Section 2 before you update.
+*Watched marks with WeTrakr* (Settings → Accounts → Cross-service sync; Off, **Log only** or On; called *Watched marks to WeTrakr* before 7.5.30) makes WeTrakr a full part of the watched movie and episode sync. What Trakt, MDBList and Simkl hold is sent to your WeTrakr account with its own watch dates (up to 100 movies and 300 episodes a run), and what you watch on WeTrakr is copied to the other services; WeTrakr counts as one of the two services the sync needs. Unwatching works both ways when *Copy removals made elsewhere* includes watched history, also for marks you made on WeTrakr yourself; a title the bridge copied to WeTrakr is taken off again once you have unwatched it on the other services (two bridge runs and three minutes later). Specials (season 0) are left out. It needs WeTrakr signed in and at least one of the other services. *Log only* writes what would be copied to the Kodi log and changes nothing. If the setting is already On, read *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.53)* in Section 2 before you update.
 
 ### More WeTrakr and Simkl settings (7.5.33–7.5.40)
 
-Five more settings sit next to it in Settings → Accounts → Cross-service sync, each Off / **Log only** (the default) / On: *WeTrakr watchlist and collection*, *WeTrakr resume points*, *WeTrakr ratings* and *WeTrakr menu actions* work only while *Watched marks with WeTrakr* is On; *Simkl ratings* is separate. What each one does is described in Section 2, *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.52)*.
+Five more settings sit next to it in Settings → Accounts → Cross-service sync, each Off / **Log only** (the default) / On: *WeTrakr watchlist and collection*, *WeTrakr resume points*, *WeTrakr ratings* and *WeTrakr menu actions* work only while *Watched marks with WeTrakr* is On; *Simkl ratings* is separate. What each one does is described in Section 2, *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.53)*.
 
 ### Services that were away (7.5.14–7.5.19)
 
@@ -890,7 +893,7 @@ All under **TMDb Helper → Tools** (rows described in section 4) or in Settings
 
 ## 15. Settings Reference (Plain Language)
 
-All settings are visible at the **Standard** level. Defaults below are the shipped defaults.
+Settings are visible at the **Standard** level, apart from expert-level ones such as the WeTrakr app key. Defaults below are the shipped defaults.
 
 ### General
 
@@ -922,7 +925,7 @@ All settings are visible at the **Standard** level. Defaults below are the shipp
 | Setting | Default | What it does |
 |---|---|---|
 | Next page item | off | Next Page row on long widget lists |
-| List sort order | service order | Sorts Trakt, MDBList and Simkl lists by release date, date added or title; service order leaves them as the service gives them (7.0.17) |
+| List sort order | service order | Sorts Trakt, MDBList, Simkl and WeTrakr lists by release date, date added or title; service order leaves them as the service gives them (7.0.17) |
 | Hide watched items | off | Hide watched titles in widgets |
 | Rebuild widgets in the background | on | Background rebuild of widgets used in the last 24 hours |
 | Cache the rows and banners of the skin | on | Hub rows and banners of the active skin are cached on disk and refreshed in the background (7.0.4) |
@@ -932,6 +935,8 @@ All settings are visible at the **Standard** level. Defaults below are the shipp
 | Preferred artwork for thumbs | thumbs | Thumbs, fanart or landscape for calendar and Next Episodes thumbnails |
 | Next episodes sort method | air date | Air date, recently watched, today's or last week's |
 | Next episodes checks calendar | off | More accurate, slower |
+| Calendars: Right goes to the scrollbar | off | Right moves to the scrollbar of a long calendar page (section 6) |
+| TV calendars: landscape artwork and episode thumbnails | off | Show rows use landscape artwork and episode rows their own thumbnail (section 6) |
 
 ### Library
 
@@ -945,10 +950,10 @@ OMDb API key, Fanart.tv client key (with *Use fanart.tv for plugin / widget / se
 
 | Group | Settings |
 |---|---|
-| **Trakt API** | Enable Trakt (on) · Authenticate · Account Info · Logout · Scrobble (**on**) · Get episode types (on) · Get watched indicators (**off**) · Get resume points (**off**) · Random seed pool (5) · Ignore articles (off) · Cache own lists 24 h (on) |
-| **MDbList API** | Enable MDBList (on) · Authorize · Account Info · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) · MDbList API key |
-| **Simkl API** | Enable Simkl (on) · Authorize · Account Info · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) |
-| **WeTrakr API** | Enable WeTrakr (on) · Authorize (QR code) · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) · WeTrakr app key, optional (expert level; leave empty) |
+| **Trakt API** | Enable Trakt (off on a new install since 7.5.53) · Authenticate · Account Info · Logout · Scrobble (**on**) · Get episode types (on) · Get watched indicators (**off**) · Get resume points (**off**) · Random seed pool (5) · Ignore articles (off) · Cache own lists 24 h (on) |
+| **MDbList API** | Enable MDBList (off on a new install since 7.5.53) · Authorize · Account Info · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) · MDbList API key |
+| **Simkl API** | Enable Simkl (off on a new install since 7.5.53) · Authorize · Account Info · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) |
+| **WeTrakr API** | Enable WeTrakr (off on a new install since 7.5.53) · Authorize (QR code) · Account Info · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) · WeTrakr app key, optional (expert level; leave empty) |
 | **Cross-service sync** | Mirror actions across enabled services (**off**) · Run when something changes (**off**) · Sync Interval (Minutes) (**180**) · Copy removals made elsewhere (Log only) · Anime episodes from Simkl (Log only) · Anime episodes to Simkl (Log only) · Anime un-watches (Log only) · Watched marks with WeTrakr (Log only) · WeTrakr watchlist and collection (Log only) · WeTrakr resume points (Log only) · WeTrakr ratings (Log only) · WeTrakr menu actions (Log only) · Simkl ratings (Log only) · MDBList and Simkl resume points (Log only) |
 | **Playback started by other add-ons** | Scrobble items played by other add-ons (**on**) · Include Trakt (**off**; needs the first switch and Trakt enabled) |
 | **Kodi's own resume points** | Let the watch services decide the resume bar (**on**; clears Kodi's own resume point for items no service holds progress for, 7.0.110) |
@@ -965,7 +970,7 @@ Default player for movies / episodes (none) · Play automatically using availabl
 | **Page multipliers** (higher is slower) | Library windows (2) · TMDb basic lists (1) · Trakt basic lists (1) · Trakt sync lists (1). Trakt basic lists also sets the page size (20 times the number) of MDBList and Simkl lists, Next Up included |
 | **Context menu** | Show or hide each entry from section 9 (all on) |
 | **Artwork** | Genre icons folder (TMDb) · Genre icon folder (Trakt) · Provider icons folder (TMDb) |
-| **Notifications** | Authorisation and sync notifications on startup (on) · Trakt / MDBList / Simkl / WeTrakr sync progress notifications (on) · Connection error notifications (on) |
+| **Notifications** | Authorisation and sync notifications on startup (on) · Trakt / MDBList / Simkl sync progress notifications (on; WeTrakr syncs use it too) · Connection error notifications (on) |
 | **Anime** | Anime episode enrichment (on) — overlays anime-specific episode titles, plots and thumbnails from AniZip (any anime in the Fribb list) or, for other shows, from Seren's anime cache |
 
 ### Expert
@@ -983,10 +988,10 @@ Default player for movies / episodes (none) · Play automatically using availabl
 
 | Limitation | Detail |
 |---|---|
-| **Bridge removes** | Removals made directly on trakt.tv, mdblist.com or simkl.com are copied only while *Copy removals made elsewhere* is on (7.0.32; the default copies watchlist and collection removals, unwatching needs the highest option) and only after an item is missing on two runs in a row (and for 3 minutes). Context-menu unwatches are mirrored at once; anime un-watches have their own setting (section 12). |
+| **Bridge removes** | Removals made directly on trakt.tv, mdblist.com or simkl.com are copied only while *Copy removals made elsewhere* is on (7.0.32; the default since 7.5.52 is *Log only*, which removes nothing; *Watchlist and collection* copies those removals, and unwatching needs *Also watched history*) and only after an item is missing on two runs in a row (and for 3 minutes). Unwatching on wetrakr.com is copied the same way, with *Watched marks with WeTrakr* On and *Also watched history*. Context-menu unwatches are mirrored at once; anime un-watches have their own setting (section 12). |
 | **Anime in Bridge Sync** | Anime episodes are matched with the offline Fribb list and the AniZip air date, so a series the list files without a TMDb season, or one whose episodes TMDb numbers differently, can stay unsynced until the list or TMDb is corrected. An entry that loses every episode at once on Simkl looks like a status change and nothing is removed. All three anime settings default to *Log only*, and they have been tested on one set of accounts only. |
 | **Season layout** | Applies only to a show whose single long TMDb season is split exactly by a season-style episode group. Other add-ons keep TMDb's numbers, and a fully watched laid-out season is hidden from Kodi's season list like a fully watched real season. Select artwork on a laid-out season changes that season only; its episodes and *Refresh all artwork* still use real season 1's artwork. |
-| **Progress sync direction** | Trakt → MDBList / Simkl, and between MDBList and Simkl for the resume points only those two hold (7.0.98); Trakt's `/sync/playback` is read-only. MDBList and Simkl **movie** progress is read from the server; Simkl **episode** progress is read from the server for regular shows whose season numbering matches TMDb's (7.0.109), never for anime. |
+| **Progress sync direction** | Trakt → MDBList / Simkl, and between MDBList and Simkl for the resume points only those two hold (7.0.98); Trakt → WeTrakr too with *Watched marks with WeTrakr* and *WeTrakr resume points* both On; Trakt's `/sync/playback` is read-only. MDBList and Simkl **movie** progress is read from the server; Simkl **episode** progress is read from the server for regular shows whose season numbering matches TMDb's (7.0.109), never for anime. |
 | **Kodi's own resume bars** | With a service's playback progress indicator on, Kodi's own resume point is cleared for a movie or episode no service holds progress for (7.0.110). It does not run for lists shown from a saved widget or row copy until they are rebuilt, nor in the calendar and recommendation windows, and only covers items Kodi stored under TMDb Helper's own play address. An item no service shows as watched keeps Kodi's bar for 24 hours after Kodi last played it. Without a service nothing is cleared. The switch is in Settings → Accounts → Kodi's own resume points. |
 | **Ratings** | No MDBList endpoint to read ratings back; they sync only through the on-action mirror. |
 | **Simkl episode numbering** | TMDb episode numbers are used. Other shows whose TVDB and TMDb numbering differ can land on the wrong episode. Anime cours are placed by season length or by start date (section 7); batch releases and irregular anime stay out of Next Up. |
@@ -1018,7 +1023,7 @@ Default player for movies / episodes (none) · Play automatically using availabl
 | Add-on data | `special://profile/addon_data/plugin.video.themoviedb.helper/` |
 | Players | `…/addon_data/plugin.video.themoviedb.helper/players/` (install extracts the pack's `.json` files here) |
 | Default library folders | `…/addon_data/plugin.video.themoviedb.helper/movies/` and `…/tvshows/` |
-| Sync databases | `MDbListSync.db`, `SimklSync.db` (local sync data), plus the Trakt sync data |
+| Sync databases | `MDbListSync.db`, `SimklSync.db`, `WeTrakrSync.db` (local sync data), plus the Trakt sync data |
 | Repository source | `https://github.com/minhgi/tmdbhelper-multiservice` (add-on source in `repo/plugin.video.themoviedb.helper/`, generated zips in `repo/zips/`) |
 
 ### Plugin routes (for widgets and skin shortcuts)
@@ -1031,7 +1036,7 @@ Calendar windows are opened with `RunPlugin(...)`, not as a folder, because the 
 
 ### Dependency note
 
-If a Kodi build resolves TMDb Helper's modules from another repository, the newest version found wins. `script.module.jurialmunkey` 0.2.35 and `script.module.infotagger` 0.0.8 are the versions this repository carries; the add-on asks for 0.2.28 and 0.0.5 or newer.
+If a Kodi build resolves TMDb Helper's modules from another repository, the newest version found wins. `script.module.jurialmunkey` 0.2.36 and `script.module.infotagger` 0.0.8 are the versions this repository carries; the add-on asks for 0.2.36 and 0.0.5 or newer.
 
 ### Reporting a problem
 
@@ -1039,4 +1044,4 @@ Turn on **Debug logging** (Settings → Expert), repeat the problem, then attach
 
 ---
 
-*Source-verified against the 6.0.215 add-on source (`basedir.py`, `settings.xml`, `strings.po`, `router.py`, `players.py`, `downloader.py`, `bridge_sync.py`, `cronjob.py`, `context.py`, `changelog.txt`). Live-confirmed: the players install through Install players → Install from URL; the Left / Right keys page empty days and months in the calendar windows; the Anime and Asian calendar windows open from the shortcut links above; the calendar air time, Today button, badges and watched tick; the anime list matching (first build and saved-table build) and Simkl Next Up for anime (All Next Up, Anime Progress and Movies and TV Shows Progress) on one account. The Simkl-based Asian Drama and Anime TV calendars, the anime score properties (with the Titan Bingie Mod footer labels) and the Anime Recommendations list were live-checked on that account too. The 6.0.216–7.0.2 changes (the monitor properties, the placeholder route and the MDBList Next Up rules) were checked against the add-on source (`listitemtools.py`, `consts.py`, `container.py`, `mdblist/lists.py`); the Cast row in Arctic Fuse 3 was live-tested on 6.0.216, the stats route on 7.0.0, a 229-list sweep of the MDBList, Simkl, Anime and Asian lists on 7.0.0, and MDBList Next Up on the author's account with 7.0.1 and 7.0.2. The 7.0.3–7.0.6 changes (the Re-Use Language Invoker switch, the row cache and the background page build) were live-tested on the author's PC Kodi 22 test install, and the speed figures were read from the kodi.log of an Nvidia Shield running 7.0.4 and timing builds of 7.0.5 and 7.0.6; the new switches were not exercised on the Shield's screen. The 7.0.7 thread-leak fix was measured on the author's Windows PC (Kodi 21.3) by counting the kodi.exe handles over repeated idle and browsing runs; it was copied to the Shield but not tested there. The rest is source-verified only and was not each exercised on a live account.*
+*On 2026-11-28 the statements corrected that day were checked against the 7.5.52 source and `settings.xml` (not re-tested in Kodi). Earlier checks: source-verified against the 6.0.215 add-on source (`basedir.py`, `settings.xml`, `strings.po`, `router.py`, `players.py`, `downloader.py`, `bridge_sync.py`, `cronjob.py`, `context.py`, `changelog.txt`). Live-confirmed: the players install through Install players → Install from URL; the Left / Right keys page empty days and months in the calendar windows; the Anime and Asian calendar windows open from the shortcut links above; the calendar air time, Today button, badges and watched tick; the anime list matching (first build and saved-table build) and Simkl Next Up for anime (All Next Up, Anime Progress and Movies and TV Shows Progress) on one account. The Simkl-based Asian Drama and Anime TV calendars, the anime score properties (with the Titan Bingie Mod footer labels) and the Anime Recommendations list were live-checked on that account too. The 6.0.216–7.0.2 changes (the monitor properties, the placeholder route and the MDBList Next Up rules) were checked against the add-on source (`listitemtools.py`, `consts.py`, `container.py`, `mdblist/lists.py`); the Cast row in Arctic Fuse 3 was live-tested on 6.0.216, the stats route on 7.0.0, a 229-list sweep of the MDBList, Simkl, Anime and Asian lists on 7.0.0, and MDBList Next Up on the author's account with 7.0.1 and 7.0.2. The 7.0.3–7.0.6 changes (the Re-Use Language Invoker switch, the row cache and the background page build) were live-tested on the author's PC Kodi 22 test install, and the speed figures were read from the kodi.log of an Nvidia Shield running 7.0.4 and timing builds of 7.0.5 and 7.0.6; the new switches were not exercised on the Shield's screen. The 7.0.7 thread-leak fix was measured on the author's Windows PC (Kodi 21.3) by counting the kodi.exe handles over repeated idle and browsing runs; it was copied to the Shield but not tested there. The rest is source-verified only and was not each exercised on a live account.*

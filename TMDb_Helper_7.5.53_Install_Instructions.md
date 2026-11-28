@@ -1,4 +1,4 @@
-# TMDb Helper 7.5.52 — Install Instructions
+# TMDb Helper 7.5.53 — Install Instructions
 
 Covers four pieces: the **TMDb Helper** add-on (this fork), its two required script modules **script.module.jurialmunkey** and **script.module.infotagger**, the **players**, and connecting your **Trakt / MDBList / Simkl / WeTrakr** accounts.
 
@@ -10,14 +10,14 @@ There are three separate steps, for three kinds of thing:
 
 Do Part 1 first, then Part 2, then Part 3.
 
-> **This is a personal fork, not in the official Kodi repository.** It uses the same add-on ID as the stock TMDb Helper (`plugin.video.themoviedb.helper`), so it replaces the stock one. The version numbers are above the other builds' (7.5.52 here; 5.4.16 in Kodi's official repository when checked on 2026-10-17, 6.17.9 in the signde repository and 6.18.0 in the upstream source), so Kodi will not offer to "update" you back to any of them.
+> **This is a personal fork, not in the official Kodi repository.** It uses the same add-on ID as the stock TMDb Helper (`plugin.video.themoviedb.helper`), so it replaces the stock one. The version numbers are above the other builds' (7.5.53 here; 5.4.16 in Kodi's official repository when checked on 2026-10-17, 6.17.9 in the signde repository and 6.18.0 in the upstream source), so Kodi will not offer to "update" you back to any of them.
 
 ---
 
 ## Requirements
 
 - **Kodi 20 (Nexus) or newer** (the add-on asks for Kodi's Python API 3.0.1, which belongs to Kodi 20 and later; Kodi 19 is not enough). It is developed and live-tested on **Kodi 22**, portable install.
-- **An internet connection.** Lists come from TMDb, Trakt, MDBList, Simkl, TVDb and AniList.
+- **An internet connection.** Lists come from TMDb, Trakt, MDBList, Simkl, WeTrakr, TVDb and AniList.
 - **A player add-on** if you want to *play* things (for example Seren, Prism, Red Light, Fen Light, Otaku Testing, Umbrella, POV). TMDb Helper finds and lists titles; the player add-on does the playing. Browsing, calendars, progress lists and syncing work without one.
 - **Optional accounts:** Trakt, MDBList, Simkl and WeTrakr (free accounts work for sign-in), plus optional API keys for OMDb, fanart.tv and TVDb.
 
@@ -27,7 +27,7 @@ Do Part 1 first, then Part 2, then Part 3.
 
 ### Option A — Install from the repository (recommended)
 
-The repository serves TMDb Helper 7.5.52 **and** the two script modules it needs, which are not in Kodi's official repository.
+The repository serves TMDb Helper 7.5.53 **and** the two script modules it needs, which are not in Kodi's official repository.
 
 1. **Settings → File Manager → Add source**. Enter this address and name it anything (for example "TMDb Helper Multiservice"), then select **OK**:
 
@@ -48,9 +48,9 @@ Use this if you cannot reach GitHub Pages, or want a specific version. Install t
 
 | Order | Zip | Address |
 |---|---|---|
-| 1 | `script.module.jurialmunkey-0.2.35.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/script.module.jurialmunkey/script.module.jurialmunkey-0.2.35.zip` |
+| 1 | `script.module.jurialmunkey-0.2.36.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/script.module.jurialmunkey/script.module.jurialmunkey-0.2.36.zip` |
 | 2 | `script.module.infotagger-0.0.8.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/script.module.infotagger/script.module.infotagger-0.0.8.zip` |
-| 3 | `plugin.video.themoviedb.helper-7.5.52.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-7.5.52.zip` |
+| 3 | `plugin.video.themoviedb.helper-7.5.53.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-7.5.53.zip` |
 
 Download each file (or paste the address where your Kodi build accepts a web location) and select it. The add-on will still need the four modules that Kodi's official repository supplies; Kodi fetches those itself when it can. Installing from the repository (Option A) avoids chasing these by hand.
 
@@ -60,7 +60,7 @@ Installing over the stock TMDb Helper is an upgrade, and your settings are kept.
 
 ### Other repositories that carry TMDb Helper
 
-Some skins point you to another repository with its own TMDb Helper (Arctic Fuse 3 uses the signde repository, version 6.17.9). Kodi installs the highest version it can see, and this fork is numbered 7.5.52, above those, so it is not replaced and automatic updates can stay on. Arctic Fuse 3 3.4.0 asks for TMDb Helper 6.17.9 or newer, which 7.x satisfies. Do not install the other build over this one: it is an older version and has none of this fork's features.
+Some skins point you to another repository with its own TMDb Helper (Arctic Fuse 3 uses the signde repository, version 6.17.9). Kodi installs the highest version it can see, and this fork is numbered 7.5.53, above those, so it is not replaced and automatic updates can stay on. Arctic Fuse 3 3.4.0 asks for TMDb Helper 6.17.9 or newer, which 7.x satisfies. Do not install the other build over this one: it is an older version and has none of this fork's features.
 
 ---
 
@@ -90,7 +90,7 @@ TMDb Helper remembers the address, so a later update only needs a confirm.
 
 ## Part 3 — Connect accounts and turn features on
 
-Open **Settings → Accounts**. Each service signs in directly from TMDb Helper using an on-screen code; no separate login add-on is needed.
+Open **Settings → Accounts**. Each service signs in directly from TMDb Helper using an on-screen code; no separate login add-on is needed. On a new install (since 7.5.53) Trakt, MDBList, Simkl and WeTrakr start switched off: in a service's group, switch **Enable** for that service on first; its sign-in entry appears once it is on. An upgraded install keeps its switches as they were.
 
 ### Step 1 — Trakt (recommended)
 
@@ -112,7 +112,7 @@ Open **Settings → Accounts**. Each service signs in directly from TMDb Helper 
 ### Step 3b — WeTrakr (optional)
 
 1. **Authorize WeTrakr account…** — TMDb Helper shows a QR code, the address **wetrakr.com/activate** and a code. Scan the QR code with a phone (the page opens with the code filled in) or open the address on any device and type the code, then approve. You need a free WeTrakr account; there is no app key to enter.
-2. WeTrakr has no Account Info entry. **Logout of WeTrakr account…** signs out.
+2. **Account Info** shows the user name, user ID, plan, join date and whether WeTrakr accepts the sign-in. **Logout of WeTrakr account…** signs out.
 
 ### Step 4 — Turn on what you want from each service
 
@@ -124,16 +124,17 @@ These are **off by default**, so a fresh install shows no watched marks and send
 | **Get watched indicators and episode counts (slower)** | **off** | **off** | **off** | Shows watched marks and episode counts on items |
 | **Get resume points (experimental) (slower)** | **off** | **off** | **off** | Shows resume points from that service |
 
-Turn on at least **Get watched indicators and episode counts** for every service you use. Turn on **Scrobble** for MDBList / Simkl / WeTrakr if you want playback recorded there too. WeTrakr has the same three settings in its own group, all **off** by default (Scrobble, Get watched indicators and episode counts, Get resume points).
+Turn on at least **Get watched indicators and episode counts** for every service you use. Turn on **Scrobble** for MDBList / Simkl / WeTrakr if you want playback recorded there too. WeTrakr has the same three settings in its own group, all **off** by default (Scrobble, Get watched indicators and episode counts, Get resume points). For MDBList and Simkl, **Scrobble** on its own sends the watched mark; the position of a paused or stopped play is sent only while **Get resume points** is on too.
 
 ### Step 5 — Cross-Service Sync (optional)
 
 In **Settings → Accounts → Cross-service sync**:
 
-- **Mirror actions across enabled services** (off by default): marking watched, watchlist, rating or collection on one service is mirrored to the other enabled services. It needs Trakt plus MDBList or Simkl, and only applies to actions taken after you turn it on.
-- **Run when something changes** (on by default): the reconciliation also starts about 20 seconds after you mark something watched or finish a video, and when Trakt, MDBList or Simkl report new activity.
-- **Sync Interval (Minutes)** (default 180): how often the full three-way reconciliation runs as a safety net. A first pass runs about 10 seconds after Kodi starts.
-- **Copy removals made elsewhere** (default Watchlist and collection): copies an item you remove on a service's website or app to the other services. *Also watched history* adds unwatching.
+- **Mirror actions across enabled services** (off by default): marking watched, watchlist, rating or collection on one service is mirrored to the other enabled services. It needs any two of Trakt, MDBList, Simkl and WeTrakr (WeTrakr counts only while **Watched marks with WeTrakr** is On), and only applies to actions taken after you turn it on.
+- **Run when something changes** (off by default since 7.5.52): the reconciliation also starts about 20 seconds after you mark something watched or finish a video, and when a service in the sync reports new activity.
+- **Sync Interval (Minutes)** (default 180): how often the full reconciliation runs as a safety net. A first pass runs about 10 seconds after Kodi starts.
+- **Copy removals made elsewhere** (default **Log only** since 7.5.52, which only writes to the log what it would remove): *Watchlist and collection* copies an item you remove on a service's website or app to the other services, and *Also watched history* adds unwatching. Values you saved earlier are kept.
+- **MDBList and Simkl resume points** (Off / Log only / On; default **Log only** since 7.5.52): copies between MDBList and Simkl the resume points that Trakt does not hold.
 - **Anime episodes from Simkl**, **Anime episodes to Simkl** and **Anime un-watches** (each Off / Log only / On; default Log only): carry anime watch history between Simkl and Trakt / MDBList. Log only writes what would happen to the Kodi log and changes nothing; see the User Guide, section 12.
 
 ### Step 6 — Optional API keys (Settings → API Keys)
@@ -171,10 +172,10 @@ In **Settings → Accounts → Cross-service sync**:
 | **Add source** says "Unable to connect" | The address needs the trailing slash and no typos. If it still fails, use **Install from zip file → Web Location…** with the zip address, or Option B. |
 | Install fails on a missing add-on | Install `script.module.jurialmunkey` and `script.module.infotagger` first (Option B, rows 1–2), then TMDb Helper. |
 | Lists show no watched marks | Turn on **Get watched indicators and episode counts** for each service (Part 3, Step 4). |
-| Nothing syncs between services | Turn on **Mirror actions across enabled services** and sign in to Trakt plus MDBList or Simkl (Part 3, Step 5). |
+| Nothing syncs between services | Turn on **Mirror actions across enabled services** and sign in to at least two services (Part 3, Step 5). **Copy removals made elsewhere** and **MDBList and Simkl resume points** ship as *Log only*, which changes nothing on the other services. |
 | A player is missing from the list | Install the player's add-on; install or update the pack (Part 2); check **Configure players**. |
 | Need to report a problem | Settings → Expert → turn on **Debug logging**, repeat the problem, then use **Log output of TMDb request** / **Log output of Trakt request** and attach `kodi.log`. |
 
 ---
 
-*Source-verified against the 6.0.215 add-on source (`settings.xml`, `strings.po`, `router.py`, `basedir.py`, `bridge_sync.py`, `cronjob.py`, `players.py`, `downloader.py`) and the repository files. Confirmed live: the players pack installs through **Install players → Install from URL** (Kodi reported 91 files extracted), and the repository source address and every zip address above returned HTTP 200 when checked on 2026-10-17 (for 6.0.196; the 7.0.33 zip address works once the repository is pushed and was not checked). Not independently re-tested on a clean Kodi: that Kodi fetches `script.module.jurialmunkey` and `script.module.infotagger` automatically during the repository install (the add-on requires them and the repository carries them).*
+*On 2026-11-28 the statements corrected that day were checked against the 7.5.52 source and `settings.xml` (not re-tested in Kodi), and the repository source address and the zip addresses above returned HTTP 200. Earlier live check: the players pack installed through **Install players → Install from URL** (Kodi reported 91 files extracted). Not independently tested on a clean Kodi: that Kodi fetches `script.module.jurialmunkey` and `script.module.infotagger` automatically during the repository install (the add-on requires them and the repository carries them).*

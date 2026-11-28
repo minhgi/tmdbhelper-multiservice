@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.52"
+version="7.5.53"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
