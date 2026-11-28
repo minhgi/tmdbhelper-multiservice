@@ -4228,3 +4228,11 @@ msgstr ""
 msgctxt "#32841"
 msgid "On copies a movie or show rating you give or remove from the add-on menu on Trakt, MDBList or WeTrakr to Simkl. A rating can mark a title as watched on Simkl, so it is sent only for a movie Simkl lists as completed, or a show already on one of your Simkl lists. Simkl is asked right before sending, and only for a title the add-on already holds as a watched movie or a library show. Removing a rating is sent without that check. Season and episode ratings are not sent. Ratings from WeTrakr also need WeTrakr ratings set to On. Log only writes what would be sent to the log and sends no rating to Simkl."
 msgstr ""
+
+msgctxt "#32842"
+msgid "MDBList and Simkl resume points"
+msgstr ""
+
+msgctxt "#32843"
+msgid "On copies a resume point (a paused movie or episode) that only MDBList or only Simkl holds to the other one on every Cross-Service Sync run. Points Trakt holds are handled separately and are not affected. Anime and points outside 4 to 96 % are never copied. Log only writes what would be copied to the log and sends nothing. Off stops this copying only: a resume point you delete on one service is no longer copied back from the other at the next start, and the other Cross-Service Sync options keep working."
+msgstr ""

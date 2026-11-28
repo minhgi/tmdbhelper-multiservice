@@ -1,6 +1,6 @@
 """When the Cross-Service Sync bridge runs, besides its fixed interval (setting cross_sync_interval, the slow safety net).
 
-Setting cross_sync_dynamic (default on) adds two triggers, checked every few seconds by the service's CronJobMonitor:
+Setting cross_sync_dynamic (default off since 7.5.52) adds two triggers, checked every few seconds by the service's CronJobMonitor:
 
   - after a change made in Kodi: a mark (watched / unwatched, lists, playback ended) calls request_run() from its own
     script process (a window property); the bridge runs once the requests have been quiet for _DEBOUNCE seconds, so

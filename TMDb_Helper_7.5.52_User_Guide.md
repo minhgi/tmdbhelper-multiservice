@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.50 — Complete Features & Functions Guide
+# TMDb Helper 7.5.52 — Complete Features & Functions Guide
 
-**Version:** 7.5.50 (Enhanced Fork — Personal Build)
+**Version:** 7.5.52 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.50_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.52_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.50. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.52. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -436,7 +436,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.5
 - **WeTrakr In-Progress lists the shows you are watching** (7.5.26). It now includes a show WeTrakr has as watching (a watched episode and more to watch), not only the shows with an episode paused part-way, like the website and the other services; the Anime, Asian and Movies and TV Shows Progress menus follow.
 - **WeTrakr: Put on hold and Drop show** (7.5.28). The WeTrakr options on a show have *Put on hold* and *Drop show* (shows only). They are one way, like MDBList's Drop show: the show moves to WeTrakr's On Hold or Dropped list and keeps its watch history, and the On Hold and Dropped lists start with *Restore Shows on Hold* / *Restore Dropped Shows*, which put the shows you pick back where their watch history places them.
 
-### WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.50)
+### WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.52)
 
 **Before you update, if** *Watched marks with WeTrakr* **is On:** in 7.5.29 it only copied watched marks to WeTrakr. From 7.5.30 WeTrakr is a full part of Cross-Service Sync, and two-way sync starts with the first sync after the update; you are not asked again. To see what would be copied first, set it to **Log only** before you update.
 
@@ -819,13 +819,15 @@ Use **Tools → Sync Tools → Force a sync** to run it now. **Clear last sync t
 
 ### Removals and resume points (7.0.31–7.0.32)
 
-Removals made elsewhere. With *Copy removals made elsewhere* on its default, taking an item off a watchlist or collection on a service's website or app takes it off the other enabled services at the next sync; unwatching is copied only on the highest setting. An item must be missing on two runs in a row, a large drop (more than 10 items, or 5% of the synced list) is treated as an incomplete read and nothing is removed, and every removal is first written to *bridge_removals.jsonl*. *Log only* shows what would be removed.
+Removals made elsewhere. With *Copy removals made elsewhere* on *Watchlist and collection* (the default until 7.5.51; since 7.5.52 the default is *Log only*, which only writes to the log what it would remove), taking an item off a watchlist or collection on a service's website or app takes it off the other enabled services at the next sync; unwatching is copied only on the highest setting. An item must be missing on two runs in a row, a large drop (more than 10 items, or 5% of the synced list) is treated as an incomplete read and nothing is removed, and every removal is first written to *bridge_removals.jsonl*. *Log only* shows what would be removed.
 
 Resume points. Trakt's resume points are copied to MDBList and Simkl only when the other service has none for the item or Trakt's is newer, never for an item already watched there, and nothing is sent when the other service's points cannot be read.
 
+*MDBList and Simkl resume points* (7.5.51; Off / Log only / On; Log only is the default since 7.5.52) controls only the copying of resume points between MDBList and Simkl that Trakt does not hold. Off also stops a point you deleted on one service from being copied back from the other at the next start. Log only writes what would be copied to the log and sends nothing. Seren has the same setting.
+
 ### Run when something changes (7.0.42–7.0.46)
 
-With *Run when something changes* on (the default; Settings → Accounts → Cross-service sync), the bridge does not wait for *Sync Interval*. It starts about 20 seconds after you mark something watched, change a list in Kodi or finish a video, and when Trakt, MDBList or Simkl report new activity, which is checked every 2 to 5 minutes so changes made on a website or in an app are found too. Marks made close together share one run. The interval stays as a safety net. A removal made elsewhere must have been missing for 3 minutes (as well as on two runs in a row) before it is copied, and a run that leaves a removal waiting is followed by another about 3 minutes later.
+With *Run when something changes* on (it was the default until 7.5.51; since 7.5.52 it is Off for a new install and for any option you never changed; Settings → Accounts → Cross-service sync), the bridge does not wait for *Sync Interval*. It starts about 20 seconds after you mark something watched, change a list in Kodi or finish a video, and when Trakt, MDBList or Simkl report new activity, which is checked every 2 to 5 minutes so changes made on a website or in an app are found too. Marks made close together share one run. The interval stays as a safety net. A removal made elsewhere must have been missing for 3 minutes (as well as on two runs in a row) before it is copied, and a run that leaves a removal waiting is followed by another about 3 minutes later.
 
 ### Anime episodes (7.0.48–7.0.55)
 
@@ -841,11 +843,11 @@ Simkl keeps every season (cour) of an anime as its own entry and counts its epis
 
 ### Watched marks with WeTrakr (7.5.5, two-way since 7.5.30)
 
-*Watched marks with WeTrakr* (Settings → Accounts → Cross-service sync; Off, **Log only** or On; called *Watched marks to WeTrakr* before 7.5.30) makes WeTrakr a full part of the watched movie and episode sync. What Trakt, MDBList and Simkl hold is sent to your WeTrakr account with its own watch dates (up to 100 movies and 300 episodes a run), and what you watch on WeTrakr is copied to the other services; WeTrakr counts as one of the two services the sync needs. Unwatching works both ways when *Copy removals made elsewhere* includes watched history, also for marks you made on WeTrakr yourself; a title the bridge copied to WeTrakr is taken off again once you have unwatched it on the other services (two bridge runs and three minutes later). Specials (season 0) are left out. It needs WeTrakr signed in and at least one of the other services. *Log only* writes what would be copied to the Kodi log and changes nothing. If the setting is already On, read *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.50)* in Section 2 before you update.
+*Watched marks with WeTrakr* (Settings → Accounts → Cross-service sync; Off, **Log only** or On; called *Watched marks to WeTrakr* before 7.5.30) makes WeTrakr a full part of the watched movie and episode sync. What Trakt, MDBList and Simkl hold is sent to your WeTrakr account with its own watch dates (up to 100 movies and 300 episodes a run), and what you watch on WeTrakr is copied to the other services; WeTrakr counts as one of the two services the sync needs. Unwatching works both ways when *Copy removals made elsewhere* includes watched history, also for marks you made on WeTrakr yourself; a title the bridge copied to WeTrakr is taken off again once you have unwatched it on the other services (two bridge runs and three minutes later). Specials (season 0) are left out. It needs WeTrakr signed in and at least one of the other services. *Log only* writes what would be copied to the Kodi log and changes nothing. If the setting is already On, read *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.52)* in Section 2 before you update.
 
 ### More WeTrakr and Simkl settings (7.5.33–7.5.40)
 
-Five more settings sit next to it in Settings → Accounts → Cross-service sync, each Off / **Log only** (the default) / On: *WeTrakr watchlist and collection*, *WeTrakr resume points*, *WeTrakr ratings* and *WeTrakr menu actions* work only while *Watched marks with WeTrakr* is On; *Simkl ratings* is separate. What each one does is described in Section 2, *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.50)*.
+Five more settings sit next to it in Settings → Accounts → Cross-service sync, each Off / **Log only** (the default) / On: *WeTrakr watchlist and collection*, *WeTrakr resume points*, *WeTrakr ratings* and *WeTrakr menu actions* work only while *Watched marks with WeTrakr* is On; *Simkl ratings* is separate. What each one does is described in Section 2, *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.52)*.
 
 ### Services that were away (7.5.14–7.5.19)
 
@@ -947,7 +949,7 @@ OMDb API key, Fanart.tv client key (with *Use fanart.tv for plugin / widget / se
 | **MDbList API** | Enable MDBList (on) · Authorize · Account Info · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) · MDbList API key |
 | **Simkl API** | Enable Simkl (on) · Authorize · Account Info · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) |
 | **WeTrakr API** | Enable WeTrakr (on) · Authorize (QR code) · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) · WeTrakr app key, optional (expert level; leave empty) |
-| **Cross-service sync** | Mirror actions across enabled services (**off**) · Run when something changes (**on**) · Sync Interval (Minutes) (**180**) · Copy removals made elsewhere (Watchlist and collection) · Anime episodes from Simkl (Log only) · Anime episodes to Simkl (Log only) · Anime un-watches (Log only) · Watched marks with WeTrakr (Log only) · WeTrakr watchlist and collection (Log only) · WeTrakr resume points (Log only) · WeTrakr ratings (Log only) · WeTrakr menu actions (Log only) · Simkl ratings (Log only) |
+| **Cross-service sync** | Mirror actions across enabled services (**off**) · Run when something changes (**off**) · Sync Interval (Minutes) (**180**) · Copy removals made elsewhere (Log only) · Anime episodes from Simkl (Log only) · Anime episodes to Simkl (Log only) · Anime un-watches (Log only) · Watched marks with WeTrakr (Log only) · WeTrakr watchlist and collection (Log only) · WeTrakr resume points (Log only) · WeTrakr ratings (Log only) · WeTrakr menu actions (Log only) · Simkl ratings (Log only) · MDBList and Simkl resume points (Log only) |
 | **Playback started by other add-ons** | Scrobble items played by other add-ons (**on**) · Include Trakt (**off**; needs the first switch and Trakt enabled) |
 | **Kodi's own resume points** | Let the watch services decide the resume bar (**on**; clears Kodi's own resume point for items no service holds progress for, 7.0.110) |
 

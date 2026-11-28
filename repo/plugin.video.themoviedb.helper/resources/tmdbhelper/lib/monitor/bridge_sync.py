@@ -171,6 +171,16 @@ def _wetrakr_resume_mode():
     return mode if 0 <= mode <= 2 else 1
 
 
+def _resume_mirror_mode():
+    """cross_sync_resume_mirror (MDBList <-> Simkl resume points that Trakt does not hold, 7.5.51): 0 off, 1 log only, 2 on. Log only is the default (7.5.52) and
+    an unreadable value counts as Log only."""
+    try:
+        mode = int(get_setting('cross_sync_resume_mirror', 'int'))
+    except Exception:
+        return 1
+    return mode if 0 <= mode <= 2 else 1
+
+
 def wetrakr_lists_stamp(data):
     """The part of /sync/last_activities that moves when a title enters or leaves any tracking list, or None."""
     if not isinstance(data, dict) or not data:
@@ -1459,8 +1469,8 @@ class BridgeSync:
         try:
             mode = int(get_setting('cross_sync_removals', 'int'))
         except Exception:
-            return 2
-        return mode if 0 <= mode <= 3 else 2
+            return 1
+        return mode if 0 <= mode <= 3 else 1
 
     @staticmethod
     def _removal_active(domain, mode):
@@ -3417,6 +3427,19 @@ class BridgeSync:
             import time
             self._meta.setdefault('resume_mirrored', {})[key] = time.time()
 
+    def _resume_mirror_pass(self, trakt_movies, trakt_eps):
+        """_mirror_resume under the setting cross_sync_resume_mirror: 0 off (the mirror is not run: nothing is chosen, sent or logged), 1 log only (the log text says
+        what would be copied, nothing is sent and no point is chosen), 2 on. Returns what _mirror_resume returns."""
+        mode = _resume_mirror_mode()
+        if not mode:
+            self._mirror_chosen = set()
+            return [], {}, [], [], ''
+        to_simkl_movies, to_simkl_eps, to_mdb_movies, to_mdb_eps, text = self._mirror_resume(trakt_movies, trakt_eps)
+        if mode == 1:
+            self._mirror_chosen = set()
+            return [], {}, [], [], (text + ' [log only: nothing sent]') if text else ''
+        return to_simkl_movies, to_simkl_eps, to_mdb_movies, to_mdb_eps, text
+
     def _mirror_resume(self, trakt_movies, trakt_eps):
         """MDBList <-> Simkl resume points that Trakt does not hold (the Trakt pass above owns every point it holds, so nothing is
         mirrored twice). Returns ([(tmdb, progress, paused_at)] for Simkl, {show: episode row} for Simkl, same movies for MDBList, same
@@ -3696,7 +3719,7 @@ class BridgeSync:
                 simkl_newest = {k: r for k, r in simkl_newest.items() if self._resume_due(have.get(('show', str(int(r[0])))), r[4])}
         if self._mdb_ok and self._simkl_ok:
             try:
-                to_simkl_movies, to_simkl_eps, to_mdb_movies, to_mdb_eps, text = self._mirror_resume(trakt_movies, trakt_eps)
+                to_simkl_movies, to_simkl_eps, to_mdb_movies, to_mdb_eps, text = self._resume_mirror_pass(trakt_movies, trakt_eps)
             except Exception as exc:
                 to_simkl_movies, to_simkl_eps, to_mdb_movies, to_mdb_eps, text = [], {}, [], [], ''
                 kodi_log(f'BridgeSync: resume mirror error: {exc}', 2)

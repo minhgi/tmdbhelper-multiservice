@@ -1211,7 +1211,7 @@
                 </setting>
                 <setting id="cross_sync_dynamic" type="boolean" label="32764" help="32765" parent="cross_sync_services">
                     <level>0</level>
-                    <default>true</default>
+                    <default>false</default>
                     <dependencies>
                         <dependency type="visible">
                             <condition operator="is" setting="cross_sync_services">True</condition>
@@ -1238,7 +1238,7 @@
                 </setting>
                 <setting id="cross_sync_removals" type="integer" label="32760" help="32761" parent="cross_sync_services">
                     <level>0</level>
-                    <default>2</default>
+                    <default>1</default>
                     <constraints>
                         <options>
                             <option label="32756">0</option>
@@ -1406,6 +1406,26 @@
                     <control type="spinner" format="string"/>
                 </setting>
                 <setting id="cross_sync_simkl_ratings" type="integer" label="32840" help="32841" parent="cross_sync_services">
+                    <level>0</level>
+                    <default>1</default>
+                    <constraints>
+                        <options>
+                            <option label="32756">0</option>
+                            <option label="32757">1</option>
+                            <option label="32768">2</option>
+                        </options>
+                    </constraints>
+                    <dependencies>
+                        <dependency type="enable">
+                            <condition operator="is" setting="service_simkl">True</condition>
+                        </dependency>
+                        <dependency type="visible">
+                            <condition operator="is" setting="cross_sync_services">True</condition>
+                        </dependency>
+                    </dependencies>
+                    <control type="spinner" format="string"/>
+                </setting>
+                <setting id="cross_sync_resume_mirror" type="integer" label="32842" help="32843" parent="cross_sync_services">
                     <level>0</level>
                     <default>1</default>
                     <constraints>

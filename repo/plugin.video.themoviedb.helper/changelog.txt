@@ -1,3 +1,9 @@
+v7.5.52
+- Changed: new defaults for Cross-Service Sync, for a new install and for any option you never changed: "Run when something changes" is Off (it was On), "Removals" is Log only (it was Watchlist and collection), and "MDBList and Simkl resume points" is Log only (it was On). Values you already chose are kept. Log only writes what would be done to the log and changes nothing on the other services.
+
+v7.5.51
+- Added: Cross-Service Sync has a new option, MDBList and Simkl resume points (Off, Log only, On; On is the default, so nothing changes until you turn it off). It controls only the copying of resume points between MDBList and Simkl that Trakt does not hold. Before this the only way to stop it was to turn the whole Cross-Service Sync off. Off also stops a point you deleted on one service from being copied back from the other at the next start. Log only writes what would be copied and sends nothing.
+
 v7.5.50
 - Changelog wording only: the 7.5.49 entry no longer names the other add-on's version number. No code change.
 
