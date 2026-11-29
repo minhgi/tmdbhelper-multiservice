@@ -3255,10 +3255,51 @@ class BridgeSync:
                            'seasons': [{'number': season, 'episodes': episodes} for season, episodes in sorted(seasons.items())]}
                           for show_id, seasons in sorted(shows.items())]}
 
+    def _wetrakr_paused_rows(self, media):
+        """ The paused rows (resume points) WeTrakr holds for movies / episodes: one read, or None when it failed (nothing is then deleted). """
+        try:
+            ok, rows = self._wetrakr_client().get_list('/sync/tracking/playing/movies' if media == 'movie' else '/sync/tracking/playing/episodes')
+        except Exception as exc:
+            kodi_log(f'BridgeSync: WeTrakr resume points not read - {type(exc).__name__}', 1)
+            return None
+        return rows if ok else None
+
+    def _wetrakr_drop_paused(self, media, chunk, rows):
+        """ Before the plays of these titles go: delete the paused row of each one that has it. WeTrakr's remove/all keeps a paused row, and the
+        In-Progress lists still show a title with one (live-probed 2026-11-29); deleted AFTER the plays, WeTrakr puts the show back on Watching.
+        rows = _wetrakr_paused_rows(media). Never raises (a title that keeps its row is only left in the list). """
+        if not rows:
+            return
+        api = self._wetrakr_client()
+        try:
+            if media == 'movie':
+                wanted = {int(v) for v in chunk.values()}
+            else:
+                wanted = set()
+                for key, show_id in chunk.items():
+                    _, season, number = key.split(':')
+                    wanted.add((int(show_id), int(season), int(number)))
+        except (TypeError, ValueError):
+            return
+        for row in rows:
+            try:
+                if media == 'movie':
+                    tmdb = int((row.get('ids') or {}).get('tmdb'))
+                    if tmdb in wanted:
+                        api.user_request('DELETE', '/scrobble/playing', body={'movie': {'ids': {'tmdb': tmdb}}})
+                else:
+                    show, season, number = int((row.get('show_ids') or {}).get('tmdb')), int(row.get('season_number')), int(row.get('number'))
+                    if (show, season, number) in wanted:
+                        api.user_request('DELETE', '/scrobble/playing', body={'show': {'ids': {'tmdb': show}}, 'episode': {'season': season, 'number': number}})
+            except Exception as exc:
+                kodi_log(f'BridgeSync: WeTrakr resume point not deleted - {type(exc).__name__}', 1)
+
     def _remove_wetrakr(self, media, items):
         """Take every play of these titles off WeTrakr. Returns the keys the history no longer shows."""
         done = set()
+        paused = self._wetrakr_paused_rows(media)  # one read; each chunk drops its titles' paused rows BEFORE its plays go (7.5.62)
         for chunk in self._chunks(items, _WETRAKR_CHUNK):
+            self._wetrakr_drop_paused(media, chunk, paused)
             response = self._wetrakr_client().user_request('POST', '/sync/tracking/remove/all', body=self._wetrakr_remove_payload(media, chunk))
             code = getattr(response, 'status_code', None)
             if code is None or not 200 <= code < 300:

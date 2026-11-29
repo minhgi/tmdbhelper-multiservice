@@ -373,6 +373,8 @@ class UnwatchedListBase:
     def get_self(self):
         if self.tmdb_type != 'tv':
             return None
+        if self.episode is not None and not self.episodes:
+            return None  # an episode has no seasons to pick: only the Unwatched episodes entry (show and season items keep both)
         try:
             return self if self.handle.enabled() else None
         except Exception as exc:

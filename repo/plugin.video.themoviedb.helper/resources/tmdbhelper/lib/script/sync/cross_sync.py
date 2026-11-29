@@ -932,6 +932,21 @@ def _wetrakr_watched_payload(tmdb_type, tmdb_id, season, episode):
     return {'shows': [item]}
 
 
+def _wetrakr_clear_paused(api, tmdb_type, tmdb_id, season, episode):
+    """After an unwatched mark was copied to WeTrakr: delete the movie / episode's paused row (resume point) too. WeTrakr takes the watched plays
+    away but keeps a paused row, and the In-Progress lists still show a show with a paused episode (live-probed 2026-11-29). DELETE /scrobble/playing
+    answers 404 when nothing is paused: not an error. The local row goes too. Called BEFORE the remove/all write."""
+    try:
+        ids = {'tmdb': int(tmdb_id)}
+        body = {'movie': {'ids': ids}} if tmdb_type == 'movie' else {'show': {'ids': ids}, 'episode': {'season': int(season), 'number': int(episode)}}
+        api.user_request('DELETE', '/scrobble/playing', body=body)
+        from tmdbhelper.lib.script.sync.wetrakr_sync import clear_local_resume_point
+        syncdata = api.wetrakr_syncdata
+        clear_local_resume_point(syncdata, syncdata.get_name('movie' if tmdb_type == 'movie' else 'tv', tmdb_id, season, episode))
+    except Exception as exc:
+        kodi_log(f'cross_sync: WeTrakr resume point not cleared - {type(exc).__name__}', 1)
+
+
 def mirror_watched_to_wetrakr(tmdb_type, tmdb_id, season, episode, remove):
     """Mark as watched / unwatched made on Trakt, MDBList or Simkl. Unwatched removes every play (remove/all), as the other services do."""
     try:
@@ -948,6 +963,11 @@ def mirror_watched_to_wetrakr(tmdb_type, tmdb_id, season, episode, remove):
             return
         if not remove:
             payload['allow_rewatch'] = False  # never a second play for a title WeTrakr already has
+        if remove and (tmdb_type == 'movie' or episode is not None):  # before the plays go: after, WeTrakr puts the show back on Watching (live-probed 2026-11-29)
+            _wetrakr_clear_paused(api, tmdb_type, tmdb_id, season, episode)
+        elif remove and tmdb_type == 'tv':  # a show / season: the paused rows of its episodes go too (7.5.61)
+            from tmdbhelper.lib.script.sync.wetrakr_sync import clear_paused_in_scope
+            clear_paused_in_scope(api, tmdb_id, seasons=None if season is None else [season])
         if _wetrakr_write(api, '/sync/tracking/remove/all' if remove else '/sync/tracking', payload, what) == 'failed':
             return
         _wetrakr_refresh_local(api)
@@ -984,6 +1004,8 @@ def mirror_bulk_unwatched_to_wetrakr(tmdb_id, seasons, episodes):
             _wetrakr_menu_log(f'log only: On would send the {what} to WeTrakr: {nested}')
             return None
         body = {'shows': [{'ids': {'tmdb': int(tmdb_id)}, 'status': 'watched', 'seasons': nested}]}
+        from tmdbhelper.lib.script.sync.wetrakr_sync import clear_paused_in_scope  # the paused rows of the ticked seasons / episodes go first (7.5.61)
+        clear_paused_in_scope(api, tmdb_id, seasons=whole_seasons, episodes={s: n for s, n in episodes.items() if int(s) not in whole_seasons})
         status = _wetrakr_write(api, '/sync/tracking/remove/all', body, what)
         if status == 'failed':
             return False, 'failed'

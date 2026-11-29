@@ -409,6 +409,35 @@ class ItemWeTrakrUnwatched(ItemWeTrakrWatchedState):
     def get_sync_response(self):
         return self.call_api('POST', '/sync/tracking/remove/all', self.tracking_payload('watched'))
 
+    def clear_resume_point(self):
+        """ An item set as unwatched must not keep a resume point. WeTrakr takes the watched plays away but leaves a paused row it holds for the same
+        movie / episode (a part-way rewatch, say), and the In-Progress lists still show a show with a paused episode (live-probed 2026-11-29, seeded
+        show). Same as the Trakt entry, which also clears its playback progress. It is deleted BEFORE the plays are removed: deleted after, WeTrakr
+        puts the show back on its Watching list (live-probed both orders: before = Watching and paused rows both empty afterwards).
+        DELETE /scrobble/playing answers 404 when nothing is paused: that is not shown.
+        A show or a season has no paused row of its own: the paused rows of the episodes inside it go (clear_paused_in_scope). """
+        if self.wetrakr_type in ('show', 'season'):
+            with BusyDialog():
+                clear_paused_in_scope(self.wetrakr_api, self.tmdb_int, seasons=None if self.wetrakr_type == 'show' else [self.season])
+            return
+        if self.wetrakr_type not in ('movie', 'episode'):
+            return
+        try:
+            self.call_api('DELETE', '/scrobble/playing', self.playing_payload())
+        except Exception as exc:
+            kodi_log(f'WeTrakr: resume point not cleared - {type(exc).__name__}', 1)
+        clear_local_resume_point(self.wetrakr_syncdata, self.local_item_id)
+
+    def sync(self):
+        self.clear_resume_point()
+        _ = self.sync_response
+        if self.outcome[0] != 'failed':
+            self.reset_lastactivities()
+        self.display_dialog()
+        self.refresh_containers()
+        if self.is_successful_sync:
+            self._cross_sync()
+
     def _cross_sync(self):
         from tmdbhelper.lib.script.sync.cross_sync import mirror_watched_from_wetrakr
         mirror_watched_from_wetrakr(self.tmdb_type, self.tmdb_id, self.season, self.episode, remove=True)
@@ -450,6 +479,52 @@ def clear_local_resume_point(syncdata, item_id):
         syncdata.cache.execute_sql('UPDATE simplecache SET paused_progress=NULL, paused_at=NULL WHERE id=?', (item_id,))
     except Exception:
         pass
+
+
+def _as_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def clear_paused_in_scope(api, tmdb_id, seasons=None, episodes=None):
+    """ Before an unwatched mark of a SHOW, a SEASON or ticked seasons / episodes: delete the paused rows (resume points) of the episodes inside it.
+    WeTrakr's remove/all takes the plays away but keeps every paused row, and the In-Progress lists still show a show with a paused episode
+    (live-probed 2026-11-29, seeded show: season and whole-show remove/all both left both paused rows). A show-only DELETE /scrobble/playing
+    answers 400, so one DELETE per paused episode, found by one read of GET /sync/tracking/playing/episodes made now (an action, not a menu
+    build; it also finds a pause made on another device since the last sync). Runs BEFORE the plays are removed: deleted after, WeTrakr puts the
+    show back on its Watching list (same probe, delete-first order checked for season, show and ticked episodes).
+    seasons / episodes both None = the whole show; seasons = whole season numbers; episodes = {season: [numbers]}. Returns how many were
+    deleted. Never raises; a read that fails clears nothing (the unwatched mark itself still goes ahead). """
+    try:
+        show = _as_int(tmdb_id)
+        if show is None:
+            return 0
+        ok, rows = api.get_list('/sync/tracking/playing/episodes')
+        if not ok:
+            kodi_log('WeTrakr: resume points of the show not read, none cleared', 1)
+            return 0
+        whole = {_as_int(s) for s in seasons or ()}
+        picked = {_as_int(s): {_as_int(n) for n in numbers or ()} for s, numbers in (episodes or {}).items()}
+        everything = seasons is None and episodes is None
+        syncdata = api.wetrakr_syncdata
+        cleared = 0
+        for row in rows or ():
+            if _as_int(((row or {}).get('show_ids') or {}).get('tmdb')) != show:
+                continue
+            season, number = _as_int(row.get('season_number')), _as_int(row.get('number'))
+            if season is None or number is None:
+                continue
+            if not (everything or season in whole or number in picked.get(season, ())):
+                continue
+            api.user_request('DELETE', '/scrobble/playing', body={'show': {'ids': {'tmdb': show}}, 'episode': {'season': season, 'number': number}})
+            clear_local_resume_point(syncdata, syncdata.get_name('tv', show, season, number))
+            cleared += 1
+        return cleared
+    except Exception as exc:
+        kodi_log(f'WeTrakr: resume points of the show not cleared - {type(exc).__name__}', 1)
+        return 0
 
 
 class ItemWeTrakrRating(ItemWeTrakrSyncBase):

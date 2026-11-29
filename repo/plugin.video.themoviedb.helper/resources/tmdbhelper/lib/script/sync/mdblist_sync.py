@@ -327,11 +327,17 @@ class ItemMDbListWatched(ItemMDbListSyncBase):
         # Shows use last_watched_at (plays is always 0 for show-level rows);
         # movies and episodes use plays.
         if self.mdb_type == 'show':
-            if self.get_sync_value('last_watched_at'):
+            # A show with only some episodes watched keeps the entry: hidden once the count reaches Trakt's stored aired total
+            # (unknown total = the old rule, hidden once started)
+            if self.get_sync_value('last_watched_at') and not self._show_partly_watched():
                 return None
         elif self.get_sync_value('plays'):
             return None
         return self
+
+    def _show_partly_watched(self):
+        from tmdbhelper.lib.script.sync.show_state import is_partly_watched, trakt_aired_total
+        return is_partly_watched(self.get_sync_value('watched_episodes'), trakt_aired_total(self.tmdb_id))
 
     def get_name(self):
         return get_localized(16103)  # "Set as watched"

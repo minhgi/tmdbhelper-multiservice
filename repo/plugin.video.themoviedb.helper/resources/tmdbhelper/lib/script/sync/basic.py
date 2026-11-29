@@ -14,10 +14,19 @@ class ItemWatched(ItemSync):
         # super() handles service_trakt gate + is_allowed_type; returns self or None
         if not super().get_self():
             return None
-        # Toggle: hide "Mark as watched" when item is already watched
-        if self.is_sync:
+        # Toggle: hide "Mark as watched" when item is already watched. A show with only some episodes watched is not: it keeps the
+        # entry (and "Mark as unwatched"), hidden only once watched episodes reach the episodes aired.
+        if self.is_sync and not self._show_partly_watched():
             return None
         return self
+
+    def _show_partly_watched(self):
+        if self.tmdb_type != 'tv' or self.season is not None or self.episode is not None:
+            return False
+        from tmdbhelper.lib.script.sync.show_state import is_partly_watched
+        return is_partly_watched(
+            self.trakt_syncdata.get_episode_watchedcount(self.tmdb_id),
+            self.trakt_syncdata.get_episode_airedcount(self.tmdb_id))
 
     def _cross_sync(self):
         from tmdbhelper.lib.script.sync.cross_sync import mirror_watched_to_mdblist, mirror_watched_to_simkl, mirror_watched_to_wetrakr

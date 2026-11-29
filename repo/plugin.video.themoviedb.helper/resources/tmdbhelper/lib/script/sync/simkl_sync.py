@@ -564,7 +564,10 @@ class ItemSimklUnwatched(ItemSimklSyncBase):
             return None
         if self.simkl_type == 'episode' and not self.episode_is_watched():
             return None
-        if self.simkl_type == 'show' and not self.get_sync_value('last_watched_at'):
+        # Simkl never stores a last-watched date on a show row (it keeps a watched count and, once complete, plays), so a gate on the date
+        # alone hid "Set as unwatched" on every show (GitHub issue #15)
+        if self.simkl_type == 'show' and not (
+                self.get_sync_value('last_watched_at') or self.get_sync_value('watched_episodes') or self.get_sync_value('plays')):
             return None
         return self
 

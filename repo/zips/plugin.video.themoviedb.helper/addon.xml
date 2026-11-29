@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.59"
+version="7.5.62"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,15 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.62
+- Fixed: when the Cross-Service Sync copies a removed movie or episode into WeTrakr, it now also deletes the resume point WeTrakr keeps for it, before the plays go. WeTrakr takes the plays away but keeps that paused row, so a title removed on Trakt, MDBList or Simkl could stay in the WeTrakr In Progress lists. One extra list read per removal run, plus one delete per resume point.
+v7.5.61
+- Fixed: Set as unwatched on a WeTrakr show or season, and the same mark copied to WeTrakr from the Trakt, MDBList or Simkl menu or from the Unwatched seasons / episodes pickers, now also deletes the resume points of the episodes inside it. WeTrakr takes the watched plays away but keeps those paused rows, so a show you had unwatched could stay in the WeTrakr In Progress lists (7.5.60 did this for a single movie or episode only).
+v7.5.60
+- Fixed: a TV show you have only partly watched now offers Mark as watched on Trakt and on MDBList (it showed only Mark as unwatched once one episode was watched). It is hidden only when every aired episode is watched; Mark as unwatched stays next to it. MDBList takes the number of aired episodes from your Trakt data, so with Trakt off or without that number MDBList keeps hiding it for a started show.
+- Fixed: Set as unwatched is now offered on a Simkl TV show you have watched (the menu looked for a last-watched date that Simkl never stores on a show, so it never appeared).
+- Fixed: on an episode, the Trakt and MDBList menus no longer offer Unwatched seasons, only Unwatched episodes. A show and a season keep both.
+- Fixed: Set as unwatched on a WeTrakr movie or episode, and the same mark copied to WeTrakr from the Trakt, MDBList or Simkl menu, now also deletes the resume point WeTrakr keeps for it. WeTrakr takes the watched plays away but leaves that paused row, so a show you had unwatched could stay in the WeTrakr In Progress lists.
 v7.5.59
 - Fixed: Hide watched items now also hides watched titles while you browse your own lists (the Trakt and MDBList lists you made, the MDBList Watchlist and Collection, Simkl and WeTrakr Plan to Watch), not only in widgets. The Trakt Watchlist and Collection and the Watched, Completed and Dropped lists still show them.
 - Fixed: a Trakt action that fails (watchlist, collection, favourites, ratings, watched, lists) now says so with the HTTP number; before it showed nothing.
