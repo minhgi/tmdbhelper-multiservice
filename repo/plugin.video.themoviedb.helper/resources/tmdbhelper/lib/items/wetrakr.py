@@ -36,7 +36,7 @@ class WeTrakrPlayData:
     def pre_sync(self, info=None, tmdb_type=None, tmdb_id=None, season=None, **kwargs):
         if self._watchedindicators:
             if tmdb_type in ('movie', 'tv', 'season', 'both',) or info in ('trakt_userlist', 'trakt_calendar'):
-                self.wetrakr_syncdata.sync('show', ('plays', 'watched_episodes', 'rating',))
+                self.wetrakr_syncdata.sync('show', ('plays', 'watched_episodes', 'rating', 'planning_at',))
         if self._pauseplayprogress:
             if tmdb_type in ('movie', 'tv', 'season', 'both',) or info in ('trakt_userlist', 'trakt_calendar'):
                 self.wetrakr_syncdata.sync('show', ('paused_progress',))

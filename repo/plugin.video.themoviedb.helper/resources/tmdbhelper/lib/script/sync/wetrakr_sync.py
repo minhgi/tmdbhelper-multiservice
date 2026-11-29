@@ -229,6 +229,26 @@ class ItemWeTrakrSyncBase:
         count = self.shown_playcount()
         return None if count is None else count > 0
 
+    def set_local_planning(self, planned):
+        """ Write Plan to Watch membership of this movie / show through to the local copy (the read that follows replaces it with WeTrakr's own
+        list). Only while the data is read back ("Get watched indicators"), as for the rating. """
+        if not self.watched_known or self.wetrakr_type not in ('movie', 'show') or self.tmdb_int is None:
+            return
+        try:
+            cache = self.wetrakr_syncdata.cache
+            item_id = self.wetrakr_syncdata.get_name('movie' if self.tmdb_type == 'movie' else 'tv', self.tmdb_id)
+            if not planned:
+                cache.execute_sql('UPDATE simplecache SET planning_at=NULL WHERE id=?', (item_id,))
+                return
+            from datetime import datetime, timezone
+            stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+            cache.execute_sql(cache.statement_insert_or_ignore('simplecache', ('id',)), (item_id,))
+            cache.execute_sql(
+                'UPDATE simplecache SET planning_at=?, item_type=?, tmdb_type=?, tmdb_id=? WHERE id=?',
+                (stamp, self.wetrakr_type, 'movie' if self.tmdb_type == 'movie' else 'tv', self.tmdb_int, item_id))
+        except Exception as exc:
+            kodi_log(f'WeTrakr: plan to watch not written to the local copy - {type(exc).__name__}', 1)
+
     # --- Result ---
 
     @cached_property
@@ -338,6 +358,11 @@ class ItemWeTrakrWatched(ItemWeTrakrWatchedState):
 
     def get_name(self):
         return get_localized(16103)  # "Set as watched"
+
+    def reset_lastactivities(self):
+        if self.wetrakr_type == 'movie':  # WeTrakr takes a movie off Plan to Watch when it is watched (live-probed 2026-11-28)
+            self.set_local_planning(False)
+        super().reset_lastactivities()
 
     def get_sync_response(self):
         payload = self.tracking_payload('watched')
@@ -509,25 +534,112 @@ class ItemWeTrakrRating(ItemWeTrakrSyncBase):
             mirror_rating_from_wetrakr(self.tmdb_type, self.tmdb_id, self.season, self.episode, self._rating_value)
 
 
+# The lists an add to Plan to Watch takes a title off, by title type. A movie: Dropped (either list takes it off the other); a watched movie stays
+# watched and is on both lists, a paused movie keeps its resume point (all live-probed 2026-11-28). A show moves from the list it is on.
+PLANNING_CHECK_LISTS = {'movie': ('dropped',), 'show': ('watching', 'waiting', 'watched', 'hold', 'dropped')}
+WETRAKR_LIST_NAMES = {'watching': 'Watching', 'waiting': 'Waiting', 'watched': 'Watched', 'hold': 'On Hold', 'dropped': 'Dropped'}
+
+
+class ItemWeTrakrPlanning(ItemWeTrakrSyncBase):
+    """ Add a movie / show to Plan to Watch, or remove it (7.5.55). The menu offers the one that applies by the local copy (no request); with the
+    read-back off the copy says nothing and only Add is offered (WeTrakr answers 'existing' for a title already there).
+    Add: the lists the add would take the title off are read first, and the user is asked before a title is moved; if a list cannot be read,
+    nothing is sent. POST /sync/tracking status planning. Remove: POST /sync/tracking/remove, which names that list only (plays stay). """
+
+    allow_seasons = False
+    allow_episodes = False
+    cancelled = False
+
+    @cached_property
+    def is_allowed_type(self):
+        return self.wetrakr_type in ('movie', 'show')
+
+    @cached_property
+    def remove(self):
+        return bool(self.watched_known and self.get_sync_value('planning_at'))
+
+    def get_name(self):
+        return get_localized(32292 if self.remove else 32291)  # "Add to watchlist" / "Remove from watchlist", as Simkl's Plan to Watch entry
+
+    def list_holding(self):
+        """ (checked, list or None): which list, of those an add would take the title off, has it now. checked False = a list could not be read """
+        with BusyDialog():
+            for status in PLANNING_CHECK_LISTS[self.wetrakr_type]:
+                ok, rows = self.wetrakr_api.get_list(f'/sync/tracking/{status}/{self.wetrakr_type}s')
+                if not ok:
+                    return False, None
+                if any(f"{((row or {}).get('ids') or {}).get('tmdb')}" == f'{self.tmdb_int}' for row in rows):
+                    return True, status
+        return True, None
+
+    def get_sync_response(self):
+        payload = self.tracking_payload('planning')
+        if not payload:
+            return None
+        if self.remove:
+            return self.call_api('POST', '/sync/tracking/remove', payload)
+        checked, holding = self.list_holding()
+        if not checked:
+            return None
+        if holding and not Dialog().yesno(self.name, get_localized(32847).format(WETRAKR_LIST_NAMES[holding])):
+            self.cancelled = True
+            return None
+        return self.call_api('POST', '/sync/tracking', payload)
+
+    @cached_property
+    def outcome(self):
+        status, detail = read_outcome(self.sync_response)
+        if status == 'failed' and self.remove and self.sync_response is not None:
+            try:
+                errored = f"{self.sync_response.json().get('errored') or ''}".lower()
+            except Exception:
+                errored = ''
+            if 'nothing to remove' in errored:
+                return 'already', 'not on the Plan to Watch list on WeTrakr'
+        return status, detail
+
+    def sync(self):
+        _ = self.sync_response
+        if self.cancelled:
+            return
+        if self.outcome[0] != 'failed':
+            self.set_local_planning(not self.remove)  # 'already' says the list holds (or does not hold) it, so the copy is made to agree
+            self.reset_lastactivities()
+        self.display_dialog()
+        self.refresh_containers()
+        if self.is_successful_sync:
+            self._cross_sync()
+
+    def _cross_sync(self):
+        from tmdbhelper.lib.script.sync.cross_sync import mirror_watchlist_from_wetrakr
+        mirror_watchlist_from_wetrakr(self.tmdb_type, self.tmdb_id, self.remove)
+
+
 class ItemWeTrakrStatus(ItemWeTrakrSyncBase):
-    """ Put a show on one of WeTrakr's status lists (7.5.28; one-way like MDBList's Drop show: the way back is the Restore header of the On Hold /
-    Dropped Shows list). Show level only (no season, episode or movie). POST /sync/tracking with the show and its status: moving a show to a new
+    """ Put a title on one of WeTrakr's status lists (7.5.28; one-way like MDBList's Drop show: the way back is the Restore header of the On Hold /
+    Dropped list). A show, and for Dropped (7.5.54) a movie too; never a season or an episode. A watched movie that is dropped keeps its plays: it
+    is then on both the watched and the dropped list, and restoring takes it off the dropped list only (live-probed 2026-11-28). POST /sync/tracking with the show and its status: moving a show to a new
     list takes it off the previous one and its plays stay (live-probed 2026-11-25); a show already on that list is answered under `existing`,
     which read_outcome reports as 'already'. """
 
     allow_seasons = False
     allow_episodes = False
     status = None  # the WeTrakr status written
+    list_types = ('show',)  # what this status can be given to (WeTrakr refuses hold on a movie)
 
     def get_self(self):
         if not super().get_self():
             return None
-        if self.wetrakr_type != 'show':
+        if self.wetrakr_type not in self.list_types:
             return None
         return self
 
     def get_sync_response(self):
         return self.call_api('POST', '/sync/tracking', self.tracking_payload(self.status))
+
+    def reset_lastactivities(self):
+        self.set_local_planning(False)  # a title moved to this list is off Plan to Watch
+        super().reset_lastactivities()
 
 
 class ItemWeTrakrHold(ItemWeTrakrStatus):
@@ -539,8 +651,9 @@ class ItemWeTrakrHold(ItemWeTrakrStatus):
 
 
 class ItemWeTrakrDrop(ItemWeTrakrStatus):
-    """ Drop a show (WeTrakr status dropped; the Dropped list) """
+    """ Drop a show or a movie (WeTrakr status dropped; the Dropped list) """
     status = 'dropped'
+    list_types = ('show', 'movie')
 
     def get_name(self):
-        return get_localized(32577)  # "Drop show"
+        return get_localized(32560 if self.wetrakr_type == 'movie' else 32577)  # "Drop" / "Drop show"

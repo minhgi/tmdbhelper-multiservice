@@ -15,6 +15,11 @@ BLANK_MENUS = ('dir_mdblist_progress', 'trakt_history_stats')
 EMPTY_FINISHED = ('crew',)
 
 # In Progress lists whose shows open the seasons list, and the service whose watched data decides what that list hides
+# Lists of your own that Hide watched items also applies to while browsing them (7.5.59; widgets always did): the Trakt and MDBList lists you made, the
+# MDBList Watchlist and Collection, Simkl and WeTrakr Plan to Watch. The Trakt Watchlist and Collection, history and every Watched / Completed / Dropped list
+# keep showing watched titles (as in Seren).
+HIDE_IN_LISTS = ('trakt_userlist', 'mdblist_userlist', 'mdblist_watchlist', 'mdblist_collection', 'simkl_plantowatch', 'wetrakr_plantowatch')
+
 HIDE_SOURCES = {'trakt_inprogress': 'trakt', 'mdblist_upnext': 'mdblist', 'simkl_upnext': 'simkl', 'wetrakr_upnext': 'wetrakr'}
 
 # Lists that always leave out an episode with a future air date, whatever "Hide unaired episodes" says: Trakt's Next Up names the show's
@@ -109,7 +114,7 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
 
     @cached_property
     def hide_watched(self):
-        if self.is_widget:
+        if self.is_widget or self.params.get('info') in HIDE_IN_LISTS:
             return get_setting('widgets_hidewatched')
         return bool(self.hide_source) and get_setting('widgets_hidewatched')  # a show opened from an In Progress widget row
 

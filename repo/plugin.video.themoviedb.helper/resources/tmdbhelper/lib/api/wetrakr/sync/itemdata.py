@@ -26,6 +26,8 @@ class WeTrakrSyncItem:
             return self._parse_playback(self._meta)
         if self._method == 'ratings':
             return self._parse_ratings(self._meta)
+        if self._method == 'planning':
+            return self._parse_planning(self._meta)
         return {}
 
     @staticmethod
@@ -34,6 +36,17 @@ class WeTrakrSyncItem:
             return int(value)
         except (TypeError, ValueError):
             return None
+
+    @classmethod
+    def _parse_planning(cls, meta):
+        """ base values: (planning_at,). A compact row of the planning list: ids, tracked_at """
+        data = {}
+        for part, item_type, prefix in (('movies', 'movie', 'movie'), ('shows', 'show', 'tv')):
+            for row in (meta.get(part) or []):
+                tmdb_id = cls._movie_tmdb(row)
+                if tmdb_id:
+                    data[f'{prefix}.{tmdb_id}'] = cls._row([row.get('tracked_at') or '1'], item_type, tmdb_id)  # no wt_id: a None keeps the one the other reads stored
+        return data
 
     @classmethod
     def _show_tmdb(cls, row):

@@ -3,6 +3,7 @@ from tmdbhelper.lib.files.database import DataBase
 WATCHED_ROUTE = ('tmdbhelper.lib.api.wetrakr.sync.datatype', 'WeTrakrSyncWatched',)
 PAUSED_ROUTE = ('tmdbhelper.lib.api.wetrakr.sync.datatype', 'WeTrakrSyncPaused',)
 RATINGS_ROUTE = ('tmdbhelper.lib.api.wetrakr.sync.datatype', 'WeTrakrSyncRatings',)
+PLANNING_ROUTE = ('tmdbhelper.lib.api.wetrakr.sync.datatype', 'WeTrakrSyncPlanning',)
 
 
 class WeTrakrSyncDataBase(DataBase):
@@ -45,6 +46,8 @@ class WeTrakrSyncDataBase(DataBase):
         # the account's own rating (0-10, one decimal: 8.5 is stored) and when it was set; rows of the same keys as the watched rows
         'rating': {'data': 'REAL', 'sync': RATINGS_ROUTE},
         'rated_at': {'data': 'TEXT', 'sync': RATINGS_ROUTE},
+        # on WeTrakr's Plan to Watch list (when it was added): movie and show rows (7.5.55)
+        'planning_at': {'data': 'TEXT', 'sync': PLANNING_ROUTE},
     }
 
     # -- incremental sync helpers (7.5.20): plain SQL on the simplecache table --------------------------------------------------

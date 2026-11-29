@@ -324,6 +324,31 @@ class WeTrakrSyncPaused(WeTrakrDataType):
         return {'movies': movies, 'episodes': episodes}
 
 
+class WeTrakrSyncPlanning(WeTrakrDataType):
+    """ Which movies and shows are on Plan to Watch (7.5.55): GET /sync/tracking/planning/movies and /shows (compact, every page). The WeTrakr menu
+    offers Add or Remove from this copy. A full read each time (the list is short); a movie that is paused is not listed there by WeTrakr. """
+
+    keys = ('planning_at',)
+    method = 'planning'
+    item_types = ('movie', 'show',)
+
+    def __init__(self, class_instance_syncdata, item_type):
+        super().__init__(class_instance_syncdata, 'all')
+
+    def current_stamp(self):
+        return self.last_activities.planning_stamp()
+
+    def sync_func(self):
+        from tmdbhelper.lib.addon.logger import kodi_log
+        movies_ok, movies = self.wetrakr_api.get_list('/sync/tracking/planning/movies')
+        shows_ok, shows = self.wetrakr_api.get_list('/sync/tracking/planning/shows') if movies_ok else (False, [])
+        if not (movies_ok and shows_ok):
+            kodi_log('WeTrakr Sync: plan to watch - a request failed, keeping local data', 1)
+            return None
+        kodi_log(f'WeTrakr Sync: plan to watch - {len(movies)} movies, {len(shows)} shows', 1)
+        return {'movies': movies, 'shows': shows}
+
+
 class WeTrakrSyncRatings(WeTrakrDataType):
     """ The account's own ratings: GET /sync/ratings/all (compact, every page) holds movies, shows, seasons and episodes in one list. Every rating
     row is rewritten from the read, so a rating removed on WeTrakr disappears here. The ratings stamp moves on a rating added, changed or removed

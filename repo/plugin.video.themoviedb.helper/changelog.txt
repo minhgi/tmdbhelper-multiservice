@@ -1,3 +1,27 @@
+v7.5.59
+- Fixed: Hide watched items now also hides watched titles while you browse your own lists (the Trakt and MDBList lists you made, the MDBList Watchlist and Collection, Simkl and WeTrakr Plan to Watch), not only in widgets. The Trakt Watchlist and Collection and the Watched, Completed and Dropped lists still show them.
+- Fixed: a Trakt action that fails (watchlist, collection, favourites, ratings, watched, lists) now says so with the HTTP number; before it showed nothing.
+
+v7.5.58
+- Fixed: Clear progress on a Trakt entry now says why when it fails (before it showed nothing), and when Trakt no longer has the entry the saved copy is reset and the list redrawn, as after a successful clear.
+- Fixed: a change made to a Trakt list on trakt.tv or in another add-on now shows in your lists within about 10 minutes (the add-on asks Trakt when any list last changed); before, only changes made from this add-on's menu did. Each list is read once more after Kodi starts and after any list changed. Offline, the saved copy is used. The watchlist and favourites are not covered by this.
+- Fixed: a failed write of the season layout file no longer leaves a temporary file behind.
+- Fixed: Kodi's add-on information screen showed the changelog only up to 7.5.29; it now shows every version.
+
+v7.5.57
+- Fixed: after a change made from the add-on's Trakt menu (such as removing a title), your own Trakt lists, and any other list kept in the saved copy, now show the change the next time the list is opened. Before, with the default setting that keeps your own lists saved, the old list stayed on screen. Changes made on trakt.tv or in another add-on still show up when the saved copy expires.
+
+v7.5.56
+- Fixed: on page 2 and later of a Trakt list that is read again each time, a change made from the add-on's Trakt menu (such as removing a title) is no longer hidden by the saved copy of the list. Your own lists, with the default setting that keeps them saved, are covered from 7.5.57.
+
+v7.5.55
+- Added: WeTrakr options on a movie or a show now have Add to watchlist / Remove from watchlist for WeTrakr's Plan to Watch list; only the one that applies is shown (it needs Get watched indicators; with that off only Add is shown). Before a title is moved off another WeTrakr list the add-on asks. With the Cross-Service Sync WeTrakr menu and watchlist options on, the change is also sent to the Trakt and MDBList watchlists, and an add to Simkl Plan to Watch (GitHub issue #14).
+
+v7.5.54
+- Fixed: Tools > Sync Tools was hidden when WeTrakr was the only service switched on and signed in (GitHub issue #14).
+- Added: WeTrakr options on a movie now have Drop. The movie goes to WeTrakr's Dropped list; if it was watched, its watch history stays. The WeTrakr Dropped Movies list starts with a Restore Dropped Movies entry (GitHub issue #14).
+- Changed: when WeTrakr answers "too many requests", the WeTrakr account window now says that requests are paused and until what time, instead of only Offline.
+
 v7.5.53
 - Changed: on a new install the watch services (Trakt, MDBList, Simkl, WeTrakr) start switched off; switch one on in Settings, Accounts, to sign in. An upgraded install is not changed.
 

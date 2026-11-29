@@ -77,6 +77,14 @@ def _cache_load():
     return _file_cache
 
 
+def _remove_quietly(path):
+    try:
+        import os
+        os.remove(path)
+    except OSError:
+        pass
+
+
 def _cache_save(tmdb_id, layout):
     """Remember a layout (None = the show keeps its seasons) for CACHE_TTL. Never raises; a lost write only costs a TMDb request.
     The file is read again right before it is written and the answer is added to what other processes put there meanwhile (the newer
@@ -106,9 +114,13 @@ def _cache_save(tmdb_id, layout):
         for key in [k for k, v in cache.items() if now - (v or {}).get('t', 0) > 7 * CACHE_TTL]:
             del cache[key]
         tmp = f'{path}.{os.getpid()}.tmp'
-        with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(cache, f)
-        os.replace(tmp, path)
+        try:
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(cache, f)
+            os.replace(tmp, path)
+        except Exception:
+            _remove_quietly(tmp)   # a write that fails must not leave its temporary file behind (7.5.58)
+            raise
         _file_cache, _file_stamp = cache, _cache_stamp(path)
     except Exception:
         return
@@ -168,9 +180,13 @@ def set_layout_art(tmdb_id, number, art_type, url):
         data = json.loads(json.dumps(_art_read()))
         data.setdefault(str(tmdb_id), {}).setdefault(str(number), {})[art_type] = url
         tmp = f'{path}.{os.getpid()}.tmp'
-        with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(data, f)
-        os.replace(tmp, path)
+        try:
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(data, f)
+            os.replace(tmp, path)
+        except Exception:
+            _remove_quietly(tmp)
+            raise
         return True
     except Exception:
         return False

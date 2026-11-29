@@ -3349,7 +3349,7 @@ msgid "Adds a Next Page item to the end of long widget lists."
 msgstr ""
 
 msgctxt "#32621"
-msgid "Hides watched items in widgets."
+msgid "Hides watched items in widgets and in your own lists (Trakt and MDBList lists, MDBList Watchlist and Collection, Simkl and WeTrakr Plan to Watch)."
 msgstr ""
 
 msgctxt "#32622"
@@ -4202,7 +4202,7 @@ msgid "WeTrakr menu actions"
 msgstr ""
 
 msgctxt "#32839"
-msgid "On carries Mark as watched or unwatched from the add-on menu on Trakt, MDBList or Simkl to WeTrakr, and from the WeTrakr menu to those three (an episode goes to Trakt and MDBList, not Simkl). Watchlist and collection changes from those menus also go to WeTrakr, if WeTrakr watchlist and collection is On. A title already on a WeTrakr list is not moved to the watchlist, and a library copy you made on WeTrakr is never removed. Needs watched marks with WeTrakr set to On. Log only writes what the menu would send to the log; the menu sends nothing, but the background sync still works as set."
+msgid "On carries Mark as watched or unwatched from the add-on menu on Trakt, MDBList or Simkl to WeTrakr, and from the WeTrakr menu to those three (an episode goes to Trakt and MDBList, not Simkl). Watchlist and collection changes from those menus also go to WeTrakr, and Add to or Remove from watchlist in the WeTrakr menu goes to Trakt and MDBList (an add also to Simkl), if WeTrakr watchlist and collection is On. A title already on a WeTrakr list is not moved to the watchlist, and a library copy you made on WeTrakr is never removed. Needs watched marks with WeTrakr set to On. Log only writes what the menu would send to the log; the menu sends nothing, but the background sync still works as set."
 msgstr ""
 
 msgctxt "#32828"
@@ -4235,4 +4235,20 @@ msgstr ""
 
 msgctxt "#32843"
 msgid "On copies a resume point (a paused movie or episode) that only MDBList or only Simkl holds to the other one on every Cross-Service Sync run. Points Trakt holds are handled separately and are not affected. Anime and points outside 4 to 96 % are never copied. Log only writes what would be copied to the log and sends nothing. Off stops this copying only: a resume point you delete on one service is no longer copied back from the other at the next start, and the other Cross-Service Sync options keep working."
+msgstr ""
+
+msgctxt "#32844"
+msgid "Restore Dropped Movies"
+msgstr ""
+
+msgctxt "#32845"
+msgid "There are no dropped movies."
+msgstr ""
+
+msgctxt "#32846"
+msgid "{} movie(s) restored."
+msgstr ""
+
+msgctxt "#32847"
+msgid "This title is on your WeTrakr {} list. Adding it to Plan to Watch moves it off that list. Continue?"
 msgstr ""

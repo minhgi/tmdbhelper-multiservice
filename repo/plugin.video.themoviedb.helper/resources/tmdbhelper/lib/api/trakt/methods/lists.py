@@ -3,6 +3,57 @@ from tmdbhelper.lib.files.bcache import use_simple_cache
 from tmdbhelper.lib.addon.consts import CACHE_SHORT
 
 
+# Changes with every Trakt change made from the add-on's menu, see list_cache_refresh (7.5.56)
+LISTS_CHANGED = 'TraktListsChanged'
+
+
+def mark_lists_changed():
+    import time
+    from jurialmunkey.window import get_property
+    get_property(LISTS_CHANGED, set_property=f'{time.time()}')
+
+
+LISTS_ACTIVITY = 'TraktListsActivity'   # last Trakt answer for "a list changed", kept for when Trakt cannot be asked
+
+
+def lists_activity(api):
+    """ When Trakt last saw a list change (created, items added or removed, from this add-on, trakt.tv or another add-on). It comes from the
+    last-activities answer that is already kept for 10 minutes, so a change made elsewhere shows within about 10 minutes. When Trakt cannot be
+    asked the last known value is used, so being offline never makes a saved list look old. """
+    from jurialmunkey.window import get_property
+    value = ''
+    if not getattr(api, 'authorization', None):   # not signed in: public lists need no answer, and asking would open the login dialog
+        return get_property(LISTS_ACTIVITY) or ''
+    try:
+        from tmdbhelper.lib.api.trakt.sync.activity import SyncLastActivities
+        value = ((SyncLastActivities(api.trakt_syncdata).json or {}).get('lists') or {}).get('updated_at') or ''
+    except Exception:
+        value = ''
+    if value:
+        get_property(LISTS_ACTIVITY, set_property=value)
+        return value
+    return get_property(LISTS_ACTIVITY) or ''
+
+
+def list_cache_refresh(path, page, always_refresh, cache_only=False, api=None):
+    """ Whether a list is read from Trakt again instead of from the saved copy. Page 1 of a list that is always refreshed is. After a
+    change made here (7.5.57: also for lists that are cached, e.g. own lists with the default setting) or seen by Trakt from elsewhere
+    (7.5.58, via api) the saved copy of every list is old, so each list is read again the first time it is opened, whatever the page.
+    A read that may only use the saved copy never fetches. """
+    from jurialmunkey.parser import try_int
+    first = try_int(page, fallback=1) == 1
+    if cache_only:
+        return bool(always_refresh and first)
+    from jurialmunkey.window import get_property
+    mark, activity = get_property(LISTS_CHANGED) or '', (lists_activity(api) if api is not None else '')
+    changed = f'{mark}|{activity}' if (mark or activity) else ''   # nothing known (offline, no change made): keep using the saved copy
+    seen = f'TraktListsSeen.{path}'
+    if (get_property(seen) or '') == changed and not (always_refresh and first):
+        return False
+    get_property(seen, set_property=changed)
+    return True
+
+
 @use_simple_cache(cache_days=CACHE_SHORT)
 def get_simple_list(self, *args, trakt_type=None, **kwargs):
     response = self.get_response(*args, **kwargs)
@@ -87,7 +138,7 @@ def get_basic_list(
 ):
 
     from jurialmunkey.parser import try_int
-    cache_refresh = True if always_refresh and try_int(page, fallback=1) == 1 else False
+    cache_refresh = list_cache_refresh(path, page, always_refresh, cache_only, api=self)
     limit = limit or self.item_limit
 
     if randomise:
@@ -131,7 +182,7 @@ def get_stacked_list(
     """ Get Basic list but stack repeat TV Shows """
     from jurialmunkey.parser import try_int
     limit = limit or self.item_limit
-    cache_refresh = True if always_refresh and try_int(page, fallback=1) == 1 else False
+    cache_refresh = list_cache_refresh(path, page, always_refresh, cache_only, api=self)
 
     response = self.get_simple_list(
         path, extended=extended, limit=4095, trakt_type=trakt_type, cache_refresh=cache_refresh, cache_only=cache_only,
@@ -167,7 +218,7 @@ def get_custom_list(
 
     # Refresh cache on first page for user list because it might've changed
     from jurialmunkey.parser import try_int
-    cache_refresh = True if always_refresh and try_int(page, fallback=1) == 1 else False
+    cache_refresh = list_cache_refresh(path, page, always_refresh, cache_only, api=self)
 
     sorted_items = self.get_sorted_list(
         path, sort_by, sort_how, extended,

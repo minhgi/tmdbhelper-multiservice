@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.53 — Complete Features & Functions Guide
+# TMDb Helper 7.5.59 — Complete Features & Functions Guide
 
-**Version:** 7.5.53 (Enhanced Fork — Personal Build)
+**Version:** 7.5.59 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.53_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.59_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.53. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.59. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -436,7 +436,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.5
 - **WeTrakr In-Progress lists the shows you are watching** (7.5.26). It now includes a show WeTrakr has as watching (a watched episode and more to watch), not only the shows with an episode paused part-way, like the website and the other services; the Anime, Asian and Movies and TV Shows Progress menus follow.
 - **WeTrakr: Put on hold and Drop show** (7.5.28). The WeTrakr options on a show have *Put on hold* and *Drop show* (shows only). They are one way, like MDBList's Drop show: the show moves to WeTrakr's On Hold or Dropped list and keeps its watch history, and the On Hold and Dropped lists start with *Restore Shows on Hold* / *Restore Dropped Shows*, which put the shows you pick back where their watch history places them.
 
-### WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.53)
+### WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.59)
 
 **Before you update, if** *Watched marks with WeTrakr* **is On:** in 7.5.29 it only copied watched marks to WeTrakr. From 7.5.30 WeTrakr is a full part of Cross-Service Sync, and two-way sync starts with the first sync after the update; you are not asked again. To see what would be copied first, set it to **Log only** before you update.
 
@@ -454,6 +454,15 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.5
 - **Fewer WeTrakr requests (7.5.43).** WeTrakr's daily request limit is shared by all users of the add-on, so it is asked less often while nothing happens: the check for changes made elsewhere runs every 30 minutes instead of 15 (such a change can take longer to start a sync), a sync run reads the activity once instead of twice, and after a too-many-requests answer the add-on stays quiet until WeTrakr's limit resets.
 - **MDBList and Simkl resume points (7.5.51) and new sync defaults (7.5.52).** New setting *MDBList and Simkl resume points* (Off / Log only / On). Since 7.5.52, for a new install and for any option you never changed, *Run when something changes* is Off, *Copy removals made elsewhere* is *Log only* and *MDBList and Simkl resume points* is *Log only*. Values you chose are kept.
 - **Watch services start off on a new install (7.5.53).** On a new install Trakt, MDBList, Simkl and WeTrakr start switched off; switch one on to sign in. An upgraded install is not changed.
+- **Sync Tools with WeTrakr only (7.5.54).** *Tools → Sync Tools* was hidden when WeTrakr was the only service switched on and signed in (GitHub issue #14). It now shows.
+- **WeTrakr: Drop a movie (7.5.54).** The WeTrakr options on a movie have *Drop*. The movie goes to WeTrakr's Dropped list; if it was watched, its watch history stays. The *Dropped Movies* list starts with *Restore Dropped Movies*.
+- **Requests paused (7.5.54).** When WeTrakr answers "too many requests", the WeTrakr account window says that requests are paused and until what time, instead of only Offline.
+- **WeTrakr: Add to watchlist / Remove from watchlist (7.5.55).** The WeTrakr options on a movie or a show have *Add to watchlist* / *Remove from watchlist* for WeTrakr's Plan to Watch list; only the one that applies is shown (it needs *Get watched indicators*; with that off only *Add* is shown). Before a title is moved off another WeTrakr list the add-on asks. With the Cross-Service Sync WeTrakr menu and watchlist options On, the change is also sent to the Trakt and MDBList watchlists, and an add to Simkl Plan to Watch (GitHub issue #14).
+- **Page 2 and later, and your own Trakt lists (7.5.56–7.5.58).** On page 2 and later of a Trakt list that is read again each time, a change made from the add-on's Trakt menu (such as removing a title) is no longer hidden by the saved copy of the list. Your own Trakt lists, with the default setting that keeps them saved, show the change the next time you open the list. A change made on trakt.tv or in another add-on now shows in your lists within about 10 minutes (the add-on asks Trakt when any list last changed); each list is read once more after Kodi starts and after any list changed, and offline the saved copy is used. The watchlist and favourites are not covered by this.
+- **Clear progress on a Trakt entry (7.5.58).** It now says why when it fails (before it showed nothing), and when Trakt no longer has the entry the saved copy is reset and the list redrawn, as after a successful clear.
+- **Hide watched in your own lists (7.5.59).** *Hide watched items* now also hides watched titles while you browse the Trakt and MDBList lists you made, the MDBList Watchlist and Collection, and Simkl and WeTrakr Plan to Watch, not only in widgets. The Trakt Watchlist and Collection and the Watched, Completed and Dropped lists still show them.
+- **A failed Trakt action says so (7.5.59).** A Trakt action that fails (watchlist, collection, favourites, ratings, watched, lists) shows the HTTP number; before it showed nothing.
+- **Smaller fixes (7.5.58).** Kodi's add-on information screen showed the changelog only up to 7.5.29; it now shows every version. A failed write of the season layout file no longer leaves a temporary file behind.
 - **Not included yet.** Existing ratings are not synced between services, and Put on hold, Drop show and Reset resume position in the WeTrakr menu are not carried to the other services.
 
 ## 3. First-Time Setup
@@ -552,7 +561,7 @@ Awards, and Genres.
 
 | Row | What it does |
 |---|---|
-| **Sync Tools** (shown only when Trakt, MDBList or Simkl is signed in; they only act on the services switched on in Settings → Accounts, 7.5.26) | *Clear last sync time*, *Force a sync*, *Rebuild Database* |
+| **Sync Tools** (shown only when Trakt, MDBList, Simkl or WeTrakr is signed in, and for WeTrakr alone since 7.5.54; they only act on the services switched on in Settings → Accounts, 7.5.26) | *Clear last sync time*, *Force a sync*, *Rebuild Database* |
 | **Clear Cache Tool** | *Clear Cache* (pick one: TMDb, Trakt, fanart.tv, TheTVDB, OMDb or Item Details), *Clear All Cache*, *Clear Search History*, *Clear Anime and Asian Lists Cache* |
 | **Open Settings Menu** | Opens the settings |
 | **Backup and Reset** | *Backup Settings*, *Restore Settings* |
@@ -743,7 +752,7 @@ Any menu row can be used as a widget in a skin. TMDb Helper is built to work wit
 - **Disk widget cache:** a widget that is re-opened (for example after a trailer) is served from disk without refetching.
 - **Background rebuild** (Settings → Widgets → *Rebuild widgets in the background*, on by default): widgets you opened in the last 24 hours are rebuilt while idle, so opening one is a cache hit. Right after a restart a widget may briefly show its previous contents and then refresh. A widget that keeps failing is left alone for 30 minutes.
 - **Skin rows and banners** (7.0.4): *Settings → Widgets → Cache the rows and banners of the skin* (on) keeps the active skin's hub rows and banners on disk like widgets, and *Build every page of the skin in the background* (on) builds pages that have no cache yet once Kodi has been idle for 30 seconds. Turn either off if you prefer live lists or want less background work.
-- **Next page / hide watched:** *Next page item* adds a Next Page row to long widget lists; *Hide watched items* hides watched titles.
+- **Next page / hide watched:** *Next page item* adds a Next Page row to long widget lists; *Hide watched items* hides watched titles. Since 7.5.59 it also hides them while you browse your own Trakt and MDBList lists, the MDBList Watchlist and Collection, and Simkl and WeTrakr Plan to Watch.
 - **List sort order** (7.0.17): Settings → Widgets → List sort order sorts the Trakt, MDBList, Simkl and WeTrakr lists a widget shows. The setting is part of the widget cache key, so changing it gives a widget a freshly sorted list at once; while it stays on Service order, widgets cached earlier are used as before.
 - **Hub widgets (Titan Bingie Mod):** hub widget paths that contain a `reload=` token are refreshed in place through `Skin.SetString()`, so watched badges update when you return from the context menu.
 - **Anime rating properties** (6.0.211): for Japanese and Chinese titles `myanimelist_rating`, `myanimelist_votes`, `myanimelist_rank`, `myanimelist_popularity`, `anilist_rating`, `anilist_rank` and `anilist_popularity` are set next to the other rating properties (as `ListItem.Property(...)` on the item and as `TMDbHelper.ListItem.<name>` window properties). A skin has to draw them: the stock Titan Bingie Mod does not.
@@ -846,11 +855,11 @@ Simkl keeps every season (cour) of an anime as its own entry and counts its epis
 
 ### Watched marks with WeTrakr (7.5.5, two-way since 7.5.30)
 
-*Watched marks with WeTrakr* (Settings → Accounts → Cross-service sync; Off, **Log only** or On; called *Watched marks to WeTrakr* before 7.5.30) makes WeTrakr a full part of the watched movie and episode sync. What Trakt, MDBList and Simkl hold is sent to your WeTrakr account with its own watch dates (up to 100 movies and 300 episodes a run), and what you watch on WeTrakr is copied to the other services; WeTrakr counts as one of the two services the sync needs. Unwatching works both ways when *Copy removals made elsewhere* includes watched history, also for marks you made on WeTrakr yourself; a title the bridge copied to WeTrakr is taken off again once you have unwatched it on the other services (two bridge runs and three minutes later). Specials (season 0) are left out. It needs WeTrakr signed in and at least one of the other services. *Log only* writes what would be copied to the Kodi log and changes nothing. If the setting is already On, read *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.53)* in Section 2 before you update.
+*Watched marks with WeTrakr* (Settings → Accounts → Cross-service sync; Off, **Log only** or On; called *Watched marks to WeTrakr* before 7.5.30) makes WeTrakr a full part of the watched movie and episode sync. What Trakt, MDBList and Simkl hold is sent to your WeTrakr account with its own watch dates (up to 100 movies and 300 episodes a run), and what you watch on WeTrakr is copied to the other services; WeTrakr counts as one of the two services the sync needs. Unwatching works both ways when *Copy removals made elsewhere* includes watched history, also for marks you made on WeTrakr yourself; a title the bridge copied to WeTrakr is taken off again once you have unwatched it on the other services (two bridge runs and three minutes later). Specials (season 0) are left out. It needs WeTrakr signed in and at least one of the other services. *Log only* writes what would be copied to the Kodi log and changes nothing. If the setting is already On, read *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.59)* in Section 2 before you update.
 
 ### More WeTrakr and Simkl settings (7.5.33–7.5.40)
 
-Five more settings sit next to it in Settings → Accounts → Cross-service sync, each Off / **Log only** (the default) / On: *WeTrakr watchlist and collection*, *WeTrakr resume points*, *WeTrakr ratings* and *WeTrakr menu actions* work only while *Watched marks with WeTrakr* is On; *Simkl ratings* is separate. What each one does is described in Section 2, *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.53)*.
+Five more settings sit next to it in Settings → Accounts → Cross-service sync, each Off / **Log only** (the default) / On: *WeTrakr watchlist and collection*, *WeTrakr resume points*, *WeTrakr ratings* and *WeTrakr menu actions* work only while *Watched marks with WeTrakr* is On; *Simkl ratings* is separate. What each one does is described in Section 2, *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.59)*.
 
 ### Services that were away (7.5.14–7.5.19)
 

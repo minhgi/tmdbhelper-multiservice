@@ -842,8 +842,8 @@ def mirror_rating_to_simkl(tmdb_type, tmdb_id, season, episode, rating):
 
 
 # ── WeTrakr menu actions (7.5.39) ──────────────────────────────────────────────
-# Into WeTrakr: watched / unwatched, watchlist (the planning list) and collection (the library). Out of WeTrakr: watched / unwatched only
-# (WeTrakr's menu has no watchlist or collection action). Direct API calls only. When anything cannot be checked the change is left to the
+# Into WeTrakr: watched / unwatched, watchlist (the planning list) and collection (the library). Out of WeTrakr: watched / unwatched and, since
+# 7.5.55, watchlist (its Plan to Watch entry); WeTrakr's menu has no collection action. Direct API calls only. When anything cannot be checked the change is left to the
 # background sync. The sync's own files (snapshot, journal) are never touched here.
 
 def _wetrakr_menu_mode():
@@ -1035,6 +1035,26 @@ def mirror_watchlist_to_wetrakr(tmdb_type, tmdb_id, remove):
             _wetrakr_refresh_local(api)
     except Exception as exc:
         kodi_log(f'cross_sync mirror_watchlist_to_wetrakr error: {type(exc).__name__}: {exc}', 2)
+
+
+def mirror_watchlist_from_wetrakr(tmdb_type, tmdb_id, remove):
+    """Add to / remove from Plan to Watch in WeTrakr's menu goes to the Trakt and MDBList watchlists, and an add to Simkl plan-to-watch (a removal
+    is not sent to Simkl: its only removal clears every status). None of the calls below sends anything back to WeTrakr (no echo)."""
+    try:
+        mode = _wetrakr_menu_list_mode()
+        if not mode or tmdb_type not in ('movie', 'tv'):
+            return
+        if mode == 1:
+            what = f'watchlist {"removal" if remove else "add"} for {tmdb_type} {tmdb_id}'
+            _wetrakr_menu_log(f'log only: On would send the {what} to Trakt and MDBList' + ('' if remove else ' and Simkl'))
+            return
+    except Exception as exc:
+        kodi_log(f'cross_sync mirror_watchlist_from_wetrakr error: {type(exc).__name__}: {exc}', 2)
+        return
+    mirror_watchlist_to_trakt(tmdb_type, tmdb_id, remove)
+    mirror_watchlist_to_mdblist(tmdb_type, tmdb_id, remove)
+    if not remove:
+        mirror_watchlist_to_simkl(tmdb_type, tmdb_id)
 
 
 def _wetrakr_in_library(api, kind, tmdb_id):

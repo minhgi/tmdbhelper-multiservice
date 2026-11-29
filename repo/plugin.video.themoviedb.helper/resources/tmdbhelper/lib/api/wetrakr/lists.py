@@ -161,10 +161,9 @@ class ListDropped(WeTrakrList):
 
     def get_items(self, tmdb_type=None, page=None, **kwargs):
         items = self.status_list('dropped', tmdb_type, page)
-        if tmdb_type == 'movie':  # a movie cannot be dropped from here (the Drop show item is for shows), so nothing to restore
-            return items
-        from tmdbhelper.lib.script.sync.dropped import with_header, HEADER_WETRAKR_DROPPED_RESTORE
-        return with_header(items, HEADER_WETRAKR_DROPPED_RESTORE, self.is_widget, page)  # 7.5.28: Restore Dropped Shows, like MDBList
+        from tmdbhelper.lib.script.sync.dropped import with_header, HEADER_WETRAKR_DROPPED_RESTORE, HEADER_WETRAKR_DROPPED_MOVIES_RESTORE
+        header = HEADER_WETRAKR_DROPPED_MOVIES_RESTORE if tmdb_type == 'movie' else HEADER_WETRAKR_DROPPED_RESTORE  # 7.5.54: movies too
+        return with_header(items, header, self.is_widget, page)  # 7.5.28: Restore Dropped Shows, like MDBList
 
 
 class ListWatching(WeTrakrList):

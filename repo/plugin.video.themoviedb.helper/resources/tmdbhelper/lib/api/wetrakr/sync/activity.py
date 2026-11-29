@@ -17,6 +17,9 @@ class WeTrakrLastActivities:
     WATCHED_KEYS = ('last_tracking_watched_at', 'last_tracking_removed_at')
     PLAYBACK_KEYS = ('last_playback_at',)
     RATINGS_KEYS = ('last_updated_at', 'last_removed_at')
+    # Plan to Watch membership: an add moves last_tracking_planning_at, but a removal, or a title leaving the list because it was watched, moves only
+    # the watched / removed stamps (live-probed 2026-11-28), and a move to another list takes it off too
+    PLANNING_KEYS = tuple('last_tracking_%s_at' % n for n in ('planning', 'removed', 'watched', 'watching', 'waiting', 'dropped', 'hold'))
     KINDS = ('movies', 'shows', 'episodes')
 
     def __init__(self, class_instance_syncdata):
@@ -88,3 +91,6 @@ class WeTrakrLastActivities:
 
     def playback_stamp(self):
         return self._newest(self.PLAYBACK_KEYS)
+
+    def planning_stamp(self):
+        return self._newest(self.PLANNING_KEYS)

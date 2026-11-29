@@ -145,7 +145,15 @@ def format_simkl(data):
     return lines
 
 
-def format_wetrakr(profile, online=True):
+def wetrakr_pause_text(until):
+    """What the account window calls an HTTP 429 pause; '' when there is none (until = epoch seconds)."""
+    if not until:
+        return ''
+    import time
+    return f"WeTrakr asked for no requests until {time.strftime('%H:%M', time.localtime(until))}: too many requests"
+
+
+def format_wetrakr(profile, online=True, paused=''):
     """profile = GET users/{id} body (the public profile). Shows username, user id, plan and join date only."""
     info = profile.get('info') or {}
     lines = [f"Username:  {info.get('username') or 'N/A'}"]
@@ -156,7 +164,12 @@ def format_wetrakr(profile, online=True):
         lines.append(f"Plan:  {plan.upper() if len(plan) <= 3 else plan.capitalize()}")
     if profile.get('joined_at'):
         lines.append(f"Joined:  {_date(profile['joined_at'])}")
-    lines.append('Status:  Online' if online else 'Status:  Offline (WeTrakr unreachable or the sign-in was rejected)')
+    if online:
+        lines.append('Status:  Online')
+    elif paused:
+        lines.append(f'Status:  Paused ({paused})')
+    else:
+        lines.append('Status:  Offline (WeTrakr unreachable or the sign-in was rejected)')
     return lines
 
 
@@ -287,9 +300,12 @@ def wetrakr_account_info(**kwargs):
             return
         profile = api.get_profile()
         if not isinstance(profile, dict) or not profile:
+            paused = wetrakr_pause_text(api.paused_until())
+            if paused:
+                return _show(title, [f'Status:  Paused ({paused})'])
             return _offline(title, 'no valid response from WeTrakr')
         online = api.get_json('/sync/last_activities') is not None  # the sign-in itself: a user request (refreshed when due)
-        _show(title, format_wetrakr(profile, online))
+        _show(title, format_wetrakr(profile, online, '' if online else wetrakr_pause_text(api.paused_until())))
     except Exception as exc:
         kodi_log(f'WeTrakr account info error: {type(exc).__name__}', 1)
         _offline(title, 'WeTrakr unreachable')

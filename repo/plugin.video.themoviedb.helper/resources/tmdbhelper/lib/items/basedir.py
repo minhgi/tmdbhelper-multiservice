@@ -1836,9 +1836,10 @@ def _tools_action(label, plot, icon, action):
 
 
 def _get_basedir_tools():
+    from tmdbhelper.lib.script.method.tools import connected_services
     rows = []
-    if any(get_setting(f'service_{n}') and (get_setting(f'{n}_token', 'str') or (n == 'mdblist' and get_setting('mdblist_apikey', 'str'))) for n in ('trakt', 'mdblist', 'simkl')):   # local settings only, as Seren gates it; a service that is switched off does not count; MDBList counts with just its API key
-        rows.append(_tools_row('Sync Tools', 'Tools for the Trakt, MDBList and Simkl sync data', 'refresh.png', 'dir_tools_sync'))
+    if connected_services():   # the services the tools work on (local settings only: signed in and switched on), so the row cannot leave one out
+        rows.append(_tools_row('Sync Tools', 'Tools for the Trakt, MDBList, Simkl and WeTrakr sync data', 'refresh.png', 'dir_tools_sync'))
     rows += [
         _tools_row('Clear Cache Tool', 'Clear cached data and search history', 'default.png', 'dir_tools_cache'),
         _tools_action('Open Settings Menu', 'Open the TMDb Helper settings', 'settings.png', 'open_settings'),
@@ -1851,7 +1852,7 @@ def _get_basedir_tools_sync():
     return _build_basedir(None, [
         _tools_action('Clear last sync time', 'Forget when each connected service was last synced, so the next sync checks everything again',
                       'refresh.png', 'sync_clear'),
-        _tools_action('Force a sync', 'Sync Trakt, MDBList and Simkl now', 'refresh.png', 'sync_force'),
+        _tools_action('Force a sync', 'Sync Trakt, MDBList, Simkl and WeTrakr now', 'refresh.png', 'sync_force'),
         _tools_action('Rebuild Database', 'Remove all synced data and sync it again from scratch', 'refresh.png', 'sync_rebuild')])
 
 

@@ -184,9 +184,9 @@ class ItemSyncGetters:
         return '.'.join([i for i in (self.tmdb_id, self.season, self.episode) if i])
 
     def get_dialog_message(self):
-        if not self.sync_response:
-            return
-        if self.sync_response.status_code == 420:
+        if self.sync_response is None:
+            return   # nothing was sent (a cancelled prompt) or nothing came back: no message, as before
+        if self.sync_response.status_code == 420:   # 7.5.59: a 4xx / 5xx response is false in a plain truth test, so a failure showed nothing
             dialog_message = f'{get_localized(32296)}\n{get_localized(32531)}'
         elif not self.is_successful_sync:
             dialog_message = f'{get_localized(32296)}\nHTTP {self.sync_response.status_code}'
@@ -290,6 +290,8 @@ class ItemSync(ItemSyncGetters, ItemSyncCachedProperties):
         if not self.is_successful_sync:
             return
         self.trakt_syncdata.reset_lastactivities()
+        from tmdbhelper.lib.api.trakt.methods.lists import mark_lists_changed
+        mark_lists_changed()
 
     def _cross_sync(self):
         """No-op hook. Subclasses override to mirror the action to the other service."""

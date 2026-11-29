@@ -148,6 +148,10 @@ class WeTrakrAPI:
             return False
         return 0 < until - time.time() <= MAX_BACKOFF
 
+    def paused_until(self):
+        """ Epoch seconds until which an HTTP 429 asks for silence, 0 when requests may be sent """
+        return float(get_property(BLOCKED_UNTIL)) if self._blocked() else 0
+
     @staticmethod
     def _count_request(method, path, status):
         """ One debug line per request (method, path, status: nothing sensitive) and a running count in a Home window property that every Kodi
