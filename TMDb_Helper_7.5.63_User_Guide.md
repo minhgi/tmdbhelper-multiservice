@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.62 — Complete Features & Functions Guide
+# TMDb Helper 7.5.63 — Complete Features & Functions Guide
 
-**Version:** 7.5.62 (Enhanced Fork — Personal Build)
+**Version:** 7.5.63 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.62_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.63_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.62. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.63. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -119,6 +119,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.6
 ### Main menu switches (6.0.205)
 
 - **Settings → Navigation → Main menu** has on/off switches for **Show Movies**, **Show TV Shows**, **Show Anime** and **Show Asian Cinema & TV**. Switch one off and its row leaves the add-on's main menu; all four are on by default. The other main-menu rows (People, Search, Discover, the service menus and so on) are not affected.
+- **The watch-service menus follow these switches (7.5.63).** With *Show Movies* off, the Trakt, MDBList, Simkl and WeTrakr menus hide their movie rows; with *Show TV Shows* off they hide their TV rows; *Show Anime* off hides *Anime Progress* and *Show Asian Cinema & TV* off hides *Asian Progress*. *Movies and TV Shows Progress* goes when both Movies and TV Shows are off. Rows that cover movies and TV shows together stay, so a service menu is never empty. Only the rows are hidden, not the titles: *All In-Progress* still lists everything, anime and Asian titles included, and the *Anime Progress* and *Asian Progress* menus keep their movie and TV rows. A widget or link that opens a service menu or a Progress menu directly follows the switches too; custom nodes do not. The setting **Follow the main-menu switches in the service menus** (same place, below *Show Asian Cinema & TV*, on by default) turns this off, and the service menus then show every row.
 
 ### Watch services (6.0.203–6.0.204, 6.0.215)
 
@@ -436,7 +437,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.6
 - **WeTrakr In-Progress lists the shows you are watching** (7.5.26). It now includes a show WeTrakr has as watching (a watched episode and more to watch), not only the shows with an episode paused part-way, like the website and the other services; the Anime, Asian and Movies and TV Shows Progress menus follow.
 - **WeTrakr: Put on hold and Drop show** (7.5.28). The WeTrakr options on a show have *Put on hold* and *Drop show* (shows only). They are one way, like MDBList's Drop show: the show moves to WeTrakr's On Hold or Dropped list and keeps its watch history, and the On Hold and Dropped lists start with *Restore Shows on Hold* / *Restore Dropped Shows*, which put the shows you pick back where their watch history places them.
 
-### WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.62)
+### WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.63)
 
 **Before you update, if** *Watched marks with WeTrakr* **is On:** in 7.5.29 it only copied watched marks to WeTrakr. From 7.5.30 WeTrakr is a full part of Cross-Service Sync, and two-way sync starts with the first sync after the update; you are not asked again. To see what would be copied first, set it to **Log only** before you update.
 
@@ -466,6 +467,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.6
 - **Set as unwatched on a Simkl show (7.5.60).** *Set as unwatched* is now offered on a Simkl TV show you have watched. The menu looked for a last-watched date that Simkl never stores on a show, so it never appeared.
 - **No Unwatched seasons on an episode (7.5.60).** On an episode, the Trakt and MDBList options offer only *Unwatched episodes*. A show and a season keep both *Unwatched seasons* and *Unwatched episodes*.
 - **WeTrakr: Set as unwatched deletes the resume points (7.5.60–7.5.62).** WeTrakr takes the watched plays away but keeps the paused row (resume point) of an episode or movie, and the In Progress lists still show a show that has one. *Set as unwatched* on a WeTrakr movie or episode now deletes that resume point first (7.5.60); on a show or season it deletes the resume points of the episodes inside it (7.5.61); the same goes for the unwatched mark copied to WeTrakr from the Trakt, MDBList or Simkl options and from the *Unwatched seasons* / *Unwatched episodes* lists (7.5.61), and for removals the Cross-Service Sync copies into WeTrakr (7.5.62). It costs one extra read of WeTrakr's paused list, plus one delete per resume point.
+- **Service menus follow the main-menu switches (7.5.63).** Switching *Show Movies*, *Show TV Shows*, *Show Anime* or *Show Asian Cinema & TV* off in Settings → Navigation → Main menu now also hides the matching rows in the Trakt, MDBList, Simkl and WeTrakr menus (GitHub issue #15). Only rows are hidden, not titles; the new setting *Follow the main-menu switches in the service menus* turns it off. Details under *Main menu switches* in Section 2.
 - **Smaller fixes (7.5.58).** Kodi's add-on information screen showed the changelog only up to 7.5.29; it now shows every version. A failed write of the season layout file no longer leaves a temporary file behind.
 - **Not included yet.** Existing ratings are not synced between services, and Put on hold, Drop show and Reset resume position in the WeTrakr menu are not carried to the other services.
 
@@ -859,11 +861,11 @@ Simkl keeps every season (cour) of an anime as its own entry and counts its epis
 
 ### Watched marks with WeTrakr (7.5.5, two-way since 7.5.30)
 
-*Watched marks with WeTrakr* (Settings → Accounts → Cross-service sync; Off, **Log only** or On; called *Watched marks to WeTrakr* before 7.5.30) makes WeTrakr a full part of the watched movie and episode sync. What Trakt, MDBList and Simkl hold is sent to your WeTrakr account with its own watch dates (up to 100 movies and 300 episodes a run), and what you watch on WeTrakr is copied to the other services; WeTrakr counts as one of the two services the sync needs. Unwatching works both ways when *Copy removals made elsewhere* includes watched history, also for marks you made on WeTrakr yourself; a title the bridge copied to WeTrakr is taken off again once you have unwatched it on the other services (two bridge runs and three minutes later). Specials (season 0) are left out. It needs WeTrakr signed in and at least one of the other services. *Log only* writes what would be copied to the Kodi log and changes nothing. If the setting is already On, read *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.62)* in Section 2 before you update.
+*Watched marks with WeTrakr* (Settings → Accounts → Cross-service sync; Off, **Log only** or On; called *Watched marks to WeTrakr* before 7.5.30) makes WeTrakr a full part of the watched movie and episode sync. What Trakt, MDBList and Simkl hold is sent to your WeTrakr account with its own watch dates (up to 100 movies and 300 episodes a run), and what you watch on WeTrakr is copied to the other services; WeTrakr counts as one of the two services the sync needs. Unwatching works both ways when *Copy removals made elsewhere* includes watched history, also for marks you made on WeTrakr yourself; a title the bridge copied to WeTrakr is taken off again once you have unwatched it on the other services (two bridge runs and three minutes later). Specials (season 0) are left out. It needs WeTrakr signed in and at least one of the other services. *Log only* writes what would be copied to the Kodi log and changes nothing. If the setting is already On, read *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.63)* in Section 2 before you update.
 
 ### More WeTrakr and Simkl settings (7.5.33–7.5.40)
 
-Five more settings sit next to it in Settings → Accounts → Cross-service sync, each Off / **Log only** (the default) / On: *WeTrakr watchlist and collection*, *WeTrakr resume points*, *WeTrakr ratings* and *WeTrakr menu actions* work only while *Watched marks with WeTrakr* is On; *Simkl ratings* is separate. What each one does is described in Section 2, *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.62)*.
+Five more settings sit next to it in Settings → Accounts → Cross-service sync, each Off / **Log only** (the default) / On: *WeTrakr watchlist and collection*, *WeTrakr resume points*, *WeTrakr ratings* and *WeTrakr menu actions* work only while *Watched marks with WeTrakr* is On; *Simkl ratings* is separate. What each one does is described in Section 2, *WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.63)*.
 
 ### Services that were away (7.5.14–7.5.19)
 

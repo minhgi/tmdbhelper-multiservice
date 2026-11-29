@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.62"
+version="7.5.63"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,8 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.63
+- Added: the Trakt, MDBList, Simkl and WeTrakr menus now follow the Movies, TV Shows, Anime and Asian switches of Settings > Navigation > Main menu (GitHub issue #15). Movies off hides the movie rows, TV Shows off hides the TV rows, Anime off hides Anime Progress, Asian off hides Asian Progress, and Movies and TV Shows Progress goes when both Movies and TV Shows are off. Rows that cover movies and TV shows together stay, so a service menu is never empty. Only rows are hidden, not titles: All In-Progress still lists everything. Turn off the new setting Follow the main-menu switches in the service menus (same place) to show every row again.
 v7.5.62
 - Fixed: when the Cross-Service Sync copies a removed movie or episode into WeTrakr, it now also deletes the resume point WeTrakr keeps for it, before the plays go. WeTrakr takes the plays away but keeps that paused row, so a title removed on Trakt, MDBList or Simkl could stay in the WeTrakr In Progress lists. One extra list read per removal run, plus one delete per resume point.
 v7.5.61

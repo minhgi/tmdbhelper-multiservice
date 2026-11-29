@@ -4252,3 +4252,11 @@ msgstr ""
 msgctxt "#32847"
 msgid "This title is on your WeTrakr {} list. Adding it to Plan to Watch moves it off that list. Continue?"
 msgstr ""
+
+msgctxt "#32848"
+msgid "Follow the main-menu switches in the service menus"
+msgstr ""
+
+msgctxt "#32849"
+msgid "On (default): when Movies, TV Shows, Anime or Asian is switched off above, the Trakt, MDBList, Simkl and WeTrakr menus hide the rows of that kind too (Movies off: the movie rows; TV Shows off: the TV rows; Anime off: Anime Progress; Asian off: Asian Progress; Movies and TV Shows Progress goes when both Movies and TV Shows are off). Only the rows are hidden: All In-Progress still lists every title. Off: the service menus always show every row."
+msgstr ""

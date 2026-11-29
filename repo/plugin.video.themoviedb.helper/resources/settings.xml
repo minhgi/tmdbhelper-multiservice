@@ -248,6 +248,11 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
+                <setting id="menu_follow_services" type="boolean" label="32848" help="32849">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
                 <setting id="menu_fast_back" type="boolean" label="32805" help="32806">
                     <level>0</level>
                     <default>true</default>

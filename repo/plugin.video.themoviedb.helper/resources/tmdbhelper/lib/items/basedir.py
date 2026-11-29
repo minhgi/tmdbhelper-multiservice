@@ -34,6 +34,33 @@ def _build_basedir(item_type=None, basedir=None):
         if not item_type or item_type == t]
 
 
+def _filter_service_rows(rows):
+    """ The rows of a watch service menu (Trakt / MDBList / Simkl / WeTrakr) follow the Movies / TV Shows / Anime / Asian switches of Settings > Navigation > Main menu
+    (GitHub issue #15), unless "Follow the main-menu switches in the service menus" is off. Movies off: the movie rows go; TV Shows off: the TV rows go; the
+    combined (both) rows stay, so a service menu is never left empty. Anime off: Anime Progress goes; Asian off: Asian Progress goes; Movies and TV Shows
+    Progress goes only when Movies AND TV Shows are both off (with one off its submenu shows just the other kind; the Anime and Asian submenus keep their movie and TV rows). Only rows are hidden, never titles:
+    All In-Progress still lists anime and Asian titles. """
+    if not get_setting('menu_follow_services'):
+        return rows
+    movies, tv = bool(get_setting('menu_movies')), bool(get_setting('menu_tv'))
+    kinds = {'anime': bool(get_setting('menu_anime')), 'asian': bool(get_setting('menu_asian')), 'other': movies or tv}
+    types_on = {'movie': movies, 'tv': tv}
+    result = []
+    for i in rows:
+        progress_filter = i.get('params', {}).get('progress_filter')
+        if progress_filter in kinds:   # a Progress submenu row: its own switch decides, not its type (an Anime Progress row is typed tv only to be listed once)
+            if kinds[progress_filter]:
+                result.append(i)
+            continue
+        if not i.get('types'):
+            result.append(i)
+            continue
+        types = [t for t in i['types'] if types_on.get(t, True)]
+        if types:
+            result.append(i if types == i['types'] else dict(i, types=types))
+    return result
+
+
 def _get_basedir_progress(basedir, infos, progress_filter=None):
     """Anime / Asian Progress: the four progress rows of a service menu (In-Progress Movies / TV shows / Combined, Next Up)
     limited to anime or to Asian titles."""
@@ -45,7 +72,8 @@ def _get_basedir_progress(basedir, infos, progress_filter=None):
             i = i.copy()
             i['params'] = dict(i['params'], **{f'{progress_filter}_only': 'true'})
             rows.append(i)
-    return _build_basedir(None, rows)
+    # Anime / Asian Progress follow their own switch (the row that opens them), so they keep their movie and TV rows; only Movies and TV Shows Progress follows Movies / TV Shows
+    return _build_basedir(None, _filter_service_rows(rows) if progress_filter == 'other' else rows)
 
 
 def _get_basedir_mdblist_progress(progress_filter=None):
@@ -81,16 +109,18 @@ def _get_basedir_list(item_type=None, trakt=False, tmdb=False, mdblist=False, tv
                 tmdb_items.insert(voted + 1, search)   # inserted after Most Voted first, so the index is still valid
                 tmdb_items.remove(search)              # ...then drop the original (first) entry; remove() takes the first match
         basedir += tmdb_items
+    # The watch services' own rows: in their own menu (no item_type) they follow the main-menu switches; inside the Movies / TV Shows menus they are already of one type
+    follow = (lambda rows: rows) if item_type else _filter_service_rows
     if trakt:
-        basedir += _get_basedir_trakt()
+        basedir += follow(_get_basedir_trakt())
     if mdblist:
-        basedir += _get_basedir_mdblist()
+        basedir += follow(_get_basedir_mdblist())
     if tvdb:
         basedir += _get_basedir_tvdb()
     if simkl:
-        basedir += _get_basedir_simkl()
+        basedir += follow(_get_basedir_simkl())
     if wetrakr:
-        basedir += _get_basedir_wetrakr()
+        basedir += follow(_get_basedir_wetrakr())
     return _build_basedir(item_type, basedir)
 
 
