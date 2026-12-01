@@ -1008,6 +1008,9 @@ def mirror_bulk_unwatched_to_wetrakr(tmdb_id, seasons, episodes):
         clear_paused_in_scope(api, tmdb_id, seasons=whole_seasons, episodes={s: n for s, n in episodes.items() if int(s) not in whole_seasons})
         status = _wetrakr_write(api, '/sync/tracking/remove/all', body, what)
         if status == 'failed':
+            from tmdbhelper.lib.addon import outbox
+            if outbox.saved_recently('wetrakr'):
+                return False, 'saved - it will be sent when WeTrakr answers again'
             return False, 'failed'
         _wetrakr_refresh_local(api)
         _wetrakr_resync_watched(api)

@@ -282,11 +282,15 @@ class ItemWeTrakrSyncBase:
             return
         else:
             kodi_log(f'WeTrakr {self.__class__.__name__} {self.tmdb_type} {self.tmdb_id}: failed - {detail}', 1)
+            from tmdbhelper.lib.addon import outbox
+            if outbox.saved_recently('wetrakr'):
+                return   # 7.5.67: saved for later (the pop-up said so): "failed" would contradict it
             msg = get_localized(32296)
         Dialog().ok(self.name, msg.format(SERVICE_NAME, self.tmdb_type, 'TMDb', self.tmdb_id))
 
     def refresh_containers(self, force=False):
-        if not force and self.outcome[0] == 'failed':
+        from tmdbhelper.lib.addon import outbox
+        if not force and self.outcome[0] == 'failed' and not outbox.saved_recently('wetrakr'):   # 7.5.68: a saved mark shows in the list
             return
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         executebuiltin('Container.Refresh')
@@ -655,7 +659,11 @@ class ItemWeTrakrPlanning(ItemWeTrakrSyncBase):
             return self.call_api('POST', '/sync/tracking/remove', payload)
         checked, holding = self.list_holding()
         if not checked:
-            return None
+            from tmdbhelper.lib.addon import outbox
+            if not outbox.would_save('wetrakr'):
+                return None
+            # paused with the queue on: the write is refused here and kept; the lists are read again just before it is sent (7.5.71)
+            return self.call_api('POST', '/sync/tracking', payload)
         if holding and not Dialog().yesno(self.name, get_localized(32847).format(WETRAKR_LIST_NAMES[holding])):
             self.cancelled = True
             return None

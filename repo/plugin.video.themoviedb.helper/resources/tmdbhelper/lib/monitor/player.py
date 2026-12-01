@@ -955,23 +955,26 @@ class SimklScrobbler(PlayerScrobbler):
             url = f'{self.BASE_URL}/sync/history?client_id={self.simkl_api.client_id}'
         else:
             return
-        target = self._anime_entry()
-        response, matched = None, False
-        if target:  # an anime episode that resolves goes out as its entry first (the TMDb numbers can land in the wrong cour with a success answer)
-            response = self.simkl_api.get_api_request(
-                url, postdata=self._anime_watched_payload(target), method='json', headers=self.simkl_api.auth_headers)
-            matched = response is not None and not self._not_found(response)
-            kodi_log(f'Scrobble Simkl watched {self._item_label}: sent as anime {target[0]} episode {target[1]}: '
-                     f'{"accepted" if matched else "not accepted, sending the TMDb numbers"} - {self._response_text(response)}', 1)
-        if not matched:  # not an anime that resolves, or Simkl did not take the entry: the TMDb numbers
-            response = self.simkl_api.get_api_request(
-                url, postdata=payload, method='json', headers=self.simkl_api.auth_headers)
-            self._log_scrobble('watched', response)
-            # a title that resolved to an entry does not count a refused mark (None) as marked; other titles keep the old rule
-            matched = (response is not None and not self._not_found(response)) if target else not self._not_found(response)
-        if not matched:
-            response = self._retry_watched_by_other_ids(url, payload)
-            matched = response is not None and not self._not_found(response)
+        from tmdbhelper.lib.addon import outbox
+        # the anime entry, the TMDb numbers and the IMDb / TVDB retry are one play: if a request limit stops them, one saved mark is kept (addon/outbox.py)
+        with outbox.logical(self.tmdb_type, tmdb_id, season, episode):
+            response, matched = None, False
+            target = self._anime_entry()
+            if target:  # an anime episode that resolves goes out as its entry first (the TMDb numbers can land in the wrong cour with a success answer)
+                response = self.simkl_api.get_api_request(
+                    url, postdata=self._anime_watched_payload(target), method='json', headers=self.simkl_api.auth_headers)
+                matched = response is not None and not self._not_found(response)
+                kodi_log(f'Scrobble Simkl watched {self._item_label}: sent as anime {target[0]} episode {target[1]}: '
+                         f'{"accepted" if matched else "not accepted, sending the TMDb numbers"} - {self._response_text(response)}', 1)
+            if not matched:  # not an anime that resolves, or Simkl did not take the entry: the TMDb numbers
+                response = self.simkl_api.get_api_request(
+                    url, postdata=payload, method='json', headers=self.simkl_api.auth_headers)
+                self._log_scrobble('watched', response)
+                # a title that resolved to an entry does not count a refused mark (None) as marked; other titles keep the old rule
+                matched = (response is not None and not self._not_found(response)) if target else not self._not_found(response)
+            if not matched:
+                response = self._retry_watched_by_other_ids(url, payload)
+                matched = response is not None and not self._not_found(response)
         if matched:  # a mark Simkl did not take must not show as watched in the lists
             item.update_watched_in_db(True, force=True)
         self._clear_progress_in_db()

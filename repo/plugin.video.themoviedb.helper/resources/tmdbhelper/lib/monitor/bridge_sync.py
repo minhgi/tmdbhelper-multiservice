@@ -354,6 +354,12 @@ class BridgeSync:
     # ── Entry point ────────────────────────────────────────────────────────────
 
     def run(self, force=False):
+        # what a bridge run sends is never saved by the limit queue (addon/outbox.py): the run keeps its own snapshots and retries its pushes
+        from tmdbhelper.lib.addon import outbox
+        with outbox.bridge_run():
+            return self._run(force=force)
+
+    def _run(self, force=False):
         from jurialmunkey.window import get_property
         if get_property(_RUNNING_PROP):
             return
@@ -375,6 +381,11 @@ class BridgeSync:
         self._run_started = self._utc_now()
         ui = self._ui_open()
         try:
+            try:   # 7.5.69: the marks saved while a service was paused go out first (dated as the user made them), before the run reads the services
+                from tmdbhelper.lib.monitor.outbox_send import send_saved
+                send_saved()
+            except Exception as exc:
+                kodi_log(f'BridgeSync: saved marks not sent first - {type(exc).__name__}', 1)
             kodi_log('BridgeSync: starting reconciliation', 1)
             steps = ((self._sync_watched_movies, 'Watched movies'), (self._sync_watched_episodes, 'Watched episodes'),
                      (self._sync_watchlist, 'Watchlist'), (self._sync_collection, 'Collection'),
@@ -2401,7 +2412,7 @@ class BridgeSync:
 
     def _numbering_lists(self, tmdb_id, seasons):
         """{season: (TMDb rows, Simkl rows)}, or None when a request failed (simkl_numbering.season_lists)."""
-        from tmdbhelper.lib.script.sync.simkl_numbering import season_lists
+        from tmdbhelper.lib.script.sync.simkl_numbering import redirect_search, season_lists
         from tmdbhelper.lib.api.tmdb.api import TMDb
         tmdb = TMDb(language='en-US')       # the titles are compared with Simkl's, which are English
 
@@ -2409,8 +2420,9 @@ class BridgeSync:
             return tmdb.get_request_sc('tv', tmdb_id) if season is None else tmdb.get_request_sc('tv', tmdb_id, 'season', season)
 
         def simkl_get(kind, value):
-            path = f'/search/id?tmdb={value}&type=show' if kind == 'search' else f'/tv/episodes/{value}?extended=full'
-            ok, data = self._simkl_get_ok(path)
+            if kind == 'search':        # 7.5.96: /redirect costs no request of the daily allowance and no pause holds it; /search/id did
+                return redirect_search(value, self.simkl.client_id, 'TMDb Helper')
+            ok, data = self._simkl_get_ok(f'/tv/episodes/{value}?extended=full')
             return data if ok else None
         return season_lists(tmdb_id, seasons, simkl_get, tmdb_get)
 

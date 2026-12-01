@@ -682,6 +682,19 @@
                         <heading>32011</heading>
                     </control>
                 </setting>
+                <setting id="trakt_app_id" type="string" label="32011" help="32647">
+                    <level>0</level>
+                    <default/>
+                    <constraints><allowempty>true</allowempty></constraints>
+                    <dependencies>
+                        <dependency type="visible">
+                            <condition on="property" name="InfoBool">False</condition>
+                        </dependency>
+                    </dependencies>
+                    <control type="edit" format="string">
+                        <heading>32011</heading>
+                    </control>
+                </setting>
                 <setting id="authenticate_trakt" type="action" label="32010" help="32648">
                     <level>0</level>
                     <data>RunScript(plugin.video.themoviedb.helper,authenticate_trakt)</data>
@@ -957,6 +970,51 @@
                     <control type="toggle"/>
                 </setting>
                 <setting id="simkl_token" type="string" label="32011" help="32667">
+                    <level>0</level>
+                    <default/>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <dependencies>
+                        <dependency type="visible">
+                            <condition on="property" name="InfoBool">False</condition>
+                        </dependency>
+                    </dependencies>
+                    <control type="edit" format="string">
+                        <heading>32011</heading>
+                    </control>
+                </setting>
+                <setting id="simkl_refresh_token" type="string" label="32011" help="32667">
+                    <level>0</level>
+                    <default/>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <dependencies>
+                        <dependency type="visible">
+                            <condition on="property" name="InfoBool">False</condition>
+                        </dependency>
+                    </dependencies>
+                    <control type="edit" format="string">
+                        <heading>32011</heading>
+                    </control>
+                </setting>
+                <setting id="simkl_token_expires" type="string" label="32011" help="32667">
+                    <level>0</level>
+                    <default/>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <dependencies>
+                        <dependency type="visible">
+                            <condition on="property" name="InfoBool">False</condition>
+                        </dependency>
+                    </dependencies>
+                    <control type="edit" format="string">
+                        <heading>32011</heading>
+                    </control>
+                </setting>
+                <setting id="simkl_auth_version" type="string" label="32011" help="32667">
                     <level>0</level>
                     <default/>
                     <constraints>
@@ -1772,6 +1830,11 @@
                 <setting id="connection_notifications" type="boolean" label="32471" help="32704">
                     <level>0</level>
                     <default>True</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="limit_queue" type="boolean" label="32850" help="32851">
+                    <level>0</level>
+                    <default>False</default>
                     <control type="toggle"/>
                 </setting>
             </group>

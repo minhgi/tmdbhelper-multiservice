@@ -1,7 +1,7 @@
 from xbmcgui import Dialog, DialogProgress
 from jurialmunkey.parser import try_int, boolean
 from jurialmunkey.window import get_property
-from tmdbhelper.lib.addon.plugin import get_localized, get_setting, ADDONPATH
+from tmdbhelper.lib.addon.plugin import get_localized, get_setting, set_setting, ADDONPATH
 from tmdbhelper.lib.api.request import RequestAPI
 from tmdbhelper.lib.addon.logger import kodi_log
 from tmdbhelper.lib.addon.thread import has_property_lock
@@ -65,6 +65,9 @@ class TraktSync:
         return SyncEpisodesData(self)
 
 
+AUTH_URL = 'https://auth.trakt.tv'  # every oauth/... route (device code, token, refresh, revoke); Trakt enforces it from 2027-02-01
+
+
 class TraktAPI(RequestAPI, TraktContent, TraktSync):
 
     client_id = CLIENT_ID
@@ -87,12 +90,30 @@ class TraktAPI(RequestAPI, TraktContent, TraktSync):
         TraktAPI.client_secret = client_secret or self.client_secret
         TraktAPI.user_token = user_token or self.user_token
         self.headers = {'trakt-api-version': '2', 'trakt-api-key': self.client_id, 'Content-Type': 'application/json'}
+        self._retire_old_login()
         self.last_activities = {}
         self.sync_activities = {}
         self.sync = {}
         self.sync_item_limit = 20 * max(get_setting('pagemulti_sync', 'int'), page_length)
         self.item_limit = 20 * max(get_setting('pagemulti_trakt', 'int'), page_length)
         self.login() if force else self.authorize()
+
+    def _retire_old_login(self):
+        """A Trakt login only refreshes with the app id that made it. Builds before 7.5.97 signed in with the Development app (or, earlier, the deleted one),
+        so a login saved by one of them is removed once and the user signs in again. `trakt_app_id` records the app this install signs in with: it is set
+        on the first start (nothing saved yet) and by Account Manager whenever it pushes a login, so a fresh login is never removed. A custom app id
+        (passed in by a caller) is not touched."""
+        try:
+            if self.client_id != CLIENT_ID or not self.client_id:
+                return
+            if get_setting('trakt_app_id', 'str') == self.client_id:
+                return
+            if self.user_token.value:
+                kodi_log('Trakt: the saved login was made with a retired Trakt app id - removing it, sign in again', 1)
+                self.user_token.value = ''
+            set_setting('trakt_app_id', self.client_id, 'str')
+        except Exception as exc:
+            kodi_log(f'Trakt: app id check failed: {exc}', 1)
 
     def authorize(self, login=False, confirmation=False):
         # Already got authorization so return credentials
@@ -247,6 +268,10 @@ class TraktAPI(RequestAPI, TraktContent, TraktSync):
 
         return token
 
+    def _secret_data(self):
+        """The app has no client secret (PKCE style app): send one only when a caller supplied one"""
+        return {'client_secret': self.client_secret} if self.client_secret else {}
+
     def logout(self):
         token = self.get_stored_token()
 
@@ -254,10 +279,10 @@ class TraktAPI(RequestAPI, TraktContent, TraktSync):
             return
 
         if token:
-            response = self.get_api_request('https://api.trakt.tv/oauth/revoke', postdata={
+            response = self.get_api_request(f'{AUTH_URL}/oauth/revoke', postdata={
                 'token': token.get('access_token', ''),
                 'client_id': self.client_id,
-                'client_secret': self.client_secret})
+                **self._secret_data()})
             if response and response.status_code == 200:
                 msg = get_localized(32216)
                 self.user_token.value = ''
@@ -304,15 +329,19 @@ class TraktAPI(RequestAPI, TraktContent, TraktSync):
         if not force:
             return
 
-        self.code = self.get_api_request_json('https://api.trakt.tv/oauth/device/code', postdata={'client_id': self.client_id})
+        self.code = self.get_api_request_json(f'{AUTH_URL}/oauth/device/code', postdata={'client_id': self.client_id})
         if not self.code.get('user_code') or not self.code.get('device_code'):
             return  # TODO: DIALOG: Authentication Error
 
         self.progress = 0
         self.interval = self.code.get('interval', 5)
         self.expires_in = self.code.get('expires_in', 0)
-        self.auth_dialog = DialogProgress()
-        self.auth_dialog.create(get_localized(32097), f'{get_localized(32096)}\n{get_localized(32095)}: [B]{self.code.get("user_code")}[/B]')
+        from tmdbhelper.lib.api.wetrakr.authdialog import WeTrakrAuthDialog  # the QR dialog of the WeTrakr sign-in, used for every device sign-in (the text dialog when it cannot be shown)
+        verification_url = self.code.get('verification_url') or f'{AUTH_URL}/activate'
+        self.auth_dialog = WeTrakrAuthDialog(
+            verification_url, self.code.get('user_code'), service='Trakt',
+            qr_link=f'{verification_url.rstrip("/")}/{self.code.get("user_code")}')  # auth.trakt.tv/activate/<code> opens with the code filled in
+        self.auth_dialog.create()
         self.poller()
 
     def refresh_token(self):
@@ -333,10 +362,10 @@ class TraktAPI(RequestAPI, TraktContent, TraktSync):
         postdata = {
             'refresh_token': self.authorization.get('refresh_token'),
             'client_id': self.client_id,
-            'client_secret': self.client_secret,
+            **self._secret_data(),
             'redirect_uri': 'urn:ietf:wg:oauth:2.0:oob',
             'grant_type': 'refresh_token'}
-        self.authorization = self.get_api_request_json('https://api.trakt.tv/oauth/token', postdata=postdata)
+        self.authorization = self.get_api_request_json(f'{AUTH_URL}/oauth/token', postdata=postdata)
         if not self.authorization or not self.authorization.get('access_token'):
             kodi_log('Failed to refresh Trakt token!', 2)
             return
@@ -353,7 +382,7 @@ class TraktAPI(RequestAPI, TraktContent, TraktSync):
         if self.expires_in <= self.progress:
             self.on_expired()
             return
-        self.authorization = self.get_api_request_json('https://api.trakt.tv/oauth/device/token', postdata={'code': self.code.get('device_code'), 'client_id': self.client_id, 'client_secret': self.client_secret})
+        self.authorization = self.get_api_request_json(f'{AUTH_URL}/oauth/device/token', postdata={'code': self.code.get('device_code'), 'client_id': self.client_id, **self._secret_data()})
         if self.authorization:
             self.on_authenticated()
             return
@@ -390,7 +419,7 @@ class TraktAPI(RequestAPI, TraktContent, TraktSync):
         else:
             self.progress += self.interval
             progress = (self.progress * 100) / self.expires_in
-            self.auth_dialog.update(int(progress))
+            self.auth_dialog.update(int(progress), max(int(self.expires_in - self.progress), 0))
             return True
 
     def _handle_401_retry(self, response):

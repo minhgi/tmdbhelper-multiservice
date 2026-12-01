@@ -167,6 +167,17 @@ class MDbListDataType:
             self.store_last_activity()
 
 
+class MDbListListType(MDbListDataType):
+    """The watchlist / collection rows: after a read rewrote them, the adds still waiting to be sent are shown again."""
+
+    def sync_data(self, **kwargs):
+        result = super().sync_data(**kwargs)
+        if result is not None:
+            from tmdbhelper.lib.addon import outbox_overlay
+            outbox_overlay.apply('mdblist', self._class_instance_syncdata)
+        return result
+
+
 class MDbListSyncWatched(MDbListDataType):
     """
     Covers both movies and episodes in one /sync/watched call.
@@ -205,6 +216,13 @@ class MDbListSyncWatched(MDbListDataType):
         super().store_last_activity()
         self.cache.set_activity(self.item_type, self.totals_marker, 'ok')
 
+    def sync_data(self, **kwargs):
+        result = super().sync_data(**kwargs)
+        if result is not None:   # the rows were rewritten from MDBList: the marks still waiting to be sent are shown as watched again
+            from tmdbhelper.lib.addon import outbox_overlay
+            outbox_overlay.apply('mdblist', self._class_instance_syncdata)
+        return result
+
     def clear_columns(self, keys):
         for it in ('movie', 'show', 'season', 'episode'):
             self.cache.del_column_values(keys=keys, item_type=it)
@@ -240,7 +258,7 @@ class MDbListSyncPaused(MDbListDataType):
             return self.get_response_sync('sync', 'playback')
 
 
-class MDbListSyncWatchlist(MDbListDataType):
+class MDbListSyncWatchlist(MDbListListType):
 
     keys = ('watchlist_listed_at',)
     last_activities_key = 'watchlisted_at'
@@ -257,7 +275,7 @@ class MDbListSyncWatchlist(MDbListDataType):
             return self.get_response_sync_paginated('watchlist', 'items')
 
 
-class MDbListSyncCollection(MDbListDataType):
+class MDbListSyncCollection(MDbListListType):
 
     keys = ('collection_collected_at',)
     last_activities_key = 'collected_at'

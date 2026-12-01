@@ -113,7 +113,8 @@ def simkl_numbering_agrees(tmdb_id, seasons, simkl_api):
         details = TMDb().get_request_sc('tv', int(tmdb_id)) or {}
         tmdb_counts = {int(x['season_number']): int(x.get('episode_count') or 0) for x in details.get('seasons') or [] if x.get('season_number') is not None}
         base, client = 'https://api.simkl.com', simkl_api.client_id
-        found = simkl_api.get_api_request_json(f'{base}/search/id?tmdb={int(tmdb_id)}&type=show&client_id={client}')
+        from tmdbhelper.lib.script.sync.simkl_numbering import redirect_search
+        found = redirect_search(tmdb_id, client, 'TMDb Helper')   # 7.5.96: /redirect costs no request of the daily allowance and no pause holds it; /search/id did
         simkl_id = (((found[0] or {}).get('ids') or {}).get('simkl')) if isinstance(found, list) and found else None
         if not simkl_id:
             return False
@@ -321,7 +322,11 @@ def unwatch(origin, tmdb_id, seasons, episodes, whole=False):
             service.after_removal(tmdb_id, seasons, episodes, removed, whole)
             text = 'done' if removed is None else (f'{removed} removed' if removed else 'nothing to remove there')
         else:
-            text = f'failed{f" (HTTP {status})" if status else ""}'
+            from tmdbhelper.lib.addon import outbox
+            if outbox.saved_recently(key):      # paused with the queue on: the pop-up said so, "failed" would contradict it
+                text = f'saved - it will be sent when {SERVICE_NAMES[key]} answers again'
+            else:
+                text = f'failed{f" (HTTP {status})" if status else ""}'
             if key == origin:
                 results.append((key, False, text + ' - nothing else was changed'))
                 break

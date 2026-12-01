@@ -277,7 +277,12 @@ def get_calendar_episodes_listitems(self, startdate=0, days=1, user=True, kodi_d
             self, startdate=startdate, days=days, user=user, endpoint=endpoint,
             **{k: v for k, v in (('countries', countries), ('genres', genres), ('wide', wide)) if v})
         if mine_anime and self.authorization:   # a logged-out user is never sent to the Trakt login prompt for this
-            response = merge_my_anime_rows(response, get_calendar_episodes(self, startdate=startdate, days=days, user=True, wide=True))
+            from tmdbhelper.lib.addon import read_hold
+            missed = read_hold.misses('trakt')
+            mine = get_calendar_episodes(self, startdate=startdate, days=days, user=True, wide=True)
+            if not mine and read_hold.misses('trakt') != missed:   # not read: a calendar without them must not be kept for six hours
+                return
+            response = merge_my_anime_rows(response, mine)
     if not response:
         return
     if calendar_filter:

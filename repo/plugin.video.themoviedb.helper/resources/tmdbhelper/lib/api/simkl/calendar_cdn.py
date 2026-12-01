@@ -130,11 +130,11 @@ def _load(catalog='tv', post=None):
         return cache if cache.get('rows') is not None else None
     parsed = None
     try:
-        from tmdbhelper.lib.api.api_keys.simkl import CLIENT_ID
-        if CLIENT_ID:
+        from tmdbhelper.lib.api.api_keys.simkl import V2_CLIENT_ID
+        if V2_CLIENT_ID:
             import requests
             response = (post or requests.get)(
-                CDN_URL.format(catalog=catalog), params={'client_id': CLIENT_ID, 'app-name': 'tmdbhelper', 'app-version': '1.0'},
+                CDN_URL.format(catalog=catalog), params={'client_id': V2_CLIENT_ID, 'app-name': 'tmdbhelper', 'app-version': '1.0'},
                 headers={'User-Agent': 'TMDbHelper'}, timeout=TIMEOUT)
             if response.status_code == 200:
                 parsed = (_parse_anime if catalog == 'anime' else _parse)(response.json())

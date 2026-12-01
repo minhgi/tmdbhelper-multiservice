@@ -209,6 +209,8 @@ class SyncHidden(DataType):
     def sync_func(self):
         """ Get items that are hidden on Trakt """
         from tmdbhelper.lib.addon.logger import TimerFunc
+        from tmdbhelper.lib.addon import read_hold
+        missed = read_hold.misses('trakt')
         with TimerFunc(f'Sync: {self.method} {self.item_type}', inline=True, log_threshold=0.001):
             response = []
             response += self.get_response_sync('users', self.method, 'progress_watched', type=f'{self.item_type}s', limit=4095) or []
@@ -226,6 +228,8 @@ class SyncHidden(DataType):
                 # them now (7.5.26), so the TV calendar built next no longer lists a show that was just dropped (or lists one that was restored)
                 from tmdbhelper.lib.api.trakt.methods.calendar import clear_calendar_cache
                 clear_calendar_cache(self._class_instance_syncdata._class_instance_trakt_api)
+            if read_hold.misses('trakt') != missed:   # a read above failed or was not sent: keep what is stored
+                return None
             return response
 
 
@@ -437,6 +441,57 @@ class SyncAllNextEpisodes(DataTypeEpisodes):
     keys = ('upnext_episode_id', )
     last_activities_key = 'watched_at'
     method = 'all_next_episodes'
+    stored_row_type = 'episode'  # the rows that hold this sync's column
+    retry_after = 1800  # seconds before retrying shows whose progress request failed
+    partial_state = 'ok'
+
+    @property
+    def partial_marker_key(self):
+        return f'{self.method}.partial_v1'  # lactivities entry: 'ok' or 'partial:<retry timestamp>'
+
+    @property
+    def is_expired(self):
+        """ After a partial read: retry once retry_after has passed, and until then don't repeat the per-show requests
+        just because last_activities can't be read (Trakt down). A new activity still syncs at once. """
+        state = self.cache.get_activity(self.item_type, self.partial_marker_key)
+        if state and state.startswith('partial:'):
+            try:
+                due = float(state.split(':', 1)[1]) <= time()
+            except ValueError:
+                due = True
+            if due:
+                return True
+            if self.cache.get_activity(self.item_type, self.method) and not self.last_activities.json:
+                return False
+        return super().is_expired
+
+    def store_last_activity(self):
+        super().store_last_activity()
+        self.cache.set_activity(self.item_type, self.partial_marker_key, self.partial_state)
+
+    def get_stored_ids(self, tmdb_ids):
+        """ {str(tmdb_id): [stored values of this sync's column]} for the given shows """
+        column = self.keys[0]
+        rows = self.cache.get_list_values(
+            keys=('tmdb_id', column), values=(self.stored_row_type, ), conditions=f'item_type=? AND {column} IS NOT NULL') or []
+        stored = {}
+        for tmdb_id, value in rows:
+            if str(tmdb_id) in tmdb_ids:
+                stored.setdefault(str(tmdb_id), []).append(value)
+        return stored
+
+    def keep_stored(self, failed, make_item):
+        """ The write that follows clears the whole column, so a show whose lookup failed gets its stored values back.
+        A failed lookup is not "no next episode": until 7.5.79 a Trakt outage emptied Next Up. """
+        from tmdbhelper.lib.addon.logger import kodi_log
+        self.partial_state = 'ok'
+        if not failed:
+            return []
+        self.partial_state = f'partial:{time() + self.retry_after}'
+        stored = self.get_stored_ids({str(i["tmdb_id"]) for i in failed})
+        kept = [make_item(i, value) for i in failed for value in stored.get(str(i["tmdb_id"]), [])]
+        kodi_log(f'Sync: {self.method} - {len(failed)} show(s) could not be read, kept {len(kept)} stored row(s)', 1)
+        return kept
 
     def get_all_next_episodes(self, response, tmdb_id):
         # For list of episodes we need to build them by comparing against the reset_at date
@@ -452,11 +507,18 @@ class SyncAllNextEpisodes(DataTypeEpisodes):
             return
         return self.get_response_sync('shows', trakt_id, 'progress/watched')
 
-    def get_next_episodes(self, tmdb_id, trakt_id):
-        response = self.get_next_episodes_response(trakt_id)
-        if not response:
+    def read_progress(self, item, failed):
+        """ The show's progress, or None. A request that did not answer is recorded in failed. """
+        if not item["trakt_id"]:
             return
-        return self.get_all_next_episodes(response, tmdb_id)
+        try:
+            response = self.get_next_episodes_response(item["trakt_id"])
+        except Exception:
+            response = None
+        if not isinstance(response, dict) or not response:
+            failed.append(item)
+            return
+        return response
 
     @timerlock
     def sync_func(self):
@@ -474,8 +536,11 @@ class SyncAllNextEpisodes(DataTypeEpisodes):
             item['episode'] = {'season': season_number, 'number': episode_number}
             return item
 
+        failed = []
+
         def get_items(i):
-            next_episodes = self.get_next_episodes(i["tmdb_id"], i["trakt_id"])
+            response = self.read_progress(i, failed)
+            next_episodes = list(self.get_all_next_episodes(response, i["tmdb_id"])) if response else None
             dpro.increment()
             if not next_episodes:
                 dpro.set_message(f'Skip: {i["tmdb_id"]} {i["trakt_id"]}')
@@ -489,7 +554,8 @@ class SyncAllNextEpisodes(DataTypeEpisodes):
             dpro.max_value = len(sd.items)
             with ParallelThread(sd.items, get_items) as pt:
                 item_queue = pt.queue
-            meta = [i for items in item_queue if items for i in items if i]  # a show whose Trakt lookup failed leaves None in its slot
+            meta = [i for items in item_queue if items for i in items if i]  # a show with nothing to add leaves None in its slot
+            meta += self.keep_stored(failed, get_item)
         return meta
 
 
@@ -497,6 +563,7 @@ class SyncNextEpisodes(SyncAllNextEpisodes):
     keys = ('next_episode_id', )
     last_activities_key = 'watched_at'
     method = 'nextup'
+    stored_row_type = 'show'
 
     def get_rewatch_next_episode(self, response, tmdb_id):
         """ After a reset: the first unwatched episode after the furthest one watched since the reset, so episodes skipped
@@ -518,8 +585,7 @@ class SyncNextEpisodes(SyncAllNextEpisodes):
         if next_number is not None:
             return f'tv.{tmdb_id}.{next_number[0]}.{next_number[1]}'
 
-    def get_next_episode(self, tmdb_id, trakt_id):
-        response = self.get_next_episodes_response(trakt_id)
+    def get_next_episode(self, tmdb_id, response):
         if not response:
             return
         if response.get('reset_at'):
@@ -542,14 +608,19 @@ class SyncNextEpisodes(SyncAllNextEpisodes):
 
         dpro = self.dialog_progress_bg
 
+        failed = []
+
+        def make_item(i, next_episode_id):
+            return {"next_episode_id": next_episode_id, "show": {"ids": {"tmdb": i["tmdb_id"], "trakt": i["trakt_id"]}}}
+
         def get_item(i):
-            next_episode_id = self.get_next_episode(i["tmdb_id"], i["trakt_id"])
+            next_episode_id = self.get_next_episode(i["tmdb_id"], self.read_progress(i, failed))
             dpro.increment()
             if not next_episode_id:
                 dpro.set_message(f'Skip: {next_episode_id}')
                 return
             dpro.set_message(f'Sync: {next_episode_id}')
-            return {"next_episode_id": next_episode_id, "show": {"ids": {"tmdb": i["tmdb_id"], "trakt": i["trakt_id"]}}}
+            return make_item(i, next_episode_id)
 
         with TimerFunc(f'Sync: {self.method} {self.item_type}', inline=True, log_threshold=0.001):
             sd = self._class_instance_syncdata.get_all_unhidden_shows_inprogress_getter()
@@ -558,4 +629,5 @@ class SyncNextEpisodes(SyncAllNextEpisodes):
             with ParallelThread(sd.items, get_item) as pt:
                 item_queue = pt.queue
             meta = [i for i in item_queue if i]
+            meta += self.keep_stored(failed, make_item)
         return meta

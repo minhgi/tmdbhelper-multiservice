@@ -38,11 +38,13 @@ class ItemMDbList(ItemMDbListSyncBase):
         if self.remove:
             return get_infolabel("ListItem.Property(param.list_id)")
         with BusyDialog():
-            lists = self.mdblist_api.get_static_lists()
+            api = self.mdblist_api
+            lists = api.get_static_lists(allow_saved=True)
         if lists is None:  # No API credentials
             Dialog().ok('MDbList', f'{get_localized(32516)}\n{get_localized(32517)}')
             return
-        names = [i.get('name', '') for i in lists] + [get_localized(32299)]
+        new_entry = [] if api.static_lists_saved else [get_localized(32299)]  # a list cannot be created while paused
+        names = [i.get('name', '') for i in lists] + new_entry
         x = Dialog().select(get_localized(32133), names)
         if x == -1:
             return

@@ -141,10 +141,11 @@ class MDbList(RequestAPI):
         interval = int(response.get('interval', 5))
 
         progress = 0
-        auth_dialog = DialogProgress()
-        auth_dialog.create(
-            'MDBList',
-            f'Visit [B]{verification_url}[/B]\nCode: [B]{user_code}[/B]')
+        from tmdbhelper.lib.api.wetrakr.authdialog import WeTrakrAuthDialog  # the QR dialog of the WeTrakr sign-in, used for every device sign-in (the text dialog when it cannot be shown)
+        auth_dialog = WeTrakrAuthDialog(
+            verification_url, user_code, service='MDBList',
+            qr_link=response.get('verification_uri_complete') or verification_url)  # MDBList's own complete link, the code is in it
+        auth_dialog.create()
 
         access_token = None
         while progress < expires_in:
@@ -156,7 +157,7 @@ class MDbList(RequestAPI):
                 auth_dialog.close()
                 return
             progress += interval
-            auth_dialog.update(int(progress * 100 / expires_in))
+            auth_dialog.update(int(progress * 100 / expires_in), max(expires_in - progress, 0))
 
             result = self.get_api_request_json(
                 'https://api.mdblist.com/oauth/token/',
@@ -201,13 +202,18 @@ class MDbList(RequestAPI):
         path = self.get_request_url('lists', list_id, 'items', action)
         return self.get_api_request(path, postdata=item, method='json')
 
-    def get_static_lists(self):
+    def get_static_lists(self, allow_saved=False):
         """ Own static lists (dynamic lists reject manual add/remove). Never cached, so a picker opened straight
         after a create / rename / delete is current. Returns None without credentials, a (possibly empty) list otherwise. """
         if not (self.api_key or self.user_token.value):
             return
         response = self.get_request('lists', 'user', headers=self.auth_headers or None, cache_refresh=True)
-        return [i for i in (response if isinstance(response, list) else []) if isinstance(i, dict) and not i.get('dynamic')]
+        live = [i for i in response if isinstance(i, dict) and not i.get('dynamic')] if isinstance(response, list) else None
+        # While MDBList is paused (queue on) the add picker uses the names read before (static_lists_saved True)
+        from tmdbhelper.lib.addon import outbox
+        from tmdbhelper.lib.monitor.outbox_send import OutboxSender
+        lists, self.static_lists_saved = outbox.custom_lists_for_picker(live, lambda: OutboxSender().account('mdblist'), allow_saved)
+        return lists or []
 
     def write_list_request(self, method, *path_parts, payload=None):
         """ List-management write. Returns the response object whatever its status (None only if the request never got

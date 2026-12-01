@@ -261,11 +261,22 @@ class ItemMDbListSyncBase:
         if self.is_successful_sync:
             msg = get_localized(32297)
         else:
+            from tmdbhelper.lib.addon import outbox
+            if outbox.saved_recently('mdblist'):
+                return   # 7.5.67: saved for later (the pop-up said so): "failed" would contradict it
             msg = get_localized(32296)
         Dialog().ok(self.name, msg.format(self.name, self.tmdb_type, 'TMDb', self.tmdb_id))
 
+    def keep_local_copy(self):
+        """ True when a watched / unwatched mark may be written to the local copy before the next sync: the service took it, or it was saved
+        for when the service answers again (queue on). A mark that was refused and not saved is not shown (7.5.91: it used to be written
+        whatever the answer, and the next sync took it away again); Seren never wrote it. """
+        from tmdbhelper.lib.addon import outbox
+        return outbox.saved_recently('mdblist')
+
     def refresh_containers(self, force=False):
-        if not force and not self.is_successful_sync:
+        from tmdbhelper.lib.addon import outbox
+        if not force and not self.is_successful_sync and not outbox.saved_recently('mdblist'):   # 7.5.70: a saved change shows in the list
             return
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         executebuiltin('Container.Refresh')
@@ -355,7 +366,7 @@ class ItemMDbListWatched(ItemMDbListSyncBase):
         # reset_lastactivities() intentionally omitted: prevents MDBList sync from
         # running on Container.Refresh and wiping the plays value we just wrote.
         _ = self.sync_response  # trigger API call first; local write and refresh proceed regardless
-        self.update_watched_in_db(True, force=True)
+        self.update_watched_in_db(True, force=self.keep_local_copy())
         self.resync_after_season_mark()
         self.clear_resume_point()
         self.display_dialog()
@@ -432,7 +443,7 @@ class ItemMDbListUnwatched(ItemMDbListSyncBase):
     def sync(self):
         self._clear_playback_progress()  # also triggers sync_response (API call + BusyDialog)
         # reset_lastactivities() intentionally omitted: same reasoning as ItemMDbListWatched.
-        self.update_watched_in_db(False, force=True)
+        self.update_watched_in_db(False, force=self.keep_local_copy())
         self.resync_after_season_mark()
         self.display_dialog()
         self.refresh_containers(force=True)

@@ -25,7 +25,7 @@ COOL_OFF_HOURS = 24  # an unwatched item Kodi played more recently than this kee
 SERVICES = (        # (service setting, progress setting, token settings, sync database)
     ('service_trakt', 'trakt_playprogress', ('trakt_token',), 'TraktSync_v2.db'),
     ('service_mdblist', 'mdblist_playprogress', ('mdblist_token', 'mdblist_apikey'), 'MDbListSync.db'),
-    ('service_simkl', 'simkl_playprogress', ('simkl_token',), 'SimklSync.db'),
+    ('service_simkl', 'simkl_playprogress', ('simkl_token', 'simkl_refresh_token'), 'SimklSync.db'),
     ('service_wetrakr', 'wetrakr_playprogress', ('wetrakr_token', 'wetrakr_refresh_token'), 'WeTrakrSync.db'),
 )
 

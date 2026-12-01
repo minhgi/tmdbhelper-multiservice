@@ -38,6 +38,7 @@ class CronJobMonitor(SafeThread):
 
     def _on_poll(self):
         self._run_steps((
+            self._do_api_limit_check,
             self._do_library_update_check,
             self._do_reset_trakt_lastactivities,
             self._do_check_widget_freshness,  # after the reset above: it reads Trakt's activities fresh and leaves them for the next sync
@@ -47,6 +48,40 @@ class CronJobMonitor(SafeThread):
             self._do_bridge_sync,
             self._do_anime_fribb_update,
         ), 'poll')
+
+    def _do_api_limit_check(self):
+        """ After an announced request limit has reset, send one counted request so "working again" shows even if nothing else asks """
+        from tmdbhelper.lib.addon import api_limit
+        for service in api_limit.probes_due():
+            self._api_limit_probe(service)
+        try:    # changes saved while MDBList, Simkl or WeTrakr was paused go out as soon as that service answers again
+            from tmdbhelper.lib.monitor.outbox_send import send_saved
+            send_saved()
+        except Exception as exc:
+            from tmdbhelper.lib.addon.logger import kodi_log
+            kodi_log(f'Outbox: sending saved changes failed - {type(exc).__name__}: {exc}', 1)
+
+    def _api_limit_probe(self, service):
+        from tmdbhelper.lib.addon.plugin import get_setting
+        if service == 'trakt':
+            if get_setting('service_trakt') and self.trakt_api.authorization:
+                self.trakt_api.get_simple_api_request('https://api.trakt.tv/sync/last_activities', headers=self.trakt_api.headers)
+        elif service == 'mdblist':
+            from tmdbhelper.lib.api.mdblist.api import MDbList
+            mdblist = MDbList()
+            if get_setting('service_mdblist') and mdblist.user_token.value:
+                mdblist.get_simple_api_request(mdblist.get_request_url('lists', 'user'), headers=mdblist.auth_headers)
+        elif service == 'simkl':
+            from tmdbhelper.lib.api.simkl.api import SimklAPI
+            simkl = SimklAPI()
+            if get_setting('service_simkl') and simkl.user_token.value:
+                simkl.get_simple_api_request(
+                    f'{simkl.req_api_url}/sync/activities?client_id={simkl.client_id}', headers=simkl.auth_headers)
+        elif service == 'wetrakr':
+            from tmdbhelper.lib.api.wetrakr.api import WeTrakrAPI
+            wetrakr = WeTrakrAPI()
+            if wetrakr.is_authorized:
+                wetrakr.user_request('GET', '/account/plan-usage')
 
     def _do_anime_fribb_update(self):
         """Keep the offline AniList to TMDb id index (api/anilist/fribb.py) fresh: built weekly, and only once the anime id

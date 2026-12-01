@@ -4,6 +4,7 @@ from jurialmunkey.window import get_property
 from tmdbhelper.lib.api.api_keys.wetrakr import BUILTIN_CLIENT_ID, CLIENT_ID, USER_TOKEN, REFRESH_TOKEN, TOKEN_EXPIRES
 from tmdbhelper.lib.addon.plugin import ADDONPATH
 from tmdbhelper.lib.addon.logger import kodi_log
+from tmdbhelper.lib.addon import api_limit, read_hold
 
 BASE_URL = 'https://api.wetrakr.com'
 API_VERSION = '1'
@@ -13,9 +14,6 @@ LIST_PAGE_LIMIT = 5000  # rows per compact page (WeTrakr's maximum)
 LIST_MAX_PAGES = 40  # backstop for the cursor loop
 JOURNAL_PAGE_LIMIT = 1000  # entries per journal page (WeTrakr's maximum)
 JOURNAL_MAX_PAGES = 3  # a journal longer than this is not worth reading: the sync falls back to reading the lists in full
-DEFAULT_BACKOFF = 60  # seconds without requests after HTTP 429 when the answer carries no Retry-After
-MAX_BACKOFF = 86400  # a longer Retry-After is cut to a day (the longest WeTrakr quota)
-BLOCKED_UNTIL = 'WeTrakr.BlockedUntil'  # Home window property: epoch seconds until which an HTTP 429 asks every Kodi process for silence
 REQUEST_COUNT = 'WeTrakr.RequestCount'  # Home window property: requests sent since Kodi started
 SIGNED_OUT_NOTICE = 'WeTrakr.SignedOutNotice'  # Home window property: the "sign in again" notice is shown once per Kodi session
 
@@ -116,8 +114,11 @@ class WeTrakrAPI:
 
     def _send(self, method, path, body=None, params=None, token=None, backoff=True):
         """ One HTTP request. Returns the Response (any status) or None when nothing could be sent or no answer came
-        (network failure, or an HTTP 429 asked for silence a moment ago). backoff=False is for the sign-in polls, where 429 means slow_down. """
+        (network failure, an HTTP 429 asked for silence a moment ago, or a read of an address whose last read just failed, addon/read_hold.py). backoff=False is for the sign-in polls, where 429 means slow_down. """
         if backoff and self._blocked():
+            self._save_limited(method, path, body, params, token)
+            return None
+        if read_hold.holds(f'{BASE_URL}{path}', method=method):
             return None
         import requests
         headers = {
@@ -130,27 +131,32 @@ class WeTrakrAPI:
                 method, f'{BASE_URL}{path}', json=body, params=params, headers=headers, timeout=REQUEST_TIMEOUT)
         except requests.exceptions.RequestException as exc:
             kodi_log(f'WeTrakr {method} {path}: request failed - {type(exc).__name__}', 1)
+            read_hold.observe(f'{BASE_URL}{path}', None, method=method, postdata=body)
             return None
         self._count_request(method, path, response.status_code)
-        if backoff and response.status_code == 429:
-            wait = min(_to_int(response.headers.get('Retry-After'), DEFAULT_BACKOFF) or DEFAULT_BACKOFF, MAX_BACKOFF)
-            get_property(BLOCKED_UNTIL, set_property=f'{time.time() + wait:.0f}')
-            kodi_log(f'WeTrakr {method} {path}: HTTP 429, no requests for {wait}s', 1)
+        api_limit.observe(f'{BASE_URL}{path}', response, keep_short=True)   # a refused request counts against WeTrakr's quota too
+        read_hold.observe(f'{BASE_URL}{path}', response, method=method, postdata=body, failure=read_hold.WETRAKR_FAILURE)
+        if response.status_code == 429:
+            self._save_limited(method, path, body, params, token)
+        elif method == 'POST' and body and 200 <= response.status_code < 300:
+            from tmdbhelper.lib.addon import outbox   # a newer change reached WeTrakr: an older saved one of the same thing must not follow it
+            outbox.went_out('wetrakr', method, f'{BASE_URL}{path}', body, params)
         return response
 
     @staticmethod
-    def _blocked():
-        """ True while an HTTP 429 asks for silence. Shared by every Kodi process: each change check, widget and sync run makes its own API object,
-        and a rejected request still counts against the account. A time further off than a day is ignored (a clock that moved). """
-        try:
-            until = float(get_property(BLOCKED_UNTIL) or 0)
-        except ValueError:
-            return False
-        return 0 < until - time.time() <= MAX_BACKOFF
+    def _save_limited(method, path, body, params, token):
+        """ A write that did not go out because of a request limit: a watched mark of one movie or episode is kept (addon/outbox.py) """
+        if method != 'POST' or not body:
+            return
+        from tmdbhelper.lib.addon import outbox
+        url = f'{BASE_URL}{path}'
+        outbox.capture('wetrakr', method, url, body, params, account=outbox.account_from_headers({'Authorization': f'Bearer {token}'} if token else {}, url))
 
-    def paused_until(self):
-        """ Epoch seconds until which an HTTP 429 asks for silence, 0 when requests may be sent """
-        return float(get_property(BLOCKED_UNTIL)) if self._blocked() else 0
+    @staticmethod
+    def _blocked():
+        """ True while an HTTP 429 asks for silence. Shared by every Kodi process and kept over a restart (addon/api_limit.py): each change
+        check, widget and sync run makes its own API object, and a rejected request still counts against the account. """
+        return bool(api_limit.blocked_until('wetrakr'))
 
     @staticmethod
     def _count_request(method, path, status):
@@ -402,7 +408,7 @@ class WeTrakrAPI:
         from xbmc import Monitor
         from tmdbhelper.lib.api.wetrakr.authdialog import WeTrakrAuthDialog
 
-        get_property(BLOCKED_UNTIL, clear_property=True)  # signing in again (maybe with another app key) lifts a pause
+        api_limit.clear('wetrakr')  # signing in again (maybe with another app key) lifts a pause
 
         if not self.client_id:
             Dialog().ok('WeTrakr', 'Enter your WeTrakr app key (client ID) in the settings first.')

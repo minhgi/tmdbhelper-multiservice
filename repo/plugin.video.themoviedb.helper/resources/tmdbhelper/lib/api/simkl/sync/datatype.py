@@ -210,6 +210,8 @@ class SimklSyncPaused(SimklDataType):
         import time
         from tmdbhelper.lib.addon.logger import kodi_log
         if (tmdb_id, season) not in self._numbering_fresh:
+            from tmdbhelper.lib.addon import read_hold
+            missed = read_hold.misses('simkl')
             good = set()
             try:
                 if season > 0:
@@ -217,20 +219,23 @@ class SimklSyncPaused(SimklDataType):
             except Exception as exc:
                 kodi_log(f'Simkl Sync: playback numbering check for {tmdb_id} season {season} failed: {exc}', 2)
             self._numbering_fresh[tmdb_id, season] = good
+            if not good and read_hold.misses('simkl') != missed:
+                return False    # Simkl could not be read: not an answer, so nothing is stored for the next 3 hours
             self.cache.set_activity(self.item_type, f'paused_numbering_v2.{tmdb_id}.{season}', f'{",".join(map(str, sorted(good)))}|{time.time()}')
         return episode in self._numbering_fresh[tmdb_id, season]
 
     def _same_numbers(self, tmdb_id, season):
         from tmdbhelper.lib.api.tmdb.api import TMDb
-        from tmdbhelper.lib.script.sync.simkl_numbering import same_numbers, season_lists
+        from tmdbhelper.lib.script.sync.simkl_numbering import redirect_search, same_numbers, season_lists
         tmdb, api = TMDb(language='en-US'), self.simkl_api      # the titles are compared with Simkl's, which are English
 
         def tmdb_get(number):
             return tmdb.get_request_sc('tv', tmdb_id) if number is None else tmdb.get_request_sc('tv', tmdb_id, 'season', number)
 
         def simkl_get(kind, value):
-            path = f'search/id?tmdb={value}&type=show&' if kind == 'search' else f'tv/episodes/{value}?extended=full&'
-            return api.get_api_request_json(f'https://api.simkl.com/{path}client_id={api.client_id}')
+            if kind == 'search':        # 7.5.96: /redirect costs no request of the daily allowance and no pause holds it; /search/id did
+                return redirect_search(value, api.client_id, 'TMDb Helper')
+            return api.get_api_request_json(f'https://api.simkl.com/tv/episodes/{value}?extended=full&client_id={api.client_id}')
         lists = season_lists(tmdb_id, [season], simkl_get, tmdb_get)
         return set() if lists is None else same_numbers(*lists[season])
 
@@ -348,6 +353,9 @@ class SimklSyncWatched(SimklDataType):
         result = super().sync_data(**kwargs)
         if isinstance(result, tuple):
             self.clear_unconfirmed_episode_marks(result[1], started)
+        if result is not None:   # the rows were rewritten from Simkl: the marks still waiting to be sent are shown as watched again
+            from tmdbhelper.lib.addon import outbox_overlay
+            outbox_overlay.apply('simkl', self._class_instance_syncdata)
         return result
 
     def clear_unconfirmed_episode_marks(self, data, started):

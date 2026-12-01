@@ -164,6 +164,13 @@ class WeTrakrSyncWatched(WeTrakrDataType):
         return self.last_activities.watched_stamp()
 
     def sync_data(self):
+        done = self._read_watched()
+        if done:   # the rows were brought up to date from WeTrakr: the marks still waiting to be sent are shown as watched again
+            from tmdbhelper.lib.addon import outbox_overlay
+            outbox_overlay.apply('wetrakr', self._class_instance_syncdata)
+        return done
+
+    def _read_watched(self):
         if not self._forced and self._sync_incremental():
             return True
         stamp = self.current_stamp() or NO_ACTIVITY  # the stamp this read started from (read before it): the journal mark of a full read
@@ -335,6 +342,13 @@ class WeTrakrSyncPlanning(WeTrakrDataType):
     def __init__(self, class_instance_syncdata, item_type):
         super().__init__(class_instance_syncdata, 'all')
 
+    def sync_data(self):
+        done = super().sync_data()
+        if done:   # the list was rewritten from WeTrakr: the adds still waiting to be sent are shown again
+            from tmdbhelper.lib.addon import outbox_overlay
+            outbox_overlay.apply('wetrakr', self._class_instance_syncdata)
+        return done
+
     def current_stamp(self):
         return self.last_activities.planning_stamp()
 
@@ -365,6 +379,13 @@ class WeTrakrSyncRatings(WeTrakrDataType):
         return self.last_activities.ratings_stamp()
 
     def sync_data(self):
+        done = self._read_ratings()
+        if done:   # the rating rows were brought up to date from WeTrakr: the ratings still waiting to be sent are shown again
+            from tmdbhelper.lib.addon import outbox_overlay
+            outbox_overlay.apply('wetrakr', self._class_instance_syncdata)
+        return done
+
+    def _read_ratings(self):
         """ Incremental (7.5.20): GET /sync/ratings/all?from_date= answers the ratings changed since the stored stamp, a removed one with status
         'removed' and no rating, so no journal is needed. The first read (no stored stamp) and a forced sync read the whole list. """
         from tmdbhelper.lib.addon.logger import kodi_log

@@ -359,6 +359,13 @@ class ItemSimklSyncBase:
         self.cancelled = True
         return False
 
+    def leave_list(self, leaving):
+        """'Remove from hold / dropped'. While Simkl is paused it is saved for later (the read remove_status needs cannot be made)."""
+        from tmdbhelper.lib.addon import outbox
+        if outbox.refuse_list_removal('simkl', self.simkl_type, self.tmdb_id, leaving=leaving):
+            return None
+        return self.remove_status()
+
     def remove_status(self):
         """Take a movie / show off its plan-to-watch, hold or dropped list. Returns the response (None = failed).
 
@@ -387,7 +394,9 @@ class ItemSimklSyncBase:
             if not Dialog().yesno(self.name, get_localized(32588).format(entry.get('user_rating'))):
                 self.cancelled = True
                 return None
-        return self.call_api('sync', 'history', 'remove', payload=self.build_payload())
+        from tmdbhelper.lib.addon import outbox
+        with outbox.list_change():        # the same shape as a whole-show unwatch: it must never be saved as one if Simkl pauses right here
+            return self.call_api('sync', 'history', 'remove', payload=self.build_payload())
 
     def mark_watching_in_db(self):
         """Local write-through after remove_status left a show as 'watching' (same marks as ItemSimklWatching)."""
@@ -444,11 +453,22 @@ class ItemSimklSyncBase:
         if self.is_successful_sync:
             msg = get_localized(32297)
         else:
+            from tmdbhelper.lib.addon import outbox
+            if outbox.saved_recently('simkl'):
+                return   # 7.5.67: saved for later (the pop-up said so): "failed" would contradict it
             msg = get_localized(32296)
         Dialog().ok(self.name, msg.format(self.name, self.tmdb_type, 'TMDb', self.tmdb_id))
 
+    def keep_local_copy(self):
+        """ True when a watched / unwatched mark may be written to the local copy before the next sync: the service took it, or it was saved
+        for when the service answers again (queue on). A mark that was refused and not saved is not shown (7.5.91: it used to be written
+        whatever the answer, and the next sync took it away again); Seren never wrote it. """
+        from tmdbhelper.lib.addon import outbox
+        return outbox.saved_recently('simkl')
+
     def refresh_containers(self, force=False):
-        if not force and not self.is_successful_sync:
+        from tmdbhelper.lib.addon import outbox
+        if not force and not self.is_successful_sync and not outbox.saved_recently('simkl'):   # 7.5.70: a saved change shows in the list
             return
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         executebuiltin('Container.Refresh')
@@ -538,7 +558,7 @@ class ItemSimklWatched(ItemSimklSyncBase):
             self.tell_anime_unresolved()
             return
         _ = self.sync_response
-        self.update_watched_in_db(True, force=True)
+        self.update_watched_in_db(True, force=self.keep_local_copy())
         self.clear_resume_point()
         self.display_dialog()
         self.refresh_containers(force=True)
@@ -589,7 +609,7 @@ class ItemSimklUnwatched(ItemSimklSyncBase):
             self.tell_anime_unresolved()
             return
         _ = self.sync_response
-        self.update_watched_in_db(False, force=True)
+        self.update_watched_in_db(False, force=self.keep_local_copy())
         self.display_dialog()
         self.refresh_containers(force=True)
         if self.is_successful_sync:
@@ -667,6 +687,9 @@ class ItemSimklPlanToWatch(ItemSimklSyncBase):
 
     def get_sync_response(self):
         if self.remove:
+            from tmdbhelper.lib.addon import outbox
+            if outbox.refuse_list_removal('simkl', self.simkl_type, self.tmdb_id):
+                return None   # paused: a removal is not kept (it needs a read first); a saved add of this title is cancelled (7.5.71)
             return self.remove_status()
         if not self.confirm_unwatching_movie():
             return None
@@ -719,7 +742,7 @@ class ItemSimklHold(ItemSimklSyncBase):
 
     def get_sync_response(self):
         if self.remove:
-            return self.remove_status()
+            return self.leave_list('hold')
         if not self.confirm_unwatching_movie():
             return None
         return self.call_api('sync', 'add-to-list', payload=self.build_payload(to='hold'))
@@ -755,7 +778,7 @@ class ItemSimklDrop(ItemSimklSyncBase):
 
     def get_sync_response(self):
         if self.remove:
-            return self.remove_status()
+            return self.leave_list('dropped')
         if not self.confirm_unwatching_movie():
             return None
         response = self.call_api('sync', 'add-to-list', payload=self.build_payload(to='notinteresting'))

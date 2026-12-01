@@ -519,6 +519,16 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             return False
         return self.params.get('info') not in EMPTY_NO_NOTICE
 
+    @staticmethod
+    def _paused_services_note():
+        """ " (Simkl paused until 3:00 AM tomorrow)" while a watch service is held back by its request limit: an empty list may only be
+        a list that could not be read, and "Nothing here yet" alone would say it has nothing in it. """
+        try:
+            from tmdbhelper.lib.addon import api_limit
+            return api_limit.paused_note()
+        except Exception:
+            return ''
+
     def _sync_threads_need_requests(self):
         """ True when the sync threads started in get_directory may fetch something (and so import `requests`, about 0.3 s the first time). """
         return True
@@ -552,7 +562,7 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 # Kodi bounces back from a directory that is never finished: tell the user the list is empty instead
                 if build_items and not items_only and self._notify_empty():
                     from xbmcgui import Dialog
-                    Dialog().notification('TMDb Helper', get_localized(32720))
+                    Dialog().notification('TMDb Helper', f'{get_localized(32720)}{self._paused_services_note()}')
                 return
             if not build_items:
                 return items

@@ -35,9 +35,13 @@ def _clock(seconds):
 class WeTrakrAuthDialog:
     """ create() / update(percent, seconds_left) / iscanceled() / close(), the calls DialogProgress had in the sign-in loop """
 
-    def __init__(self, url, user_code):
+    def __init__(self, url, user_code, service='WeTrakr', qr_link=None):
+        # service: the name shown in the title and the log (the same dialog serves Trakt, MDBList and Simkl); qr_link: the complete link the QR opens,
+        # when the provider has one with the code in it. Without it the link is built the WeTrakr way (address?code=<code>&platform=kodi).
         self._url = url
         self._code = user_code
+        self._service = service
+        self._qr_link = qr_link
         self._window = None
         self._status = None
         self._files = []
@@ -51,10 +55,10 @@ class WeTrakrAuthDialog:
         try:
             self._create_window()
         except Exception as exc:  # the QR dialog is a nicety: any failure means the text dialog
-            kodi_log(f'WeTrakr: QR dialog not available ({type(exc).__name__}: {exc}), using the text dialog', 1)
+            kodi_log(f'{self._service}: QR dialog not available ({type(exc).__name__}: {exc}), using the text dialog', 1)
             self._close_window()
             self._fallback = xbmcgui.DialogProgress()
-            self._fallback.create('WeTrakr', f'Visit [B]{self._url}[/B]\nCode: [B]{self._code}[/B]')
+            self._fallback.create(self._service, f'Visit [B]{self._url}[/B]\nCode: [B]{self._code}[/B]')
 
     def _picture(self, name, data):
         import xbmcvfs
@@ -68,6 +72,8 @@ class WeTrakrAuthDialog:
     def qr_target(self):
         """ What the QR code opens: the activation page with the code already filled in (the link WeTrakr's own Kodi add-on shows), so scanning it needs
         no typing. The code stays on screen for anyone who types the address instead. """
+        if self._qr_link:
+            return self._qr_link
         from urllib.parse import quote
         return f'{self._url}{"&" if "?" in self._url else "?"}code={quote(self._code, safe="")}&platform=kodi'
 
@@ -83,12 +89,12 @@ class WeTrakrAuthDialog:
         from zlib import crc32
         from tmdbhelper.lib.api.wetrakr import qrcode
         target, matrix = self._qr_matrix()
-        qr = self._picture(f'tmdbhelper_wetrakr_qr_{crc32(target.encode()) & 0xFFFFFFFF:08x}.png', qrcode.png_bytes(matrix, scale=QR_SCALE))
+        qr = self._picture(f'tmdbhelper_{self._service.lower()}_qr_{crc32(target.encode()) & 0xFFFFFFFF:08x}.png', qrcode.png_bytes(matrix, scale=QR_SCALE))
         panel = self._picture('tmdbhelper_wetrakr_panel.png', qrcode.solid_png((18, 18, 18, 235)))
         window = _AuthWindow()
         add = window.addControl
         add(xbmcgui.ControlImage(190, 110, 900, 500, panel))
-        add(xbmcgui.ControlLabel(230, 135, 820, 40, '[B]Authorize TMDb Helper with WeTrakr[/B]', font='font13', textColor=TEXT))
+        add(xbmcgui.ControlLabel(230, 135, 820, 40, f'[B]Authorize TMDb Helper with {self._service}[/B]', font='font13', textColor=TEXT))
         add(xbmcgui.ControlImage(230, 200, 320, 320, qr))
         add(xbmcgui.ControlLabel(590, 200, 470, 30, 'Scan the QR code with your phone:', font='font13', textColor=TEXT))
         add(xbmcgui.ControlLabel(590, 230, 470, 30, 'the page opens with the code filled in.', font='font13', textColor=MUTED))

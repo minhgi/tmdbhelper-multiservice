@@ -11,7 +11,7 @@ from tmdbhelper.lib.addon.plugin import ADDON, ADDONDATA, get_setting
 
 TITLE = 'TMDb Helper'
 # (name, settings that count as a sign-in). MDBList also answers with just the API key (api/mdblist/api.py sends it with every request), so either one counts.
-SERVICES = (('Trakt', ('trakt_token',)), ('MDBList', ('mdblist_token', 'mdblist_apikey')), ('Simkl', ('simkl_token',)), ('WeTrakr', ('wetrakr_token', 'wetrakr_refresh_token')))
+SERVICES = (('Trakt', ('trakt_token',)), ('MDBList', ('mdblist_token', 'mdblist_apikey')), ('Simkl', ('simkl_token', 'simkl_refresh_token')), ('WeTrakr', ('wetrakr_token', 'wetrakr_refresh_token')))
 BRIDGE_RUNNING_PROP = 'TMDbHelper.BridgeSync.Running'   # window property monitor/bridge_sync.py sets while a cycle runs
 LIST_CACHES = ('asian_trending_cache.json', 'anime_anilist_cache.json', 'anime_idmap_cache.json', 'simkl_calendar_tv.json', 'simkl_calendar_anime.json', 'anime_scores_cache.json')   # the Asian / Anime list caches + saved AniList->TMDb ids (addon_data)
 # Same data types as script/method/trakt.py refresh_trakt_sync offers: (sync keys, item types)
@@ -69,6 +69,8 @@ def _wipe(syncdata):
 
 
 def _force(name, syncdata):
+    from tmdbhelper.lib.addon import read_hold
+    read_hold.release(name.lower())   # asked for by hand: try now, even right after a failed read
     if name == 'Trakt':
         for keys, item_types in TRAKT_FORCE:
             for item_type in item_types:

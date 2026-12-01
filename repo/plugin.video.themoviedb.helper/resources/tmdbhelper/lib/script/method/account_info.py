@@ -145,14 +145,6 @@ def format_simkl(data):
     return lines
 
 
-def wetrakr_pause_text(until):
-    """What the account window calls an HTTP 429 pause; '' when there is none (until = epoch seconds)."""
-    if not until:
-        return ''
-    import time
-    return f"WeTrakr asked for no requests until {time.strftime('%H:%M', time.localtime(until))}: too many requests"
-
-
 def format_wetrakr(profile, online=True, paused=''):
     """profile = GET users/{id} body (the public profile). Shows username, user id, plan and join date only."""
     info = profile.get('info') or {}
@@ -167,7 +159,7 @@ def format_wetrakr(profile, online=True, paused=''):
     if online:
         lines.append('Status:  Online')
     elif paused:
-        lines.append(f'Status:  Paused ({paused})')
+        lines.append(f'Status:  {paused}')
     else:
         lines.append('Status:  Offline (WeTrakr unreachable or the sign-in was rejected)')
     return lines
@@ -177,13 +169,64 @@ def format_wetrakr(profile, online=True, paused=''):
 # Dialogs (Kodi)
 # ---------------------------------------------------------------------------
 
-def _show(title, lines):
+def _cache_path(service):
+    import os
+    from tmdbhelper.lib.addon import api_limit
+    return os.path.join(api_limit._folder(), f'account_info_{service}.json')    # pylint: disable=protected-access
+
+
+def _who(token):
+    """Who a sign-in belongs to, without keeping it ('' = unknown: nothing is kept or shown for it)."""
+    from tmdbhelper.lib.addon import outbox
+    return outbox.fingerprint(token)
+
+
+def _remember(service, lines, who):
+    """Keep the rows of an account screen that was read from the service (without its Status row: that is worked out each time), to show
+    them while the service is paused or unreachable, for the account that is signed in (a fingerprint of its token, never the token).
+    Only the rows the formatters build are ever in it."""
+    import json
+    if not who:
+        return
+    try:
+        rows = [line for line in lines if not line.startswith('Status:')]
+        with open(_cache_path(service), 'w', encoding='utf-8') as handle:
+            json.dump({'rows': rows, 'read_at': int(time.time()), 'who': who}, handle)
+    except (OSError, TypeError, ValueError):
+        pass
+
+
+def _remembered(service, who):
+    """(rows, when) of the last read of the account screen of THIS sign-in, ([], 0) when there is none (another account, or a renewed token)."""
+    import json
+    if not who:
+        return [], 0
+    try:
+        with open(_cache_path(service), 'r', encoding='utf-8') as handle:
+            data = json.load(handle)
+        if data.get('who') != who:
+            return [], 0
+        rows = [r for r in data.get('rows') or [] if isinstance(r, str)]
+        return rows, int(data.get('read_at') or 0)
+    except (OSError, TypeError, ValueError, AttributeError):
+        return [], 0
+
+
+def _show(title, lines, service='', who=''):
     from xbmcgui import Dialog
+    if service and lines and lines[-1] == 'Status:  Online':
+        _remember(service, lines, who)
     Dialog().select(title, lines)
 
 
-def _offline(title, reason):
-    _show(title, [f'Status:  Offline ({reason})'])
+def _offline(title, reason, service='', who=''):
+    from tmdbhelper.lib.addon import api_limit
+    paused = api_limit.paused_text(service) if service else ''
+    rows, read_at = _remembered(service, who) if service else ([], 0)
+    status = [f'Status:  {paused}' if paused else f'Status:  Offline ({reason})']
+    if rows:
+        status.append(f"Rows above:  as read {time.strftime('%Y-%m-%d %H:%M', time.localtime(read_at))}")
+    _show(title, rows + status)
 
 
 def trakt_account_info(**kwargs):
@@ -197,17 +240,18 @@ def trakt_account_info(**kwargs):
         if not api.authorization:
             Dialog().ok('TMDb Helper', 'Trakt: Not authorised - authorise from settings.')
             return
+        who = _who(api.authorization.get('access_token') if isinstance(api.authorization, dict) else '')
         response = api.get_response('users/settings')
         if response is None:
-            return _offline(title, 'no response from Trakt')
+            return _offline(title, 'no response from Trakt', 'trakt', who)
         if response.status_code != 200:
-            return _offline(title, f'HTTP {response.status_code} from Trakt')
+            return _offline(title, f'HTTP {response.status_code} from Trakt', 'trakt', who)
         try:
             settings = response.json()
         except ValueError:
             settings = None
         if not isinstance(settings, dict) or not isinstance(settings.get('user'), dict):
-            return _offline(title, 'unreadable response from Trakt')
+            return _offline(title, 'unreadable response from Trakt', 'trakt', who)
         stats = None
         stats_response = api.get_response('users/me/stats')
         if stats_response is not None and stats_response.status_code == 200:
@@ -215,10 +259,10 @@ def trakt_account_info(**kwargs):
                 stats = stats_response.json()
             except ValueError:
                 stats = None
-        _show(title, format_trakt(settings, stats))
+        _show(title, format_trakt(settings, stats), 'trakt', who)
     except Exception as exc:
         kodi_log(f'Trakt account info error: {type(exc).__name__}', 1)
-        _offline(title, 'Trakt unreachable')
+        _offline(title, 'Trakt unreachable', 'trakt', locals().get('who', ''))
 
 
 def mdblist_account_info(**kwargs):
@@ -258,7 +302,9 @@ def mdblist_account_info(**kwargs):
             kodi_log(f'MDBList account info: HTTP {response.status_code}', 1)
             Dialog().ok('TMDb Helper', message)
             return
-        _show(title, lines)
+        from tmdbhelper.lib.addon import api_limit
+        paused = api_limit.paused_text('mdblist')    # this screen's own request is always sent
+        _show(title, lines + [paused] if paused else lines)
     except Exception as exc:
         kodi_log(f'MDBList account info error: {type(exc).__name__}', 1)
         Dialog().ok('TMDb Helper', 'MDBList: Could not retrieve account information.')
@@ -275,16 +321,17 @@ def simkl_account_info(**kwargs):
         if not api.user_token.value:
             Dialog().ok('TMDb Helper', 'Simkl: Not authorised - authorise from settings.')
             return
+        who = _who(api.refresh_token or api.user_token.value)   # a V2 login's access token changes at every renewal, its refresh token does not
         data = api.get_account_info()
         if not isinstance(data, dict) or not data:
-            return _offline(title, 'no valid response from Simkl')
+            return _offline(title, 'no valid response from Simkl', 'simkl', who)
         if not isinstance(data.get('user'), dict) and not isinstance(data.get('account'), dict):
             # e.g. an error body for a rejected token - never present that as an online account
-            return _offline(title, 'unexpected response from Simkl - token may be rejected, re-authorise')
-        _show(title, format_simkl(data))
+            return _offline(title, 'unexpected response from Simkl - token may be rejected, re-authorise', 'simkl', who)
+        _show(title, format_simkl(data), 'simkl', who)
     except Exception as exc:
         kodi_log(f'Simkl account info error: {type(exc).__name__}', 1)
-        _offline(title, 'Simkl unreachable')
+        _offline(title, 'Simkl unreachable', 'simkl', locals().get('who', ''))
 
 
 def wetrakr_account_info(**kwargs):
@@ -294,18 +341,16 @@ def wetrakr_account_info(**kwargs):
 
     title = 'TMDb Helper: WeTrakr Account'
     try:
+        from tmdbhelper.lib.addon import api_limit
         api = WeTrakrAPI()
         if not api.is_authorized:
             Dialog().ok('TMDb Helper', 'WeTrakr: Not authorised - authorise from settings.')
             return
         profile = api.get_profile()
         if not isinstance(profile, dict) or not profile:
-            paused = wetrakr_pause_text(api.paused_until())
-            if paused:
-                return _show(title, [f'Status:  Paused ({paused})'])
-            return _offline(title, 'no valid response from WeTrakr')
+            return _offline(title, 'no valid response from WeTrakr', 'wetrakr')
         online = api.get_json('/sync/last_activities') is not None  # the sign-in itself: a user request (refreshed when due)
-        _show(title, format_wetrakr(profile, online, '' if online else wetrakr_pause_text(api.paused_until())))
+        _show(title, format_wetrakr(profile, online, '' if online else api_limit.paused_text('wetrakr')))
     except Exception as exc:
         kodi_log(f'WeTrakr account info error: {type(exc).__name__}', 1)
-        _offline(title, 'WeTrakr unreachable')
+        _offline(title, 'WeTrakr unreachable', 'wetrakr')
