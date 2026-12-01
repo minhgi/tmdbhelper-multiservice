@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.63 — Complete Features & Functions Guide
+# TMDb Helper 7.5.97 — Complete Features & Functions Guide
 
-**Version:** 7.5.63 (Enhanced Fork — Personal Build)
+**Version:** 7.5.97 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.63. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.97. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -471,13 +471,21 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.6
 - **Smaller fixes (7.5.58).** Kodi's add-on information screen showed the changelog only up to 7.5.29; it now shows every version. A failed write of the season layout file no longer leaves a temporary file behind.
 - **Not included yet.** Existing ratings are not synced between services, and Put on hold, Drop show and Reset resume position in the WeTrakr menu are not carried to the other services.
 
+### Sign-in, Simkl and failed-read changes (7.5.76 to 7.5.97)
+
+- **A failing service is left alone for 60 seconds (7.5.76, 7.5.78).** While Trakt, MDBList, Simkl or WeTrakr was not answering or returned a server error, the background widget refresh asked it again every few seconds. After a failed read, only the address that failed is now left alone for 60 seconds (7.5.76 held the whole service), so one list that keeps failing does not stop the rest of that service being read. Marks, ratings and other changes are still sent, sign-in is not affected, and *Force a sync* tries at once.
+- **Sign-in codes come with a QR code (7.5.83).** *Authenticate Trakt account…*, *Authorize MDBList account…* and *Authorize Simkl account…* now show a QR code like the WeTrakr one: scanning it opens the provider's page with the code already filled in, so nothing is typed. The address and the code stay on the screen, so typing them still works.
+- **Simkl code sign-in, AUTH V2 (7.5.93–7.5.94).** Simkl is ending its old PIN sign-in (expected around April 2027). *Authorize Simkl account…* now shows a code and a QR code that opens simkl.com/pin with the code filled in, using the TMDb Helper app registered on Simkl. The old sign-in (AUTH V1) is gone since 7.5.94: an old Simkl login is erased on the first start, so Simkl shows signed out after the update and you authorize again (or use Account Manager → Manage Accounts → Simkl → Authorize V2, which hands TMDb Helper its own V2 login). The V2 access token lasts 7 days and TMDb Helper renews it by itself (about a day before it ends, or once after a refused request). A refused request no longer signs you out: only Simkl saying the refresh token is gone does, with a notice. The Simkl calendar download uses TMDb Helper's own Simkl app too.
+- **Simkl numbering check uses the free redirect (7.5.96).** The check that Simkl numbers a show's seasons like TMDb, made before a season or episode change is copied to Simkl, now asks Simkl's free redirect for the show's id instead of its search. The search used one request of your daily Simkl allowance each time (500 a day on the free plan, shared by every app on the account) and was held while Simkl was paused.
+- **Trakt Production app (7.5.97).** Trakt sign-in now uses the Production version of the *Seren for Kodi* Trakt app (the Development version allows only its owner and 16 invited people). A Trakt login saved by an earlier build (made with the Development app or the deleted one) cannot be renewed with the new app, so it is removed once on the first start and Trakt shows signed out: sign in again with *Authenticate Trakt account…*. Account Manager hands over a login made with the new app and it is kept. The add-on description carries the notice Trakt asks for: Seren for Kodi uses Trakt but is not endorsed or certified by Trakt.
+
 ## 3. First-Time Setup
 
 The full procedure, with addresses, is in the install instructions. In short:
 
 1. **Install the add-on from the repository.** Settings → File Manager → Add source → `https://minhgi.github.io/tmdbhelper-multiservice/` → install `repository.tmdbhelper-multiservice-1.0.0.zip` from it → Install from repository → TMDb Helper Multiservice → Video add-ons → TMDb Helper.
 2. **Install players.** TMDb Helper → Settings → Players → Install players → Install from URL → `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/players/tmdbhelper_players.zip`.
-3. **Connect accounts** in Settings → Accounts: *Authenticate Trakt account…*, *Authorize MDBList account…*, *Authorize Simkl account…* and *Authorize WeTrakr account…* (each shows an on-screen code or PIN; WeTrakr shows a QR code as well and needs no app key). On a new install switch the service on first (**Enable Trakt**, **Enable MDBList**, **Enable Simkl** or **Enable WeTrakr**): its sign-in entry appears once it is on.
+3. **Connect accounts** in Settings → Accounts: *Authenticate Trakt account…*, *Authorize MDBList account…*, *Authorize Simkl account…* and *Authorize WeTrakr account…* (each shows an on-screen code and a QR code that opens the service's page with the code filled in (since 7.5.83; Simkl uses its new code sign-in since 7.5.93); WeTrakr needs no app key). On a new install switch the service on first (**Enable Trakt**, **Enable MDBList**, **Enable Simkl** or **Enable WeTrakr**): its sign-in entry appears once it is on.
 4. **Turn on what you want.** *Get watched indicators and episode counts* is **off** for all four services by default, and scrobbling is off for MDBList, Simkl and WeTrakr. Switch them on in each service's group.
 5. **Optional:** Cross-Service Sync (off by default), API keys (OMDb, fanart.tv, TVDb, TMDb user token).
 
@@ -773,7 +781,7 @@ Any menu row can be used as a widget in a skin. TMDb Helper is built to work wit
 
 | Feature | Trakt | MDBList | Simkl |
 |---|:---:|:---:|:---:|
-| Sign-in | on-screen code | on-screen code | PIN at simkl.com/pin |
+| Sign-in | on-screen code and QR code | on-screen code and QR code | code and QR code at simkl.com/pin |
 | Watched marks on items | ✅ | ✅ | ✅ |
 | Scrobbling (record what you play) | ✅ | ✅ | ✅ |
 | Resume points | ✅ (experimental) | ✅ (experimental) | ✅ (experimental) |
@@ -807,6 +815,61 @@ Trakt only: **Get episode types (slower)** (premiere / finale labels), **Ignore 
 - **WeTrakr** is the fourth service and is not in the table above. It has sign-in with a QR code, watched marks, scrobbling, resume points, ratings, Next Up, Plan to Watch, On Hold and Dropped lists, context-menu actions and Account Info (section 2, *WeTrakr as a fourth service*, and the WeTrakr menu in section 4).
 
 ---
+
+### Daily Request Limits and Saved Changes (7.5.64 to 7.5.92)
+
+MDBList, Simkl and WeTrakr limit how many requests can be made in a day. When one of them (or Trakt) asks TMDb Helper to wait, TMDb Helper stops sending that service requests until the wait is over.
+
+**Notices**
+
+- One pop-up gives the time the service should work again, and a second one says when it is working again.
+- MDBList and WeTrakr also warn you once, before the limit is reached, when 10% or less of the daily allowance is left.
+- Account windows show "Paused until" and the time. The Trakt and Simkl windows also keep the rows they showed the last time they could be read (for the account signed in now) and say when that was.
+- A list that comes up empty while a service is paused says so in its "Nothing here yet" notice, naming the service and the time it should work again, because it may only be a list that could not be read.
+- These notices appear even if connection notifications are turned off. A short wait causes no pop-up.
+
+**Save changes while a service is paused**
+
+This setting is Off by default. Find it in the add-on settings under Other, in the Notifications group. When it is On, changes for MDBList, Simkl and WeTrakr made during a pause are kept on this device and sent once the service answers again. Trakt changes are not saved.
+
+**What is saved**
+
+- A movie or episode you mark as watched or finish playing, and a movie or episode you mark as unwatched (MDBList and WeTrakr; on Simkl a movie, or one episode or anime episode).
+- One whole show or season marked watched or unwatched.
+- Up to 50 watched or unwatched marks at once from the Unwatched seasons and episodes lists. They are saved all together or not at all.
+- A rating, or removing one.
+- The resume point of one movie or episode (at most 50 per service).
+- Adding or removing one movie or show on the MDBList watchlist or collection, on Plan to Watch (Simkl, WeTrakr), or on one of your own static MDBList lists. During a pause the list picker offers the list names it read before.
+- Putting one title on Hold, Dropped or Watching (Drop show on MDBList). On Simkl you can also take one title off Hold or Dropped (a show with watch history moves to Watching, as it does from the menu).
+
+**What is not saved**
+
+- Changes to Trakt.
+- List or rating changes to several titles at once, and more than 50 watched marks at once.
+- Taking a title off Hold or Dropped on WeTrakr or MDBList, including from their Restore lists, and removals not named above.
+- Creating, renaming or deleting a list.
+- Anything made while TMDb Helper cannot tell which account is signed in.
+
+A pop-up tells you when a change is saved, or when it is not. Each appears only once per pause for each service, so later changes in the same pause can be silent.
+
+**Sending**
+
+- TMDb Helper checks every 3 minutes. After a refusal that asks for only a few seconds, requests to that service wait just that long.
+- A watched mark keeps the date you made it. A whole show or season is dated when it is sent, so a watched mark also covers episodes that aired in between.
+- A pop-up sums up what was sent and what was not.
+- A saved change is dropped after 7 days, if another account was signed in meanwhile, or if it keeps failing for more than a day.
+- Some changes are checked first and are not sent if the service shows a newer change. These include unwatched marks, resume points, additions to Plan to Watch on Simkl and WeTrakr, removals from the MDBList watchlist, collection or your own lists, removals from Simkl Plan to Watch, Simkl list changes, and a whole show marked watched on Simkl.
+- Removing a rating, WeTrakr Hold or Dropped, WeTrakr Plan to Watch removals and Drop show on MDBList are sent without that check.
+
+**Good to know**
+
+- A saved whole show or season does not change what your lists show until it is sent.
+- If you add something to a list or rate it and undo that before it is sent, a removal is still sent.
+- A rating you give after saving a Simkl unwatch can be lost. Unwatching a whole show on Simkl also removes its list status and rating there.
+- A saved resume point is dropped if the service shows that anything else was paused or watched since, even another title.
+- A saved removal is not copied to your other services.
+- In the Unwatched seasons and episodes lists, the result box says the changes were saved.
+- TMDb Helper and Seren keep separate saved changes, so each one shows its own notices.
 
 ## 12. Cross-Service Sync
 
@@ -985,7 +1048,7 @@ Default player for movies / episodes (none) · Play automatically using availabl
 | **Page multipliers** (higher is slower) | Library windows (2) · TMDb basic lists (1) · Trakt basic lists (1) · Trakt sync lists (1). Trakt basic lists also sets the page size (20 times the number) of MDBList and Simkl lists, Next Up included |
 | **Context menu** | Show or hide each entry from section 9 (all on) |
 | **Artwork** | Genre icons folder (TMDb) · Genre icon folder (Trakt) · Provider icons folder (TMDb) |
-| **Notifications** | Authorisation and sync notifications on startup (on) · Trakt / MDBList / Simkl sync progress notifications (on; WeTrakr syncs use it too) · Connection error notifications (on) |
+| **Notifications** | Authorisation and sync notifications on startup (on) · Trakt / MDBList / Simkl sync progress notifications (on; WeTrakr syncs use it too) · Connection error notifications (on) · Save changes while a service is paused (off; see Daily Request Limits and Saved Changes) |
 | **Anime** | Anime episode enrichment (on) — overlays anime-specific episode titles, plots and thumbnails from AniZip (any anime in the Fribb list) or, for other shows, from Seren's anime cache |
 
 ### Expert
