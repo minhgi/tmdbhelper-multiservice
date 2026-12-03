@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.105"
+version="7.5.107"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,12 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.107
+- Fixed: the sign-in window showing only text, without the QR code and background, when the YouTube add-on is disabled.
+v7.5.106
+- Fixed: signing in to MDBList (QR code) is now enough on its own: the MDBList lists no longer need an API key to be entered.
+- Fixed: the sign-in window&apos;s countdown now goes down every second instead of jumping.
+- Fixed: Trakt Account Info showing all zeros when Trakt&apos;s statistics come back empty: the counts are then taken from your lists.
 v7.5.105
 - New: the title menu's Drop and Hold entries now switch to &quot;Remove from dropped&quot; / &quot;Remove from hold&quot; for a title that is already on that list, on Trakt (dropped), MDBList (dropped) and WeTrakr (dropped and on hold); Simkl already did this. The add-on keeps its own copy of these lists and reads a list again when the service says it changed.
 - Changed: Trakt's &quot;Drop show&quot; is offered only for a show with at least one watched episode: Trakt accepts a drop of an unwatched show but never lists it, so the add-on could not tell it is dropped.

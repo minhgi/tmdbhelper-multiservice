@@ -19,7 +19,7 @@ def get_monitor_userlists(list_slugs=None, user_slugs=None):
 
 
 def get_mdblist_lists():
-    if not get_setting('mdblist_apikey', 'str'):
+    if not get_setting('mdblist_apikey', 'str') and not get_setting('mdblist_token', 'str'):
         return []
     mdblists = MDbList().get_list_of_lists('lists/user')
     if not mdblists:

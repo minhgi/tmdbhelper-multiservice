@@ -157,8 +157,9 @@ def fetch_scores(tmdb_ids, post=None, media='tv'):
     """{tmdb id: combined score or None} from MDBList, or None when MDBList cannot be used (no key, HTTP error)."""
     url = MDBLIST_URL.replace('/show', '/movie') if media == 'movie' else MDBLIST_URL
     key = get_setting('mdblist_apikey', 'str')
-    if not key:
-        kodi_log('Asian Trending: no MDBList API key set', 1)
+    token = '' if key else get_setting('mdblist_token', 'str')
+    if not key and not token:
+        kodi_log('Asian Trending: no MDBList sign-in or API key', 1)
         return None
     if post is None:
         import requests
@@ -167,8 +168,9 @@ def fetch_scores(tmdb_ids, post=None, media='tv'):
     for i in range(0, len(tmdb_ids), BATCH):
         try:
             response = post(
-                f'{url}?apikey={key}', json={'ids': tmdb_ids[i:i + BATCH]}, timeout=40,
-                headers={'User-Agent': 'TMDbHelper', 'Accept': 'application/json'})   # MDBList refuses default agents
+                f'{url}?apikey={key}' if key else url, json={'ids': tmdb_ids[i:i + BATCH]}, timeout=40,
+                headers={'User-Agent': 'TMDbHelper', 'Accept': 'application/json',
+                         **({'Authorization': f'Bearer {token}'} if token else {})})   # MDBList refuses default agents
             if response.status_code != 200:
                 kodi_log(f'Asian Trending: MDBList HTTP {response.status_code}', 1)
                 return None

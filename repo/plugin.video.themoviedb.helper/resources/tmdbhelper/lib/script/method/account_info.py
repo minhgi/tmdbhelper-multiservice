@@ -35,7 +35,7 @@ def _date(value):
     return str(value or 'N/A')[:19].replace('T', ' ').replace('Z', '')
 
 
-def format_trakt(settings, stats=None):
+def format_trakt(settings, stats=None, counted=None):
     """settings = GET users/settings body; stats = GET users/me/stats body, or None when unavailable
     (a private profile answers HTTP 204 with no body, so the stats rows are simply left out)."""
     user = settings.get('user') or {}
@@ -51,7 +51,9 @@ def format_trakt(settings, stats=None):
         f"Private:  {'Yes' if user.get('private') else 'No'}",
         f'VIP:  {vip}',
     ]
-    if isinstance(stats, dict) and stats:
+    if counted:
+        lines += format_trakt_counted(counted)
+    elif isinstance(stats, dict) and stats:
         movies = stats.get('movies') or {}
         shows = stats.get('shows') or {}
         episodes = stats.get('episodes') or {}
@@ -64,6 +66,53 @@ def format_trakt(settings, stats=None):
         ]
     lines.append('Status:  Online')
     return lines
+
+
+def stats_all_zero(stats):
+    """ Trakt can answer users/me/stats with HTTP 200 and every count 0 for an account that has history """
+    if not isinstance(stats, dict) or not stats:
+        return False
+    return not any((
+        (stats.get('movies') or {}).get('watched'), (stats.get('movies') or {}).get('collected'),
+        (stats.get('shows') or {}).get('watched'), (stats.get('shows') or {}).get('collected'),
+        (stats.get('episodes') or {}).get('watched'), (stats.get('ratings') or {}).get('total')))
+
+
+TRAKT_COUNTS = (    # name, endpoint, one item is enough because the total is in the pagination header
+    ('movies_watched', 'sync/watched/movies', True), ('movies_collected', 'sync/collection/movies', True),
+    ('shows_watched', 'sync/watched/shows', True), ('shows_collected', 'sync/collection/shows', True),
+    ('episode_plays', 'sync/history/episodes', True), ('ratings', 'sync/ratings', False))
+
+
+def count_trakt(fetch):
+    """ fetch(path, **params) -> response or None. Returns {name: count} of what could be counted, {} when everything is 0. """
+    counted = {}
+    for name, path, one in TRAKT_COUNTS:
+        try:
+            response = fetch(path, limit=1) if one else fetch(path)
+            if response is None or response.status_code != 200:
+                continue
+            total = _int(response.headers.get('X-Pagination-Item-Count'))
+            if total is None and not one:
+                total = len(response.json())
+        except Exception:
+            continue
+        if total is not None:
+            counted[name] = total
+    return counted if any(counted.values()) else {}
+
+
+def format_trakt_counted(counted):
+    def value(name):
+        return _count(counted[name]) if name in counted else 'N/A'
+
+    return [
+        f"Ratings given:  {value('ratings')}",
+        f"Movies:  {value('movies_collected')} collected, {value('movies_watched')} watched",
+        f"Shows:  {value('shows_collected')} collected, {value('shows_watched')} watched",
+        f"Episode plays:  {value('episode_plays')}",
+        'Counted from your lists: Trakt statistics are empty',
+    ]
 
 
 def format_mdblist(status_code, data, headers, now=None):
@@ -259,7 +308,8 @@ def trakt_account_info(**kwargs):
                 stats = stats_response.json()
             except ValueError:
                 stats = None
-        _show(title, format_trakt(settings, stats), 'trakt', who)
+        counted = count_trakt(api.get_response) if stats_all_zero(stats) else None
+        _show(title, format_trakt(settings, stats, counted), 'trakt', who)
     except Exception as exc:
         kodi_log(f'Trakt account info error: {type(exc).__name__}', 1)
         _offline(title, 'Trakt unreachable', 'trakt', locals().get('who', ''))

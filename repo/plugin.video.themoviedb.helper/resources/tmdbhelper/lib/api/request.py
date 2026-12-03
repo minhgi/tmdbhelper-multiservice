@@ -66,7 +66,9 @@ class RequestAPI(jurialmunkey.reqapi.RequestAPI):
             service = api_limit.service_for(request)
             if service:
                 from tmdbhelper.lib.addon import outbox
-                outbox.capture(service, 'POST', request, postdata, account=outbox.account_from_headers(headers, request))
+                with_token = getattr(self, '_with_token', None)    # MDBList signed in without a key: the account is the token's
+                outbox.capture(service, 'POST', request, postdata, account=outbox.account_from_headers(
+                    with_token(request, headers) if with_token else headers, request))
         return response
 
     def connection_error(self, err, wait_time=15, msg_affix='', check_status=False):

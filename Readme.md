@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.105 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod v2.2.3.1 &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.107 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod v2.2.3.1 &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -149,8 +149,10 @@ Note for writing your own player files: `tmdb_type` is the correct key for the m
 
 Highlights by version range, newest first (the complete list is in [`changelog.txt`](repo/plugin.video.themoviedb.helper/changelog.txt); Kodi also shows it on the add-on information screen and under **Tools → Changelog**).
 
-### 7.0.132–7.5.105
+### 7.0.132–7.5.107
 
+- **7.5.107:** The sign-in window shows its QR code and background when the YouTube add-on is disabled.
+- **7.5.106:** The MDBList lists open with the sign-in alone; the sign-in countdown goes down every second; Trakt Account Info counts from your lists when Trakt's statistics are all zero.
 - **7.5.105:** The title menu's Drop and Hold entries switch to *Remove from dropped* / *Remove from hold* for a title that is already on that list, on Trakt, MDBList and WeTrakr (Simkl already did). Trakt's *Drop show* is offered only for a show with at least one watched episode.
 - **7.5.104:** The optional WeTrakr app key setting is removed; the built-in key is always used. If you had entered your own key, sign in to WeTrakr again.
 - **7.5.103:** TMDb user sign-in asks Yes / No / Cancel; No shows a QR code to scan with your phone.

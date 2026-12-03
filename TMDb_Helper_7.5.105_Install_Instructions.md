@@ -101,7 +101,7 @@ Open **Settings → Accounts**. Each service signs in directly from TMDb Helper 
 ### Step 2 — MDBList (optional)
 
 1. **Authorize MDBList account…** — follow the on-screen code and QR code the same way.
-2. MDBList *lists* also use your API key: enter it in **MDbList API key**.
+2. The sign-in is enough to open the MDBList lists (since 7.5.106). You can enter your key in **MDbList API key** instead; TMDb Helper does not renew the sign-in, so when it expires, sign in again or use the key.
 3. **Account Info** shows the account and your quota.
 
 ### Step 3 — Simkl (optional)

@@ -83,14 +83,14 @@ class CommonContainerAPIs():
             from tmdbhelper.lib.api.mdblist.api import MDbList
             from tmdbhelper.lib.addon.plugin import get_setting
             api_key = get_setting('mdblist_apikey', 'str')
-            if not api_key:
-                return None  # not remembered: a key typed in while Kodi runs must be picked up (GitHub issue #13)
+            if not api_key and not get_setting('mdblist_token', 'str'):
+                return None  # not remembered: a key or sign-in made while Kodi runs must be picked up (GitHub issue #13)
             self._mdblist_api = MDbList(api_key=api_key)  # the key given here: the module's own copy was read when it was first imported
             return self._mdblist_api
 
     @property
     def mdblist_scrobble_api(self):
-        """ MDBList connection for the scrobbler: the API key OR the signed-in token is enough (mdblist_api needs the key because the ratings lookup is gated on it) """
+        """ MDBList connection for the scrobbler: the API key OR the signed-in token is enough """
         api = self.mdblist_api
         if api:
             return api

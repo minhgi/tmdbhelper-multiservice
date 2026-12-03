@@ -121,6 +121,20 @@ class MDbList(RequestAPI):
             self._mdblist_syncdata = MDbListSyncData(self)
             return self._mdblist_syncdata
 
+    def _with_token(self, request, headers):
+        """ Without an API key the sign-in token authorises the request. Added here, below get_api_request, so that the library's
+        error log (which prints the headers it was given) never holds it. """
+        if self.api_key or not request or not request.startswith(self.req_api_url) or '/oauth/' in request:
+            return headers
+        if headers and headers.get('Authorization'):
+            return headers
+        auth = self.auth_headers
+        return {**(headers or {}), **auth} if auth else headers
+
+    def get_simple_api_request(self, request=None, postdata=None, headers=None, method=None):
+        return super().get_simple_api_request(
+            request=request, postdata=postdata, headers=self._with_token(request, headers), method=method)
+
     def login(self, force=True):
         if not force:
             return

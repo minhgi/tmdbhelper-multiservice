@@ -1,9 +1,12 @@
 """ The dialog of the WeTrakr authorization: a QR code of the activation page (with the code in the link), the address, the code to enter and the time left.
-Built from plain Kodi window controls (no skin file), so it looks the same in every skin. If anything about it fails (no temp folder to draw the
+Built from plain Kodi window controls (no skin file), so it looks the same in every skin. If anything about it fails (no folder to draw the
 picture in, a window that cannot be created) the old text dialog is used instead, so signing in never depends on the QR code. """
 import os
+import threading
+import time
 import xbmcgui
 from tmdbhelper.lib.addon.logger import kodi_log
+from tmdbhelper.lib.addon.plugin import ADDONDATA
 
 ACTION_CLOSEWINDOW = (9, 10, 92, 216, 247, 257, 275, 61467, 61448)  # back, previous menu, close, ... (the same list the other windows use)
 QR_SCALE = 16  # pixels per module in the picture; it is shown smaller (smooth), which scans better than a picture drawn at its shown size
@@ -46,6 +49,10 @@ class WeTrakrAuthDialog:
         self._status = None
         self._files = []
         self._fallback = None
+        self._deadline = None  # the window counts down by the clock: the caller only updates once per poll of the service
+        self._shown = None
+        self._ticker = None
+        self._stop = threading.Event()
 
     @property
     def uses_window(self):
@@ -62,7 +69,10 @@ class WeTrakrAuthDialog:
 
     def _picture(self, name, data):
         import xbmcvfs
-        path = os.path.join(xbmcvfs.translatePath('special://temp/'), name)
+        # not special://temp: with the YouTube add-on disabled Kodi does not draw pictures from there (GitHub issue #15)
+        folder = xbmcvfs.translatePath(ADDONDATA)
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, name)
         with open(path, 'wb') as f:
             f.write(data)
         self._files.append(path)
@@ -120,12 +130,32 @@ class WeTrakrAuthDialog:
 
     def update(self, percent, seconds_left):
         if self._window is not None:
-            try:
-                self._status.setLabel(f'Waiting for approval... {_clock(seconds_left)} left')
-            except Exception:
-                pass
+            # the caller counts whole poll intervals, which falls behind the clock: only ever move the end earlier
+            deadline = time.monotonic() + max(seconds_left, 0)
+            self._deadline = deadline if self._deadline is None else min(self._deadline, deadline)
+            self._tick()
+            if self._ticker is None:
+                self._stop.clear()
+                self._ticker = threading.Thread(target=self._run_ticker, daemon=True)
+                self._ticker.start()
         elif self._fallback is not None:
             self._fallback.update(percent)
+
+    def _tick(self):
+        text = f'Waiting for approval... {_clock(self._deadline - time.monotonic() + 0.99)} left'
+        if text == self._shown:
+            return
+        try:
+            self._status.setLabel(text)
+            self._shown = text
+        except Exception:
+            pass
+
+    def _run_ticker(self):
+        from xbmc import Monitor
+        monitor = Monitor()  # a caller that returns on shutdown never closes the dialog: stop with Kodi too
+        while not self._stop.is_set() and not monitor.waitForAbort(0.2):
+            self._tick()
 
     def iscanceled(self):
         if self._window is not None:
@@ -133,6 +163,10 @@ class WeTrakrAuthDialog:
         return bool(self._fallback and self._fallback.iscanceled())
 
     def _close_window(self):
+        ticker, self._ticker = self._ticker, None
+        if ticker is not None:
+            self._stop.set()
+            ticker.join(1)
         window, self._window = self._window, None
         if window is not None:
             try:
