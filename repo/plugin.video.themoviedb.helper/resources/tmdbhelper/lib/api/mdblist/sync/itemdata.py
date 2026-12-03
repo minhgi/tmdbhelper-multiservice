@@ -55,6 +55,8 @@ class MDbListSyncItem:
             return self._parse_watchlist(self._meta)
         if self._method == 'collection':
             return self._parse_collection(self._meta)
+        if self._method == 'dropped':
+            return self._parse_dropped(self._meta)
         return {}
 
     # ------------------------------------------------------------------
@@ -264,6 +266,14 @@ class MDbListSyncItem:
                     [listed_at],
                     tmdb_type if tmdb_type == 'movie' else 'show',
                     tmdb_type, tmdb_id)
+        return data
+
+    def _parse_dropped(self, meta):
+        data = {}
+        for item in ((meta or {}).get('shows') or []):
+            tmdb_id = self._to_int(((item.get('show') or {}).get('ids') or {}).get('tmdb'))
+            if tmdb_id:
+                data[f'tv.{tmdb_id}'] = self._row([item.get('dropped_at') or '1'], 'show', 'tv', tmdb_id)
         return data
 
     # ------------------------------------------------------------------

@@ -86,6 +86,10 @@ class MDbListSyncDataBase(DataBase):
             'data': 'TEXT',
             'sync': ('tmdbhelper.lib.api.mdblist.sync.datatype', 'MDbListSyncCollection', )
         },
+        'dropped_at': {
+            'data': 'TEXT',
+            'sync': ('tmdbhelper.lib.api.mdblist.sync.datatype', 'MDbListSyncDropped', )
+        },
         'rating': {
             'data': 'INTEGER',
             'sync': None

@@ -5,10 +5,32 @@ from tmdbhelper.lib.addon.logger import kodi_log
 API_URL = 'https://api.themoviedb.org/4'
 
 
+class QRProgress():
+    """ The QR sign-in window behind the create / update / iscanceled / close calls of DialogProgress """
+
+    def __init__(self, url, authenticator):
+        from tmdbhelper.lib.api.wetrakr.authdialog import WeTrakrAuthDialog
+        self.authenticator = authenticator
+        self.dialog = WeTrakrAuthDialog(url, '', service='TMDb', qr_link=url)
+
+    def create(self):
+        self.dialog.create()
+
+    def update(self, percent):
+        self.dialog.update(percent, self.authenticator.expires_in - self.authenticator.progress)
+
+    def iscanceled(self):
+        return self.dialog.iscanceled()
+
+    def close(self):
+        self.dialog.close()
+
+
 class TMDbUserAuthenticator():
 
     interval = 5
     expires_in = 120
+    _declined = False
     user_token = USER_TOKEN
     api_read_access_token = API_READ_ACCESS_TOKEN
 
@@ -169,9 +191,13 @@ class TMDbUserAuthenticator():
         from xbmcgui import Dialog
         Dialog().ok(header, message)
 
-    def dialog_yesno(self, header, message):
+    def dialog_choice(self, header, message):
+        """ 1 = Yes, 0 = No, anything else (the Cancel button or Back) = cancelled """
+        from xbmc import getLocalizedString
         from xbmcgui import Dialog, DLG_YESNO_YES_BTN
-        return Dialog().yesno(header, message, defaultbutton=DLG_YESNO_YES_BTN)
+        return Dialog().yesnocustom(
+            header, message, customlabel=getLocalizedString(222), nolabel=getLocalizedString(106), yeslabel=getLocalizedString(107),
+            defaultbutton=DLG_YESNO_YES_BTN)
 
     def revoke_login(self):
         self.user_token.value = ''
@@ -191,23 +217,36 @@ class TMDbUserAuthenticator():
         if self.stored_authorisation:
             return self.stored_authorisation
 
+        if self._declined:  # cancelled or timed out once: do not ask again in the same action
+            return
+
         if not self.request_token:
+            self._declined = True
             return
 
         request_token_url = f'https://www.themoviedb.org/auth/access?request_token={self.request_token}'
 
-        if self.dialog_yesno(
-                'Open default Web Browser to Authorise?',
-                'Use the default system browser to authorise TMDb Token.\nSelecting NO will output TMDB REQUEST TOKEN AUTHORISATION URL to Kodi log instead. Use log method to copy-paste URL from log into external web browser on systems where a default browser cannot be accessed.'):
+        choice = self.dialog_choice(
+            'Open default Web Browser to Authorise?',
+            'YES opens the default system browser to authorise the TMDb token.\nNO shows a QR code to scan with your phone.')
+
+        if choice == 1:
             import webbrowser
             webbrowser.open(request_token_url, new=0, autoraise=True)
-        else:
+            self.dialog_progress.create('TMDb Authorise Request Token', f'{request_token_url}')
+        elif choice == 0:
             kodi_log(f'TMDB REQUEST TOKEN AUTHORISATION URL:\n{request_token_url}', 1)
-
-        self.dialog_progress.create('TMDb Authorise Request Token', f'{request_token_url}')
+            self.expires_in = 300  # picking up a phone and signing in there takes longer than a browser on this device
+            self._dialog_progress = QRProgress(request_token_url, self)
+            self._dialog_progress.create()
+        else:
+            self._declined = True
+            return
 
         authorised_access = self.poller()
         if not authorised_access:
+            self._declined = True
+            self.dialog_progress.close()
             return
 
         self.stored_authorisation = authorised_access

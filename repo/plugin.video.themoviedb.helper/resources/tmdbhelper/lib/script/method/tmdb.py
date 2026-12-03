@@ -38,5 +38,7 @@ def sync_tmdb(tmdb_type=None, tmdb_id=None, season=None, episode=None, sync_type
 def sync_tmdb_item(tmdb_type=None, tmdb_id=None, season=None, episode=None, sync_type=None, **kwargs):
     from tmdbhelper.lib.api.tmdb.users import TMDbUser
     tmdb_user_api = TMDbUser()
+    if not tmdb_user_api.authenticator.authorised_access:
+        return  # sign-in cancelled: close quietly
     func = getattr(tmdb_user_api, TMDB_USER_API_ROUTES[sync_type]['func'])
     func(tmdb_type=tmdb_type, tmdb_id=tmdb_id, season=season, episode=episode)

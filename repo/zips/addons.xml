@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.97" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.105" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -30,6 +30,24 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.105
+- New: the title menu's Drop and Hold entries now switch to "Remove from dropped" / "Remove from hold" for a title that is already on that list, on Trakt (dropped), MDBList (dropped) and WeTrakr (dropped and on hold); Simkl already did this. The add-on keeps its own copy of these lists and reads a list again when the service says it changed.
+- Changed: Trakt's "Drop show" is offered only for a show with at least one watched episode: Trakt accepts a drop of an unwatched show but never lists it, so the add-on could not tell it is dropped.
+- With "Save changes while a service is paused" on, removing one title from MDBList's dropped list or from WeTrakr's on hold / dropped list is saved and sent later.
+v7.5.104
+- Changed: The optional "WeTrakr app key (client ID)" setting is removed: the add-on always uses its own built-in key, so you only need to authorize. If you had entered your own WeTrakr app key, sign in to WeTrakr again after this update.
+v7.5.103
+- Changed: TMDb user sign-in now asks Yes / No / Cancel. Yes opens the browser on this device as before; No shows a QR code to scan with your phone (the link is also written to the Kodi log); Cancel or Back closes the question without an error.
+v7.5.102
+- Fixed: when Simkl's own menu entry "Set as watched" or "Set as unwatched" on a season or an episode is refused because Simkl numbers it differently (7.5.101), the failure message is now always shown and the item is never marked in the local list. Before, if another change to Simkl had been saved for later in the last 30 seconds (the request-limit queue on and Simkl paused), the refusal showed no message and the mark could appear in the local list.
+v7.5.101
+- Changed: Simkl's own menu entries "Set as watched" and "Set as unwatched" on a season or an episode now check first that Simkl numbers it like TMDb (a season must exist on both sides with about the same number of episodes, an episode must be the same episode by title and air date; the check the copy from another service already made). Until now the TMDb numbers were sent as they were, so on a show Simkl numbers differently (Star Trek: Voyager's split pilot) another season or episode could be marked or removed there. A season or episode Simkl numbers differently, Specials, or one that cannot be checked is not sent and the usual failure message is shown; an anime episode sent by its entry is not affected. Seren works the same way from its 3.9.281.
+v7.5.100
+- Changed: with Cross-Service Sync on, marking a whole season as watched on Trakt or MDBList (or from WeTrakr) is now copied to Simkl only when Simkl has that season too, with about the same number of episodes as TMDb (the check that was already made when a season is unmarked). Until now the season was sent without a check, so on a show Simkl numbers differently it could mark the wrong episodes there. A season Simkl numbers differently, Specials, or one that cannot be checked is not sent. Heads-up (from 7.5.99): an episode marked watched on Trakt or MDBList now also reaches Simkl (seasons already did), and Simkl moves a show that sits on Plan to Watch, On Hold or Dropped to Watching. Seren already worked this way.
+v7.5.99
+- Changed: with Cross-Service Sync on, marking one episode as watched (or unwatched) on Trakt or MDBList (or from WeTrakr) is now copied to Simkl too, when Simkl's number for that episode is the same episode as TMDb's (checked by title and air date). Until now only movies, shows and seasons were copied to Simkl. An episode Simkl numbers differently, or that cannot be checked, is not sent. Seren already worked this way.
+v7.5.98
+- Nothing works differently: Tools &gt; Changelog now lists version 7.5.95 (the Trakt sign-in change), which was missing from that list.
 v7.5.97
 - Changed: Trakt sign-in now uses the Production version of the Seren for Kodi Trakt app (the Development version only allows its owner and 16 invited people). A Trakt login saved by an earlier build cannot refresh with the new app, so it is removed once on the first start and Trakt shows signed out: sign in again. The notice Trakt asks for is in the add-on description.
 v7.5.96

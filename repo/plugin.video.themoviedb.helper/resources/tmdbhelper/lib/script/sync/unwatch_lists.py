@@ -131,6 +131,36 @@ def simkl_numbering_agrees(tmdb_id, seasons, simkl_api):
         return False
 
 
+def simkl_same_numbers(tmdb_id, season, simkl_api):
+    """The episode numbers of one season that are the same episode on TMDb and on Simkl (simkl_numbering.same_numbers: title and air date),
+    a set; empty when nothing can be said (Specials, no Simkl match, a request failed). TMDb's titles are the English ones, as Simkl's are.
+    Shared by the playback gate of the Simkl sync (SimklSyncPaused._same_numbers) and by the episode copy of cross_sync (7.5.99)."""
+    from tmdbhelper.lib.api.tmdb.api import TMDb
+    from tmdbhelper.lib.script.sync.simkl_numbering import redirect_search, same_numbers, season_lists
+    tmdb = TMDb(language='en-US')
+
+    def tmdb_get(number):
+        return tmdb.get_request_sc('tv', tmdb_id) if number is None else tmdb.get_request_sc('tv', tmdb_id, 'season', number)
+
+    def simkl_get(kind, value):
+        if kind == 'search':        # 7.5.96: /redirect costs no request of the daily allowance and no pause holds it; /search/id did
+            return redirect_search(value, simkl_api.client_id, 'TMDb Helper')
+        return simkl_api.get_api_request_json(f'https://api.simkl.com/tv/episodes/{value}?extended=full&client_id={simkl_api.client_id}')
+    lists = season_lists(tmdb_id, [season], simkl_get, tmdb_get)
+    return set() if lists is None else same_numbers(*lists[season])
+
+
+def simkl_episode_agrees(tmdb_id, season, episode, simkl_api):
+    """True only when this number is the same episode on TMDb and on Simkl. Anything that cannot be checked is False, so an episode is
+    never marked or taken away on Simkl while it is another episode there. Nothing is remembered: one check per copied episode."""
+    try:
+        season, episode = int(season), int(episode)
+        return season > 0 and episode in simkl_same_numbers(int(tmdb_id), season, simkl_api)
+    except Exception as exc:
+        kodi_log(f'unwatch_lists: Simkl episode numbering check failed: {exc}', 2)
+        return False
+
+
 # --- Service handles: API object, local sync cache, authorization, write ----------------------------------------------------------------
 
 class _Service:

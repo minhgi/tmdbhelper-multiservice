@@ -1,7 +1,7 @@
 import time
 from threading import RLock
 from jurialmunkey.window import get_property
-from tmdbhelper.lib.api.api_keys.wetrakr import BUILTIN_CLIENT_ID, CLIENT_ID, USER_TOKEN, REFRESH_TOKEN, TOKEN_EXPIRES
+from tmdbhelper.lib.api.api_keys.wetrakr import BUILTIN_CLIENT_ID, USER_TOKEN, REFRESH_TOKEN, TOKEN_EXPIRES
 from tmdbhelper.lib.addon.plugin import ADDONPATH
 from tmdbhelper.lib.addon.logger import kodi_log
 from tmdbhelper.lib.addon import api_limit, read_hold
@@ -51,19 +51,14 @@ class WeTrakrAPI:
 
     @property
     def client_id(self):
-        """ The app key sent with every request: the one entered in the settings (an override for a user with their own WeTrakr developer
-        app), otherwise TMDb Helper's own, built in. """
-        return f'{CLIENT_ID.value or ""}'.strip() or BUILTIN_CLIENT_ID
+        """ The app key sent with every request: TMDb Helper's own, built in """
+        return BUILTIN_CLIENT_ID
 
     def _device_failure(self, status):
-        """ The message for a failed sign-in step. A refused app key (401) or a suspended one (423) says what to do: with an override in the settings,
-        clear it to use the key built into TMDb Helper; without one, the built-in key itself was refused, which only WeTrakr can fix. """
+        """ The message for a failed sign-in step. A refused app key (401) or a suspended one (423) is the built-in key, which only WeTrakr can fix. """
         message = _DEVICE_FAILURES.get(status)
         if message and status in (401, 423):
-            if f'{CLIENT_ID.value or ""}'.strip():
-                message += ' Clear the key you entered in the settings to use the one built into TMDb Helper.'
-            else:
-                message += ' This is the key built into TMDb Helper, so please try again later.'
+            message += ' This is the key built into TMDb Helper, so please try again later.'
         return message
 
     @property

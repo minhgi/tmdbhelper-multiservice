@@ -25,6 +25,7 @@ class ItemSimklSyncBase:
     preconfigured = False
     cancelled = False       # the user declined a confirmation: nothing was sent, nothing to report
     kept_history = False    # a show left its list as 'watching' instead of being wiped (see remove_status)
+    refused_numbering = False   # 7.5.102: numbering_agrees refused this season / episode: never "saved for later", never kept in the local copy
 
     def __init__(self, tmdb_type, tmdb_id, season=None, episode=None):
         self.tmdb_type = tmdb_type
@@ -142,6 +143,28 @@ class ItemSimklSyncBase:
     def tell_anime_unresolved(self):
         kodi_log(f'Simkl: anime episode {self.tmdb_id} S{self.season}E{self.episode} not sent - the entry lookup could not be done right now', 1)
         Dialog().ok(self.name, get_localized(32791))
+
+    def numbering_agrees(self, action):
+        """7.5.101: a season or an episode set as watched / unwatched here goes to Simkl with TMDb's numbers, and Simkl numbers some shows
+        differently (Star Trek: Voyager's split pilot), so another season or episode would be marked or removed there. The same check as the
+        copy from another service (cross_sync): a season must exist on both sides with about the same episode count (unwatch_lists.
+        simkl_numbering_agrees), an episode must be the same episode by title and air date (simkl_episode_agrees). Anything that cannot be
+        checked is False and nothing is sent. An anime episode sent by its entry (anime_target 'ok') does not use the TMDb numbers: no check.
+        Movies and whole shows need none."""
+        if self.simkl_type not in ('season', 'episode'):
+            return True
+        if self.simkl_type == 'episode' and self.anime_target is not None and self.anime_target[0] == 'ok':
+            return True
+        from tmdbhelper.lib.script.sync import unwatch_lists
+        if self.simkl_type == 'season':
+            agrees = unwatch_lists.simkl_numbering_agrees(self.tmdb_id, [self.season], self.simkl_api)
+        else:
+            agrees = unwatch_lists.simkl_episode_agrees(self.tmdb_id, self.season, self.episode, self.simkl_api)
+        if not agrees:
+            self.refused_numbering = True
+            what = f'season {self.season}' if self.simkl_type == 'season' else f'season {self.season} episode {self.episode}'
+            kodi_log(f'Simkl: {what} of tv {self.tmdb_id} not {action} on Simkl - Simkl numbers it differently, or it could not be checked', 1)
+        return agrees
 
     # --- API call ---
 
@@ -454,8 +477,8 @@ class ItemSimklSyncBase:
             msg = get_localized(32297)
         else:
             from tmdbhelper.lib.addon import outbox
-            if outbox.saved_recently('simkl'):
-                return   # 7.5.67: saved for later (the pop-up said so): "failed" would contradict it
+            if outbox.saved_recently('simkl') and not self.refused_numbering:
+                return   # 7.5.67: saved for later (the pop-up said so): "failed" would contradict it; 7.5.102: a numbering refusal is never saved, so it says so
             msg = get_localized(32296)
         Dialog().ok(self.name, msg.format(self.name, self.tmdb_type, 'TMDb', self.tmdb_id))
 
@@ -463,6 +486,8 @@ class ItemSimklSyncBase:
         """ True when a watched / unwatched mark may be written to the local copy before the next sync: the service took it, or it was saved
         for when the service answers again (queue on). A mark that was refused and not saved is not shown (7.5.91: it used to be written
         whatever the answer, and the next sync took it away again); Seren never wrote it. """
+        if getattr(self, 'refused_numbering', False):      # 7.5.102: nothing was sent and nothing is saved: a change saved a moment ago for another item must not show this one as marked
+            return False
         from tmdbhelper.lib.addon import outbox
         return outbox.saved_recently('simkl')
 
@@ -537,6 +562,8 @@ class ItemSimklWatched(ItemSimklSyncBase):
         if self.simkl_type == 'show':
             return self.call_api('sync', 'add-to-list', payload=self.build_payload(to='completed'))
         if self.simkl_type in ('season', 'episode'):
+            if not self.numbering_agrees('marked watched'):
+                return None
             payload = self.build_payload()
             return self.call_api('sync', 'history', payload=payload) if payload else None
         return None
@@ -595,6 +622,8 @@ class ItemSimklUnwatched(ItemSimklSyncBase):
         return get_localized(16104)  # "Set as unwatched"
 
     def get_sync_response(self):
+        if not self.numbering_agrees('removed'):
+            return None
         payload = self.build_payload()
         return self.call_api('sync', 'history', 'remove', payload=payload) if payload else None
 

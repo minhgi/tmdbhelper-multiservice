@@ -225,19 +225,9 @@ class SimklSyncPaused(SimklDataType):
         return episode in self._numbering_fresh[tmdb_id, season]
 
     def _same_numbers(self, tmdb_id, season):
-        from tmdbhelper.lib.api.tmdb.api import TMDb
-        from tmdbhelper.lib.script.sync.simkl_numbering import redirect_search, same_numbers, season_lists
-        tmdb, api = TMDb(language='en-US'), self.simkl_api      # the titles are compared with Simkl's, which are English
-
-        def tmdb_get(number):
-            return tmdb.get_request_sc('tv', tmdb_id) if number is None else tmdb.get_request_sc('tv', tmdb_id, 'season', number)
-
-        def simkl_get(kind, value):
-            if kind == 'search':        # 7.5.96: /redirect costs no request of the daily allowance and no pause holds it; /search/id did
-                return redirect_search(value, api.client_id, 'TMDb Helper')
-            return api.get_api_request_json(f'https://api.simkl.com/tv/episodes/{value}?extended=full&client_id={api.client_id}')
-        lists = season_lists(tmdb_id, [season], simkl_get, tmdb_get)
-        return set() if lists is None else same_numbers(*lists[season])
+        # 7.5.99: one copy of the lookup, shared with the episode copy of cross_sync (unwatch_lists.simkl_same_numbers)
+        from tmdbhelper.lib.script.sync.unwatch_lists import simkl_same_numbers
+        return simkl_same_numbers(tmdb_id, season, self.simkl_api)
 
     def _gate_episodes(self, data):
         """The playback entries without the regular-show episodes whose season numbering is not confirmed (nor the ones at 0 %,

@@ -11,7 +11,7 @@ Only on-action mirroring is performed (forward-going actions). Pre-existing libr
 data that already diverges between services is not reconciled.
 
 Simkl scope:
-  Watched/unwatched: movie, show, season (episode deferred — TVDB/TMDb mismatch)
+  Watched/unwatched: movie, show, season, and (7.5.99) an episode whose number is the same episode on both sides (Simkl numbers the TVDB way)
   Watchlist: add-only mirror to Simkl plan-to-watch. Removes are NOT mirrored because
     Simkl's only removal endpoint (history/remove) clears all list status including watched.
   Ratings: a rating made on Simkl (ItemSimklRating) mirrors out to Trakt and MDBList. INTO Simkl (a rating from
@@ -418,9 +418,10 @@ def _simkl_is_authorized(simkl):
     return bool(simkl.user_token.value)
 
 
-def _build_simkl_payload(tmdb_type, tmdb_id, season, to=None):
+def _build_simkl_payload(tmdb_type, tmdb_id, season, to=None, episode=None):
     """Build Simkl write payload using TMDb IDs.
-    tmdb_type is 'movie' or 'tv'. Episode-level not supported (TVDB/TMDb mismatch).
+    tmdb_type is 'movie' or 'tv'. An episode (7.5.99) is sent only after mirror_watched_to_simkl has checked that the number is the same
+    episode on TMDb and on Simkl (Simkl numbers episodes the TVDB way).
     """
     tmdb_id = int(tmdb_id)
     ids = {'ids': {'tmdb': tmdb_id}}
@@ -431,6 +432,8 @@ def _build_simkl_payload(tmdb_type, tmdb_id, season, to=None):
     if season is None:
         return {'shows': [ids]}
     item = {'ids': {'tmdb': tmdb_id}, 'seasons': [{'number': int(season)}]}
+    if episode is not None:
+        item['seasons'][0]['episodes'] = [{'number': int(episode)}]
     if to:
         item['to'] = to
     return {'shows': [item]}
@@ -535,24 +538,37 @@ def _update_simkl_status_db(simkl, tmdb_type, tmdb_id, key, value):
 # ── → Simkl mirrors ────────────────────────────────────────────────────────────
 
 def mirror_watched_to_simkl(tmdb_type, tmdb_id, season, episode, remove):
-    """Mirror watched/unwatched to Simkl. Episodes skipped (TVDB/TMDb mismatch).
+    """Mirror watched/unwatched to Simkl. An episode (7.5.99; before that episodes were skipped) goes only when its number is the same
+    episode on TMDb and on Simkl (Simkl numbers episodes the TVDB way): checked by title and air date, anything that cannot be checked is not sent.
+    A whole season (mark and removal; the mark since 7.5.100) goes only when the season exists on both sides with about the same episode count (simkl_numbering_agrees).
     Show mark-watched uses /sync/add-to-list (to=completed) per Simkl's own pattern;
     all other writes and removals use /sync/history[/remove].
     """
     if not _can_mirror_to_simkl():
         return
-    if episode is not None:
+    if episode is not None and (tmdb_type != 'tv' or season is None):
         return
     try:
         simkl = _simkl_api()
         if not _simkl_is_authorized(simkl):
             return
-        if remove:
-            if tmdb_type == 'tv' and season is not None:  # Simkl numbers some shows' seasons differently: never remove another season there
-                from tmdbhelper.lib.script.sync.unwatch_lists import simkl_numbering_agrees
-                if not simkl_numbering_agrees(tmdb_id, [season], simkl):
-                    kodi_log(f'cross_sync: season {season} of tv {tmdb_id} not removed on Simkl - Simkl numbers it differently, or it could not be checked', 1)
-                    return
+        if episode is not None:
+            from tmdbhelper.lib.script.sync.unwatch_lists import simkl_episode_agrees
+            if not simkl_episode_agrees(tmdb_id, season, episode, simkl):
+                kodi_log(f'cross_sync: season {season} episode {episode} of tv {tmdb_id} not {"removed" if remove else "marked watched"} on Simkl - Simkl numbers it differently, or it could not be checked', 1)
+                return
+            payload = _build_simkl_payload(tmdb_type, tmdb_id, season, episode=episode)
+            resp = _simkl_post(simkl, payload, 'sync', 'history', 'remove') if remove else _simkl_post(simkl, payload, 'sync', 'history')
+        elif tmdb_type == 'tv' and season is not None:
+            # A whole season, marked (7.5.100; before that without a check) or removed: Simkl numbers some shows' seasons differently,
+            # so the season must exist on both sides with about the same episode count; otherwise never mark or remove another season there
+            from tmdbhelper.lib.script.sync.unwatch_lists import simkl_numbering_agrees
+            if not simkl_numbering_agrees(tmdb_id, [season], simkl):
+                kodi_log(f'cross_sync: season {season} of tv {tmdb_id} not {"removed" if remove else "marked watched"} on Simkl - Simkl numbers it differently, or it could not be checked', 1)
+                return
+            payload = _build_simkl_payload(tmdb_type, tmdb_id, season)
+            resp = _simkl_post(simkl, payload, 'sync', 'history', 'remove') if remove else _simkl_post(simkl, payload, 'sync', 'history')
+        elif remove:
             payload = _build_simkl_payload(tmdb_type, tmdb_id, season)
             resp = _simkl_post(simkl, payload, 'sync', 'history', 'remove')
         elif tmdb_type == 'movie':
@@ -560,12 +576,9 @@ def mirror_watched_to_simkl(tmdb_type, tmdb_id, season, episode, remove):
             ts = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             payload = {'movies': [{'watched_at': ts, 'ids': {'tmdb': int(tmdb_id)}}]}
             resp = _simkl_post(simkl, payload, 'sync', 'history')
-        elif season is None:
+        else:   # a whole show (a season was handled above)
             payload = _build_simkl_payload(tmdb_type, tmdb_id, None, to='completed')
             resp = _simkl_post(simkl, payload, 'sync', 'add-to-list')
-        else:
-            payload = _build_simkl_payload(tmdb_type, tmdb_id, season)
-            resp = _simkl_post(simkl, payload, 'sync', 'history')
         if resp is None:
             return
         if remove or not _simkl_not_found(resp):  # a removal of something Simkl does not have leaves it unwatched, as asked
@@ -573,6 +586,9 @@ def mirror_watched_to_simkl(tmdb_type, tmdb_id, season, episode, remove):
             if not remove and tmdb_type == 'movie':  # a movie now watched on Simkl must not keep its resume point there (issue #13 item 4)
                 from tmdbhelper.lib.script.sync.simkl_sync import clear_resume_point
                 clear_resume_point(tmdb_type, tmdb_id, None, None)
+            elif not remove and episode is not None:  # the same for an episode (Seren's copy has always done it)
+                from tmdbhelper.lib.script.sync.simkl_sync import clear_resume_point
+                clear_resume_point(tmdb_type, tmdb_id, season, episode)
         else:
             kodi_log(f'cross_sync: Simkl did not know {tmdb_type} {tmdb_id} by its TMDb id - not marked watched there or in the local data', 1)
     except Exception as exc:

@@ -1,13 +1,19 @@
-""" A small QR Code encoder with no dependencies: byte mode, error correction level M, versions 1 to 6 (up to 106 bytes), the mask chosen by
-the standard penalty rules. Used to draw the QR code of the WeTrakr authorization dialog (a short web address). make_matrix() gives the modules,
+""" A small QR Code encoder with no dependencies: byte mode, error correction level M, versions 1 to 20 (up to 666 bytes), the mask chosen by
+the standard penalty rules. Used to draw the QR code of the WeTrakr authorization dialog (a web address). make_matrix() gives the modules,
 png_bytes() a PNG picture of them, solid_png() a plain coloured PNG. """
 import struct
 import zlib
 
-# version: (all codewords, error correction codewords per block, blocks) at level M; every block of these versions holds the same number of data codewords
-_VERSIONS = {1: (26, 10, 1), 2: (44, 16, 1), 3: (70, 26, 1), 4: (100, 18, 2), 5: (134, 24, 2), 6: (172, 16, 4)}
-_ALIGNMENT = {1: (), 2: (6, 18), 3: (6, 22), 4: (6, 26), 5: (6, 30), 6: (6, 34)}
-MAX_BYTES = 106  # what version 6 holds at level M
+# version: (error correction codewords per block, blocks, data codewords in each, longer blocks, data codewords in each longer one) at level M
+_VERSIONS = {1: (10, 1, 16, 0, 0), 2: (16, 1, 28, 0, 0), 3: (26, 1, 44, 0, 0), 4: (18, 2, 32, 0, 0), 5: (24, 2, 43, 0, 0), 6: (16, 4, 27, 0, 0),
+             7: (18, 4, 31, 0, 0), 8: (22, 2, 38, 2, 39), 9: (22, 3, 36, 2, 37), 10: (26, 4, 43, 1, 44), 11: (30, 1, 50, 4, 51),
+             12: (22, 6, 36, 2, 37), 13: (22, 8, 37, 1, 38), 14: (24, 4, 40, 5, 41), 15: (24, 5, 41, 5, 42), 16: (28, 7, 45, 3, 46),
+             17: (28, 10, 46, 1, 47), 18: (26, 9, 43, 4, 44), 19: (26, 3, 44, 11, 45), 20: (26, 3, 41, 13, 42)}
+# alignment pattern centres (rows and columns)
+_ALIGNMENT = {1: (), 2: (6, 18), 3: (6, 22), 4: (6, 26), 5: (6, 30), 6: (6, 34), 7: (6, 22, 38), 8: (6, 24, 42), 9: (6, 26, 46), 10: (6, 28, 50),
+              11: (6, 30, 54), 12: (6, 32, 58), 13: (6, 34, 62), 14: (6, 26, 46, 66), 15: (6, 26, 48, 70), 16: (6, 26, 50, 74), 17: (6, 30, 54, 78),
+              18: (6, 30, 56, 82), 19: (6, 30, 58, 86), 20: (6, 34, 62, 90)}
+MAX_BYTES = 666  # what version 20 holds at level M
 
 
 def _gf_tables():
@@ -48,29 +54,49 @@ def _rs_remainder(data, ec_len):
     return rem
 
 
+def _data_codewords(version):
+    _, blocks, size, long_blocks, long_size = _VERSIONS[version]
+    return blocks * size + long_blocks * long_size
+
+
 def _pick_version(length):
-    for version, (total, ec, blocks) in _VERSIONS.items():
-        if length <= total - ec * blocks - 2:  # mode (4 bits) + count (8 bits) take 12 bits, which is 1.5 bytes, rounded up to 2
+    for version in _VERSIONS:
+        header = 2 if version <= 9 else 3  # mode (4 bits) + count (8 bits, 16 from version 10), rounded up to whole bytes
+        if length <= _data_codewords(version) - header:
             return version
     raise ValueError(f'{length} bytes do not fit (at most {MAX_BYTES})')
 
 
 def _codewords(payload, version):
-    total, ec_len, blocks = _VERSIONS[version]
-    capacity = total - ec_len * blocks
-    bits = '0100' + format(len(payload), '08b') + ''.join(format(b, '08b') for b in payload)
+    ec_len, blocks, size, long_blocks, long_size = _VERSIONS[version]
+    capacity = _data_codewords(version)
+    bits = '0100' + format(len(payload), '08b' if version <= 9 else '016b') + ''.join(format(b, '08b') for b in payload)
     bits += '0' * min(4, capacity * 8 - len(bits))
     bits += '0' * (-len(bits) % 8)
     data = [int(bits[i:i + 8], 2) for i in range(0, len(bits), 8)]
     pad = (0xEC, 0x11)
     while len(data) < capacity:
         data.append(pad[(len(data) - len(bits) // 8) % 2])
-    size = capacity // blocks
-    parts = [data[i * size:(i + 1) * size] for i in range(blocks)]
+    parts, start = [], 0
+    for length in [size] * blocks + [long_size] * long_blocks:
+        parts.append(data[start:start + length])
+        start += length
     ecs = [_rs_remainder(p, ec_len) for p in parts]
-    out = [p[i] for i in range(size) for p in parts]
+    out = [p[i] for i in range(max(size, long_size)) for p in parts if i < len(p)]
     out += [e[i] for i in range(ec_len) for e in ecs]
     return out
+
+
+def _version_info(modules, function, version, size):
+    """ The two 6x3 version blocks of versions 7 and up (18 bits, BCH protected) """
+    rem = version
+    for _ in range(12):
+        rem = (rem << 1) ^ ((rem >> 11) * 0x1F25)
+    bits = (version << 12) | rem
+    for i in range(18):
+        a, b = size - 11 + i % 3, i // 3
+        modules[b][a] = modules[a][b] = (bits >> i) & 1 == 1
+        function[b][a] = function[a][b] = True
 
 
 def _finder(modules, function, cx, cy, size):
@@ -179,8 +205,12 @@ def make_matrix(text, mask=None):
     _finder(modules, function, size - 4, 3, size)
     _finder(modules, function, 3, size - 4, size)
     positions = _ALIGNMENT[version]
-    if positions:
-        _alignment(modules, function, positions[-1], positions[-1])  # versions 2-6 have this one pattern only
+    for cy in positions:
+        for cx in positions:
+            if (cx, cy) not in ((positions[0], positions[0]), (positions[0], positions[-1]), (positions[-1], positions[0])):  # the finders
+                _alignment(modules, function, cx, cy)
+    if version >= 7:
+        _version_info(modules, function, version, size)
     for i in range(9):  # the format areas are function modules too (filled in by _set_format)
         function[8][i] = function[i][8] = True
     for i in range(8):

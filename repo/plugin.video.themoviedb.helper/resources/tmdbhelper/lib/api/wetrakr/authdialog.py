@@ -96,12 +96,22 @@ class WeTrakrAuthDialog:
         add(xbmcgui.ControlImage(190, 110, 900, 500, panel))
         add(xbmcgui.ControlLabel(230, 135, 820, 40, f'[B]Authorize TMDb Helper with {self._service}[/B]', font='font13', textColor=TEXT))
         add(xbmcgui.ControlImage(230, 200, 320, 320, qr))
+        if not self._code:  # a sign-in with no code to type (TMDb user): the link is only in the QR code
+            add(xbmcgui.ControlLabel(590, 200, 470, 30, 'Scan the QR code with your phone,', font='font13', textColor=TEXT))
+            add(xbmcgui.ControlLabel(590, 230, 470, 30, 'then approve the request on the page.', font='font13', textColor=TEXT))
+            add(xbmcgui.ControlLabel(590, 300, 470, 30, 'The link is also written to the Kodi log.', font='font13', textColor=MUTED))
+            self._add_status(window, add)
+            return
         add(xbmcgui.ControlLabel(590, 200, 470, 30, 'Scan the QR code with your phone:', font='font13', textColor=TEXT))
         add(xbmcgui.ControlLabel(590, 230, 470, 30, 'the page opens with the code filled in.', font='font13', textColor=MUTED))
         add(xbmcgui.ControlLabel(590, 280, 470, 30, 'Or open this page on any device:', font='font13', textColor=TEXT))
         add(xbmcgui.ControlLabel(590, 310, 470, 30, f'[B]{self._url}[/B]', font='font13', textColor=TEXT))
         add(xbmcgui.ControlLabel(590, 350, 470, 30, 'and enter this code:', font='font13', textColor=TEXT))
         add(xbmcgui.ControlLabel(590, 380, 470, 50, f'[B]{ACCENT}{self._code}[/COLOR][/B]', font='font30', textColor=TEXT))
+        self._add_status(window, add)
+
+    def _add_status(self, window, add):
+        import xbmcgui
         self._status = xbmcgui.ControlLabel(590, 440, 470, 30, 'Waiting for approval...', font='font13', textColor=MUTED)
         add(self._status)
         add(xbmcgui.ControlLabel(590, 480, 470, 30, 'Press Back to cancel', font='font13', textColor=MUTED))

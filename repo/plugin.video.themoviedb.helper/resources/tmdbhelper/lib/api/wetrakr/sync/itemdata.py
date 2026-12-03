@@ -28,6 +28,8 @@ class WeTrakrSyncItem:
             return self._parse_ratings(self._meta)
         if self._method == 'planning':
             return self._parse_planning(self._meta)
+        if self._method == 'status':
+            return self._parse_status(self._meta)
         return {}
 
     @staticmethod
@@ -46,6 +48,20 @@ class WeTrakrSyncItem:
                 tmdb_id = cls._movie_tmdb(row)
                 if tmdb_id:
                     data[f'{prefix}.{tmdb_id}'] = cls._row([row.get('tracked_at') or '1'], item_type, tmdb_id)  # no wt_id: a None keeps the one the other reads stored
+        return data
+
+    @classmethod
+    def _parse_status(cls, meta):
+        """ base values: (hold_at, dropped_at) """
+        data = {}
+        for part, item_type, prefix, column in (('hold_shows', 'show', 'tv', 0), ('dropped_shows', 'show', 'tv', 1), ('dropped_movies', 'movie', 'movie', 1)):
+            for row in (meta.get(part) or []):
+                tmdb_id = cls._movie_tmdb(row)
+                if tmdb_id:
+                    key = f'{prefix}.{tmdb_id}'
+                    values = data[key][:2] if key in data else [None, None]
+                    values[column] = row.get('tracked_at') or '1'
+                    data[key] = cls._row(values, item_type, tmdb_id)
         return data
 
     @classmethod

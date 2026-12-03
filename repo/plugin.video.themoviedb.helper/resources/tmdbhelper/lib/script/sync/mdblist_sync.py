@@ -524,7 +524,7 @@ class ItemMDbListCollection(ItemMDbListSyncBase):
 
 
 class ItemMDbListDrop(ItemMDbListSyncBase):
-    """Drop a show on MDBList (one-way; restore from the Dropped Shows list). Show level only.
+    """Drop a show on MDBList, or remove it from dropped (the local copy says which; POST /sync/dropped/remove). Show level only.
 
     POST /sync/dropped {"shows": [{"ids": {"tmdb": N}, "dropped_at": "..."}]} (live-checked 2026-10-14: any known show is accepted, watch
     history is not required, dropped_at is optional; an unknown id comes back as not_found {"shows": 1} plus an errors list) - a count or an
@@ -537,17 +537,30 @@ class ItemMDbListDrop(ItemMDbListSyncBase):
             return None
         if self.mdb_type != 'show':
             return None
+        _ = self.remove
         return self
 
+    @cached_property
+    def remove(self):
+        try:
+            self.mdblist_syncdata.sync('show', ('dropped_at',))  # read only when MDBList's dropped_at moved
+        except Exception:
+            pass
+        return bool(self.get_sync_value('dropped_at'))
+
     def get_name(self):
-        return get_localized(32577)  # "Drop show"
+        return get_localized(32561 if self.remove else 32577)  # "Remove from dropped" / "Drop show"
 
     def build_payload(self, extra_fields=None):
         from datetime import datetime, timezone
         ts = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        if self.remove:
+            return {'shows': [{'ids': {'tmdb': int(self.tmdb_id)}}]}
         return {'shows': [{'ids': {'tmdb': int(self.tmdb_id)}, 'dropped_at': ts}]}
 
     def get_sync_response(self):
+        if self.remove:
+            return self.call_api('sync', 'dropped', 'remove')
         return self.call_api('sync', 'dropped')
 
     @cached_property
@@ -574,6 +587,9 @@ class ItemMDbListDrop(ItemMDbListSyncBase):
         super().display_dialog()
 
     def sync(self):
+        if self.is_successful_sync:
+            self.update_toggle_in_db('dropped_at', not self.remove)
+            self.reset_lastactivities()
         self.display_dialog()
         self.refresh_containers()
 

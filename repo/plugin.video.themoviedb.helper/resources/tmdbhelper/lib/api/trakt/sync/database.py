@@ -5,6 +5,22 @@ from tmdbhelper.lib.files.database import DataBase
 
 class SyncDataBase(DataBase):
 
+    _migrated = set()  # db files already checked by this interpreter
+
+    def migrate_columns(self):
+        """Add columns a later version introduced to an existing table (the file is only created once)."""
+        if self._db_file in self._migrated:
+            return
+        result = self.execute_sql('PRAGMA table_info(simplecache)', ())
+        rows = result.fetchall() if result else None
+        if not rows:
+            return  # cannot be read now: try again next time
+        self._migrated.add(self._db_file)
+        present = {row[1] for row in rows}
+        for name in ('dropped_at',):
+            if name not in present:
+                self.execute_sql(f'ALTER TABLE simplecache ADD COLUMN {name} {self.simplecache_columns[name]["data"]}', ())
+
     simplecache_columns = {
         'item_type': {
             'data': 'TEXT',
@@ -147,6 +163,10 @@ class SyncDataBase(DataBase):
             'sync': ('tmdbhelper.lib.api.trakt.sync.datatype', 'SyncPlayback', )
         },
         'hidden_at': {
+            'data': 'TEXT',
+            'sync': ('tmdbhelper.lib.api.trakt.sync.datatype', 'SyncHidden', )
+        },
+        'dropped_at': {
             'data': 'TEXT',
             'sync': ('tmdbhelper.lib.api.trakt.sync.datatype', 'SyncHidden', )
         },

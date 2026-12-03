@@ -201,9 +201,30 @@ class DataTypeEpisodes(DataType):
 
 
 class SyncHidden(DataType):
-    keys = ('hidden_at', )
+    keys = ('hidden_at', 'dropped_at', )
     last_activities_key = 'hidden_at'
     method = 'hidden'
+    # lactivities entry (show only): the shows.dropped_at the list was last read at. Missing forces one read so an existing install fills dropped_at.
+    dropped_marker = 'dropped_stamp_v1'
+
+    @property
+    def dropped_stamp(self):
+        return (self.last_activities.json.get('shows') or {}).get('dropped_at')
+
+    @property
+    def is_expired(self):
+        if self.item_type == 'show':
+            # a drop or restore moves shows.dropped_at, not hidden_at (live-probed 2026-12-02). Compared with the value read last time, not
+            # with the account's 'all' stamp, which is not known to move with it
+            stored = self.cache.get_activity(self.item_type, self.dropped_marker)
+            if not stored or (self.dropped_stamp and self.dropped_stamp != stored):
+                return True
+        return super().is_expired
+
+    def store_last_activity(self):
+        super().store_last_activity()
+        if self.item_type == 'show':
+            self.cache.set_activity(self.item_type, self.dropped_marker, self.dropped_stamp or 'none')
 
     @timerlock
     def sync_func(self):
@@ -223,7 +244,7 @@ class SyncHidden(DataType):
                 dropped = self.get_response_sync('users', self.method, 'dropped', type='shows', limit=4095)
                 if dropped is None:
                     return
-                response += dropped
+                response += [dict(i, dropped_at=i.get('dropped_at') or i.get('hidden_at') or '1') for i in dropped]
                 # Trakt's calendar leaves out the shows that are dropped / hidden from it, but the calendar answers are cached for six hours: drop
                 # them now (7.5.26), so the TV calendar built next no longer lists a show that was just dropped (or lists one that was restored)
                 from tmdbhelper.lib.api.trakt.methods.calendar import clear_calendar_cache

@@ -414,3 +414,23 @@ class WeTrakrSyncRatings(WeTrakrDataType):
             return None
         kodi_log(f'WeTrakr Sync: ratings - {len(rows)} rated', 1)
         return {'ratings': rows}
+
+
+class WeTrakrSyncStatus(WeTrakrSyncPlanning):
+    """Which titles are On Hold (shows) or Dropped (shows and movies): the menu offers the entry or its removal from this copy. The same activity
+    stamps as Plan to Watch move on every change of these lists (live-probed 2026-12-02)."""
+
+    keys = ('hold_at', 'dropped_at',)
+    method = 'status'
+
+    def sync_func(self):
+        from tmdbhelper.lib.addon.logger import kodi_log
+        meta = {}
+        for name, path in (('hold_shows', 'hold/shows'), ('dropped_shows', 'dropped/shows'), ('dropped_movies', 'dropped/movies')):
+            ok, rows = self.wetrakr_api.get_list(f'/sync/tracking/{path}')
+            if not ok:
+                kodi_log('WeTrakr Sync: on hold / dropped - a request failed, keeping local data', 1)
+                return None
+            meta[name] = rows
+        kodi_log('WeTrakr Sync: on hold {hold_shows}, dropped {dropped_shows} shows {dropped_movies} movies'.format(**{k: len(v) for k, v in meta.items()}), 1)
+        return meta

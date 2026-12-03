@@ -87,7 +87,9 @@ def unpaint_rating(syncdata, entry):
 
 # the column of each service's local copy that says a movie / show is on a list (the menus offer Add or Remove from it)
 LIST_COLUMNS = {('mdblist', 'watchlist'): 'watchlist_listed_at', ('mdblist', 'collection'): 'collection_collected_at',
-                ('simkl', 'watchlist'): 'plantowatch_at', ('wetrakr', 'watchlist'): 'planning_at'}
+                ('simkl', 'watchlist'): 'plantowatch_at', ('wetrakr', 'watchlist'): 'planning_at',
+                ('mdblist', 'dropped'): 'dropped_at'}
+WETRAKR_STATUS_COLUMNS = {'hold': 'hold_at', 'dropped': 'dropped_at'}
 SIMKL_STATUS_COLUMNS = (('hold_at', 'hold'), ('dropped_at', 'dropped'), ('watching_at', 'watching'))
 SIMKL_LIST_COLUMNS = ('plantowatch_at', 'hold_at', 'dropped_at', 'watching_at')
 SIMKL_TO_COLUMN = {'plantowatch': 'plantowatch_at', 'hold': 'hold_at', 'dropped': 'dropped_at', 'notinteresting': 'dropped_at', 'watching': 'watching_at'}
@@ -100,6 +102,8 @@ def _list_ids(syncdata, entry):
     column = LIST_COLUMNS.get((entry.get('service'), entry.get('list')))
     if column and entry.get('service') == 'simkl':
         column = SIMKL_TO_COLUMN.get(entry.get('leaving') or entry.get('to') or 'plantowatch')   # the list the saved change puts it on / takes it off
+    if column and entry.get('service') == 'wetrakr':
+        column = WETRAKR_STATUS_COLUMNS.get(entry.get('leaving') or entry.get('to'), column)
     if not tmdb or target not in ('movie', 'show') or not column:
         return None
     tmdb_type = 'movie' if target == 'movie' else 'tv'
@@ -111,8 +115,6 @@ def paint_list(syncdata, entry):
     if placed is None:
         return False
     item_id, item_type, tmdb_type, tmdb, column = placed
-    if entry.get('service') == 'wetrakr' and entry.get('to') in ('hold', 'dropped'):
-        return clear_list(syncdata, entry)      # the title left Plan to Watch
     cache = syncdata.cache
     cache.execute_sql(cache.statement_insert_or_ignore('simplecache', ('id',)), (item_id,))
     cache.execute_sql(
@@ -120,6 +122,9 @@ def paint_list(syncdata, entry):
         (_stamp(entry), item_type, tmdb_type, tmdb, item_id))
     if entry.get('service') == 'simkl':        # Simkl keeps one list per title
         others = ', '.join(f'{c}=NULL' for c in SIMKL_LIST_COLUMNS if c != column)
+        cache.execute_sql(f'UPDATE simplecache SET {others} WHERE id=?', (item_id,))
+    if column in WETRAKR_STATUS_COLUMNS.values() and entry.get('service') == 'wetrakr':   # onto On Hold / Dropped: off Plan to Watch and the other
+        others = ', '.join(f'{c}=NULL' for c in ('planning_at',) + tuple(WETRAKR_STATUS_COLUMNS.values()) if c != column)
         cache.execute_sql(f'UPDATE simplecache SET {others} WHERE id=?', (item_id,))
     return True
 
@@ -292,7 +297,9 @@ def reset_local(service):
         if service == 'wetrakr':   # a rating that was dropped unsent is shown in the rating rows too: blank the stored ratings stamp (a full read follows)
             syncdata.cache.set_activity('all', 'ratings', '')
             syncdata.cache.set_activity('all', 'planning', '')      # the same for a Plan to Watch add
-        if service == 'mdblist':   # and for the watchlist and collection rows
+            syncdata.cache.set_activity('all', 'status', '')        # and On Hold / Dropped
+        if service == 'mdblist':   # and for the dropped, watchlist and collection rows
+            syncdata.cache.set_activity('show', 'dropped', '')
             for item_type in ('movie', 'show'):
                 for method in ('watchlist', 'collection'):
                     syncdata.cache.set_activity(item_type, method, '2000-01-01T00:00:00.000Z')

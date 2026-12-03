@@ -378,7 +378,9 @@ class SyncData(SyncDataGetters):
         return self.get_cache()
 
     def get_cache(self):
-        return SyncDataBase(filename=self.cache_filename)
+        db = SyncDataBase(filename=self.cache_filename)
+        db.migrate_columns()
+        return db
 
     @cached_property
     def window(self):

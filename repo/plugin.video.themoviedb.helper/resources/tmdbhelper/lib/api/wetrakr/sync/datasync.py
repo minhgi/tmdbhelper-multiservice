@@ -19,7 +19,7 @@ class WeTrakrSyncData:
         """ Forget the saved answer of /sync/last_activities: the next list that is built asks WeTrakr again (done after a play made here) """
         from tmdbhelper.lib.api.wetrakr.sync.activity import WETRAKR_LASTACTIVITIES_DATA
         self.window.get_property(WETRAKR_LASTACTIVITIES_DATA, clear_property=True)
-        for method in ('watched', 'playback', 'ratings', 'planning'):  # a sync made seconds ago must not make the next one wait out its 3 s timer
+        for method in ('watched', 'playback', 'ratings', 'planning', 'status'):  # a sync made seconds ago must not make the next one wait out its 3 s timer
             self.window.get_property(f'wetrakr.syncdecorators.timerlock.{method}', clear_property=True)
         self.__dict__.pop('_sync_checked', None)
         # The journal shows a change only a few seconds after it was made, so an incremental read right after a play / mark / rating made HERE would not

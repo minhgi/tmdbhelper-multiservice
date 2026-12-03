@@ -24,9 +24,9 @@ TRAKT_FORCE = (
     (('watchlist_listed_at',), ('movie', 'show', 'season', 'episode')),
     (('collection_last_collected_at',), ('movie', 'show')))
 # The calls items/mdblist.py and items/simkl.py make when an item is opened: (item type, sync keys)
-MDBLIST_FORCE = (('movie', ('plays', 'paused_progress')), ('show', ('plays', 'watched_episodes', 'paused_progress')))
+MDBLIST_FORCE = (('movie', ('plays', 'paused_progress')), ('show', ('plays', 'watched_episodes', 'paused_progress', 'dropped_at')))
 SIMKL_FORCE = (('movie', ('plays', 'paused_progress')), ('show', ('plays', 'watched_episodes')))
-WETRAKR_FORCE = (('movie', ('plays', 'paused_progress', 'rating', 'planning_at')),)   # the four keys name the four routes (watched, playback, ratings, plan to watch) of api/wetrakr/sync, each forced once; its movie and show data come from the same reads
+WETRAKR_FORCE = (('movie', ('plays', 'paused_progress', 'rating', 'planning_at', 'hold_at')),)   # the five keys name the five routes (watched, playback, ratings, plan to watch, on hold / dropped) of api/wetrakr/sync, each forced once; its movie and show data come from the same reads
 
 
 SERVICE_SWITCHES = {'Trakt': 'service_trakt', 'MDBList': 'service_mdblist', 'Simkl': 'service_simkl', 'WeTrakr': 'service_wetrakr'}   # the On / Off switch of each service

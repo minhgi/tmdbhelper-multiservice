@@ -258,6 +258,13 @@ class SyncItemData:
         return self.item.get('hidden_at')
 
     """
+    dropped_at (set on the entries of the dropped list only)
+    """
+    @cached_property
+    def dropped_at(self):
+        return self.item.get('dropped_at')
+
+    """
     next_episode_id
     """
     @cached_property

@@ -289,3 +289,30 @@ class MDbListSyncCollection(MDbListListType):
         from tmdbhelper.lib.addon.logger import TimerFunc
         with TimerFunc(f'MDbList Sync: collection {self.item_type}', inline=True, log_threshold=0.001):
             return self.get_response_sync_paginated('sync', 'collection')
+
+
+class MDbListSyncDropped(MDbListListType):
+    """Which shows are dropped (GET /sync/dropped); MDBList moves 'dropped_at' on a drop and on a restore (live-probed 2026-12-02)."""
+
+    keys = ('dropped_at',)
+    last_activities_key = 'dropped_at'
+    method = 'dropped'
+
+    def __init__(self, class_instance_syncdata, item_type):
+        super().__init__(class_instance_syncdata, 'show')   # shows only
+
+    @property
+    def is_expired(self):
+        timestamp = self.cache.get_activity(self.item_type, self.method)
+        if not timestamp:
+            return True
+        activities = self.last_activities.json
+        if not activities or not self.last_activities.get_newest(activities, self.last_activities_keys):
+            return False   # unreadable, or nothing was ever dropped
+        return super().is_expired
+
+    @timerlock
+    def sync_func(self):
+        from tmdbhelper.lib.addon.logger import TimerFunc
+        with TimerFunc('MDbList Sync: dropped', inline=True, log_threshold=0.001):
+            return self.get_response_sync_paginated('sync', 'dropped')

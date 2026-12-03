@@ -7,7 +7,7 @@ from xbmcgui import Dialog
 
 Trakt:   POST /users/hidden/dropped (drop) and /users/hidden/dropped/remove (restore); list GET /users/hidden/dropped?type=show.
 MDBList: POST /sync/dropped (drop) and /sync/dropped/remove; list GET /sync/dropped (any known show can be dropped; not_found = unknown id).
-Dropping is one-way from a show's menu (like Seren): restoring is done in bulk from the Dropped Shows list.
+The title menu offers Drop or Remove from dropped from the local copy; restoring several at once is done from the Dropped Shows list.
 The bulk pickers always read the server live (never a cached list).
 """
 
@@ -194,19 +194,48 @@ def trakt_drop_from_watchlist():
 
 
 class ItemTraktDrop(ItemSync):
-    """Drop a show on Trakt (one-way; restore from the Dropped Shows list). Show level only."""
+    """Drop a show on Trakt, or remove it from dropped. Show level only; the local copy says which one applies.
+    Drop is offered only for a show with watch history: Trakt accepts a drop of an unwatched show but never lists it (live-probed 2026-12-02),
+    so it could not be taken off again."""
     preconfigured = True
-    localized_name = 32577
 
     def get_self(self):
         if not super().get_self():
             return None
         if self.trakt_type != 'show':
             return None
+        if not self.remove and not self.is_watched_show:
+            return None
         return self
 
+    def local_value(self, key):
+        return self.trakt_syncdata.get_value('tv', self.tmdb_id, key=key)
+
+    def get_remove(self):
+        return bool(self.local_value('dropped_at'))
+
+    @property
+    def is_watched_show(self):
+        return bool(self.local_value('watched_episodes') or self.local_value('last_watched_at'))
+
+    def get_name(self):
+        return get_localized(32561 if self.remove else 32577)  # "Remove from dropped" / "Drop show"
+
     def get_post_response_args(self):
+        if self.remove:
+            return ('users', 'hidden', 'dropped', 'remove')
         return ('users', 'hidden', 'dropped')
+
+    def write_local(self):
+        """ The copy follows our own change at once (the read that follows can still hold a cached list) """
+        cache = self.trakt_syncdata.cache
+        item_id = self.trakt_syncdata.get_name('tv', self.tmdb_id)
+        cache.execute_sql(cache.statement_insert_or_ignore('simplecache', ('id',)), (item_id,))
+        if self.remove:   # hidden_at is left to the read just made: the show can also be hidden from progress or the calendar
+            cache.execute_sql('UPDATE simplecache SET dropped_at=NULL WHERE id=?', (item_id,))
+            return
+        cache.execute_sql("UPDATE simplecache SET dropped_at='1', hidden_at='1', item_type='show', tmdb_type='tv', tmdb_id=? WHERE id=?",
+                          (int(self.tmdb_id), item_id))
 
     def get_post_response_data(self):
         return {'shows': [{'ids': {'tmdb': int(self.tmdb_id)}}]}
@@ -226,9 +255,11 @@ class ItemTraktDrop(ItemSync):
         return super().get_dialog_message()
 
     def sync(self):
+        _ = self.remove  # which way this run goes, decided before the copy is read again
         if self.is_successful_sync:
             with BusyDialog():
                 resync_hidden(self.trakt_api)
+                self.write_local()
         self.display_dialog()
         self.refresh_containers()
 
@@ -285,6 +316,12 @@ def mdblist_restore_dropped():
     if response is None:
         Dialog().ok('MDBList', get_localized(32585))
         return
+    try:
+        api.mdblist_syncdata.reset_lastactivities()
+        api.mdblist_syncdata.sync('show', ('dropped_at',), forced=True)
+    except Exception as exc:
+        from tmdbhelper.lib.addon.logger import kodi_log
+        kodi_log(f'MDBList: dropped copy not read again - {type(exc).__name__}', 1)
     Dialog().notification('TMDbHelper', get_localized(32583).format(len(ids)))
     refresh_containers()
 
@@ -344,6 +381,7 @@ def wetrakr_restore(status, heading, empty, kind='show', done=32583):
         return
     try:
         api.wetrakr_syncdata.reset_lastactivities()
+        api.wetrakr_syncdata.sync('show', ('hold_at',), forced=True)
     except Exception as exc:
         from tmdbhelper.lib.addon.logger import kodi_log
         kodi_log(f'WeTrakr: last activities not reset - {type(exc).__name__}', 1)

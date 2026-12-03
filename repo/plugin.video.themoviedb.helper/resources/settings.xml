@@ -1124,21 +1124,6 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
-                <setting id="wetrakr_clientid" type="string" label="32813" help="32817">
-                    <level>3</level>
-                    <default/>
-                    <constraints>
-                        <allowempty>true</allowempty>
-                    </constraints>
-                    <dependencies>
-                        <dependency type="visible">
-                            <condition operator="is" setting="service_wetrakr">True</condition>
-                        </dependency>
-                    </dependencies>
-                    <control type="edit" format="string">
-                        <heading>32813</heading>
-                    </control>
-                </setting>
                 <setting id="wetrakr_token" type="string" label="32011" help="32821">
                     <level>0</level>
                     <default/>

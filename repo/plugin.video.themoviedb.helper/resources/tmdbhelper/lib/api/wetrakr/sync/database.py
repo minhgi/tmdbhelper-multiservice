@@ -4,6 +4,7 @@ WATCHED_ROUTE = ('tmdbhelper.lib.api.wetrakr.sync.datatype', 'WeTrakrSyncWatched
 PAUSED_ROUTE = ('tmdbhelper.lib.api.wetrakr.sync.datatype', 'WeTrakrSyncPaused',)
 RATINGS_ROUTE = ('tmdbhelper.lib.api.wetrakr.sync.datatype', 'WeTrakrSyncRatings',)
 PLANNING_ROUTE = ('tmdbhelper.lib.api.wetrakr.sync.datatype', 'WeTrakrSyncPlanning',)
+STATUS_ROUTE = ('tmdbhelper.lib.api.wetrakr.sync.datatype', 'WeTrakrSyncStatus',)
 
 
 class WeTrakrSyncDataBase(DataBase):
@@ -48,6 +49,9 @@ class WeTrakrSyncDataBase(DataBase):
         'rated_at': {'data': 'TEXT', 'sync': RATINGS_ROUTE},
         # on WeTrakr's Plan to Watch list (when it was added): movie and show rows (7.5.55)
         'planning_at': {'data': 'TEXT', 'sync': PLANNING_ROUTE},
+        # on the On Hold (shows) / Dropped (movies and shows) list
+        'hold_at': {'data': 'TEXT', 'sync': STATUS_ROUTE},
+        'dropped_at': {'data': 'TEXT', 'sync': STATUS_ROUTE},
     }
 
     # -- incremental sync helpers (7.5.20): plain SQL on the simplecache table --------------------------------------------------

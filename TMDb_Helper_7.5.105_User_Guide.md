@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.102 — Complete Features & Functions Guide
+# TMDb Helper 7.5.105 — Complete Features & Functions Guide
 
-**Version:** 7.5.102 (Enhanced Fork — Personal Build)
+**Version:** 7.5.105 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.97_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.105_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.102. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.105. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -399,7 +399,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 ### WeTrakr as a fourth service (7.5.0–7.5.13)
 
 - **WeTrakr** (wetrakr.com) now sits next to Trakt, MDBList and Simkl: sign-in, scrobbling, watched marks, resume points, ratings, its own menu, context-menu options, a copy of your other services' watched marks and an Up Next source. It is a free account on wetrakr.com. **Enable WeTrakr** (Settings → Accounts → WeTrakr API; on by default up to 7.5.52, off on a new install since 7.5.53) switches the whole thing; with it off the WeTrakr row leaves the main menu, as for the other services.
-- **Sign in with a QR code** (7.5.0, 7.5.2, 7.5.12). Settings → Accounts → WeTrakr API → *Authorize WeTrakr account…* opens a window with a QR code, the address (`wetrakr.com/activate`), a code and the time left. Scan the QR code with a phone and the activation page opens with the code filled in, or open the address on any device and type the code. Back cancels. There is no app key to enter: TMDb Helper has its own WeTrakr app key built in (an expert-level setting, *WeTrakr app key (client ID), optional*, is only for someone who wants to use their own WeTrakr developer app; leave it empty), and no client secret is ever used. *Logout of WeTrakr account…* signs out. An *Account Info* button was added in 7.5.22 (below). If WeTrakr refuses the stored login you are told once to authorize again.
+- **Sign in with a QR code** (7.5.0, 7.5.2, 7.5.12). Settings → Accounts → WeTrakr API → *Authorize WeTrakr account…* opens a window with a QR code, the address (`wetrakr.com/activate`), a code and the time left. Scan the QR code with a phone and the activation page opens with the code filled in, or open the address on any device and type the code. Back cancels. There is no app key to enter: TMDb Helper uses its own built-in WeTrakr app key (the optional own-key setting was removed in 7.5.104; if you had entered your own key, sign in again), and no client secret is ever used. *Logout of WeTrakr account…* signs out. An *Account Info* button was added in 7.5.22 (below). If WeTrakr refuses the stored login you are told once to authorize again.
 - **Scrobbling** (7.5.0). With *Scrobble items played via TMDbHelper* on (off by default), a movie or episode you play through TMDb Helper is reported to WeTrakr: now playing, pause, seek, and watched at 75 %. It stays silent while the WeTrakr Kodi add-on (`script.wetrakr`) already reports the same plays. Playback started by other add-ons is not reported to WeTrakr.
 - **Watched marks, resume points and ratings in the lists** (7.5.1, 7.5.7, 7.5.11). Two settings, both off by default: *Get watched indicators and episode counts (slower)* and *Get resume points (experimental) (slower)*. With the first on, movies, shows, seasons and episodes show what WeTrakr has watched, and your own WeTrakr ratings are read back so the context menu says *Change rating (8.5)* instead of *Add rating*; with the second on, an item you paused on WeTrakr gets its resume bar (4 to 96 per cent). The data is kept in a local copy (`WeTrakrSync.db`) and read again only when WeTrakr reports a change on your account (asked for at most every 10 minutes; a play made through TMDb Helper asks at once). An episode's own WeTrakr mark always counts, also while the Trakt or MDBList watched indicators are on; the lists show the highest count of all services.
 - **The WeTrakr menu** (7.5.4, 7.5.8). A main-menu row with your WeTrakr lists: In-Progress, In-Progress Episodes, Next Up, Watching, Plan to Watch, Recently Watched, On Hold and Dropped (each starts with a Restore entry since 7.5.28), plus *Movies and TV Shows Progress*, *Anime Progress* and *Asian Progress*, which open the In-Progress, In-Progress Episodes and Next Up lists limited to one kind of title, as the Simkl, MDBList and Trakt menus do. The menu rows carry WeTrakr icons. A list that cannot be read completely stays empty instead of showing part of it.
@@ -435,7 +435,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **A dropped show leaves the TV Calendar** (7.5.26). Trakt leaves a dropped show out of its calendar, but the calendar answers were kept for six hours, so the show stayed (or, after a restore, stayed missing). They are now cleared whenever the hidden and dropped shows are synced: a drop or restore from this add-on, Force a sync, Rebuild Database. A drop made on the Trakt website shows up within six hours.
 - **Sync Tools only touch the services that are on** (7.5.26). Clear last sync time, Force a sync and Rebuild Database leave out a service you switched off in Settings → Accounts.
 - **WeTrakr In-Progress lists the shows you are watching** (7.5.26). It now includes a show WeTrakr has as watching (a watched episode and more to watch), not only the shows with an episode paused part-way, like the website and the other services; the Anime, Asian and Movies and TV Shows Progress menus follow.
-- **WeTrakr: Put on hold and Drop show** (7.5.28). The WeTrakr options on a show have *Put on hold* and *Drop show* (shows only). They are one way, like MDBList's Drop show: the show moves to WeTrakr's On Hold or Dropped list and keeps its watch history, and the On Hold and Dropped lists start with *Restore Shows on Hold* / *Restore Dropped Shows*, which put the shows you pick back where their watch history places them.
+- **WeTrakr: Put on hold and Drop show** (7.5.28). The WeTrakr options on a show have *Put on hold* and *Drop show* (shows only). In these versions they were one way (since 7.5.105 the entry switches to *Remove from hold* / *Remove from dropped*, see below): the show moves to WeTrakr's On Hold or Dropped list and keeps its watch history, and the On Hold and Dropped lists start with *Restore Shows on Hold* / *Restore Dropped Shows*, which put the shows you pick back where their watch history places them.
 
 ### WeTrakr in both directions, more sync settings and a Simkl numbering check (7.5.30–7.5.63)
 
@@ -481,6 +481,9 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **Episodes are copied to Simkl, seasons are checked (7.5.99, 7.5.100).** With Cross-Service Sync on, marking one episode as watched (or unwatched) on Trakt or MDBList (or from WeTrakr) is now copied to Simkl too, when Simkl's number for that episode is the same episode as TMDb's (checked by title and air date); until now only movies, shows and seasons were copied to Simkl. A whole season marked watched is copied to Simkl only when Simkl has that season too, with about the same number of episodes as TMDb (the check that was already made when a season is unmarked); until now it was sent without a check, so on a show Simkl numbers differently it could mark the wrong episodes there. Anything Simkl numbers differently, Specials, and anything that cannot be checked is not sent to Simkl; the other services still get the mark. Because Simkl now also hears about single episodes, a show that sits on Plan to Watch, On Hold or Dropped there moves to Watching. Seren already worked this way.
 - **Simkl's own menu is checked too (7.5.101, 7.5.102).** *Set as watched* and *Set as unwatched* in Simkl's own menu on a season or an episode now check first that Simkl numbers it like TMDb: a season must exist on both sides with about the same number of episodes, an episode must be the same episode by title and air date. Until now the TMDb numbers were sent as they were, so on a show Simkl numbers differently (Star Trek: Voyager's split pilot) another season or episode could be marked or removed there. A season or episode Simkl numbers differently, Specials, and one that cannot be checked are not sent, and the usual failure message is shown; an anime episode sent by its own Simkl entry is not affected. Since 7.5.102 the failure message is always shown and the item is never marked in the local list after such a refusal (before, if another change to Simkl had been saved for later in the last 30 seconds with the request-limit queue on and Simkl paused, the refusal showed no message and the mark could appear in the local list). Seren works the same way from 3.9.281.
 - **Changelog list (7.5.98).** Tools → Changelog now lists version 7.5.95 (the Trakt sign-in change), which was missing; nothing else works differently.
+- **TMDb user sign-in with a QR code (7.5.103).** The TMDb user sign-in now asks *Yes / No / Cancel*: *Yes* opens the browser on this device as before, *No* shows a QR code to scan with your phone (the link is also written to the Kodi log), and *Cancel* or Back closes the question without an error.
+- **WeTrakr app key setting removed (7.5.104).** The add-on always uses its own built-in WeTrakr key, so you only need to authorize. If you had entered your own key, sign in to WeTrakr again.
+- **Drop and Hold can be undone from the title menu (7.5.105).** For a title that is already on the list, the Drop and Hold entries switch to *Remove from dropped* / *Remove from hold*, on Trakt (dropped), MDBList (dropped) and WeTrakr (dropped and on hold); Simkl already did this. The add-on keeps its own copy of these lists and reads a list again when the service says it changed. Trakt's *Drop show* is offered only for a show with at least one watched episode, because Trakt accepts a drop of an unwatched show but never lists it. Seren works the same way from 3.9.284.
 
 ## 3. First-Time Setup
 
@@ -747,8 +750,8 @@ Right-click (or long-press) an item to see these TMDb Helper entries. Each can b
 | Entry | What it does |
 |---|---|
 | **Browse lists** | Opens related lists for the item |
-| **Trakt options** | Watched / unwatched, unwatched seasons and episodes (shows, 7.0.77), watchlist, collection, rating, lists, dropped and more |
-| **MDBList options** | Watched / unwatched, unwatched seasons and episodes (shows, 7.0.77), watchlist, collection, rating, add or remove from a list, drop show, reset resume position |
+| **Trakt options** | Watched / unwatched, unwatched seasons and episodes (shows, 7.0.77), watchlist, collection, rating, lists, drop show / remove from dropped and more |
+| **MDBList options** | Watched / unwatched, unwatched seasons and episodes (shows, 7.0.77), watchlist, collection, rating, add or remove from a list, drop show or remove from dropped (7.5.105), reset resume position |
 | **Simkl options** | Mark watched / unwatched, unwatched seasons (shows, 7.0.77), plan to watch, hold, drop, set as watching, rating |
 | **TMDb user options** | Your TMDb favourites, watchlist, rating and lists |
 | **WeTrakr options** | Set as watched / unwatched, reset resume position, add or change rating (needs *Enable WeTrakr* and a sign-in) |
@@ -849,7 +852,7 @@ This setting is Off by default. Find it in the add-on settings under Other, in t
 
 - Changes to Trakt.
 - List or rating changes to several titles at once, and more than 50 watched marks at once.
-- Taking a title off Hold or Dropped on WeTrakr or MDBList, including from their Restore lists, and removals not named above.
+- Taking a title off Hold or Dropped on WeTrakr or MDBList, from their Restore lists, and removals not named above. Since 7.5.105, taking one title off with *Remove from dropped* (MDBList) or *Remove from hold* / *Remove from dropped* (WeTrakr) is saved and sent later.
 - Creating, renaming or deleting a list.
 - Anything made while TMDb Helper cannot tell which account is signed in.
 
@@ -974,7 +977,7 @@ All under **TMDb Helper → Tools** (rows described in section 4) or in Settings
 
 ## 15. Settings Reference (Plain Language)
 
-Settings are visible at the **Standard** level, apart from expert-level ones such as the WeTrakr app key. Defaults below are the shipped defaults.
+Settings are visible at the **Standard** level. Defaults below are the shipped defaults.
 
 ### General
 
@@ -1034,7 +1037,7 @@ OMDb API key, Fanart.tv client key (with *Use fanart.tv for plugin / widget / se
 | **Trakt API** | Enable Trakt (off on a new install since 7.5.53) · Authenticate · Account Info · Logout · Scrobble (**on**) · Get episode types (on) · Get watched indicators (**off**) · Get resume points (**off**) · Random seed pool (5) · Ignore articles (off) · Cache own lists 24 h (on) |
 | **MDbList API** | Enable MDBList (off on a new install since 7.5.53) · Authorize · Account Info · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) · MDbList API key |
 | **Simkl API** | Enable Simkl (off on a new install since 7.5.53) · Authorize · Account Info · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) |
-| **WeTrakr API** | Enable WeTrakr (off on a new install since 7.5.53) · Authorize (QR code) · Account Info · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) · WeTrakr app key, optional (expert level; leave empty) |
+| **WeTrakr API** | Enable WeTrakr (off on a new install since 7.5.53) · Authorize (QR code) · Account Info · Logout · Scrobble (**off**) · Get watched indicators (**off**) · Get resume points (**off**) |
 | **Cross-service sync** | Mirror actions across enabled services (**off**) · Run when something changes (**off**) · Sync Interval (Minutes) (**180**) · Copy removals made elsewhere (Log only) · Anime episodes from Simkl (Log only) · Anime episodes to Simkl (Log only) · Anime un-watches (Log only) · Watched marks with WeTrakr (Log only) · WeTrakr watchlist and collection (Log only) · WeTrakr resume points (Log only) · WeTrakr ratings (Log only) · WeTrakr menu actions (Log only) · Simkl ratings (Log only) · MDBList and Simkl resume points (Log only) |
 | **Playback started by other add-ons** | Scrobble items played by other add-ons (**on**) · Include Trakt (**off**; needs the first switch and Trakt enabled) |
 | **Kodi's own resume points** | Let the watch services decide the resume bar (**on**; clears Kodi's own resume point for items no service holds progress for, 7.0.110) |

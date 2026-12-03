@@ -699,8 +699,8 @@ class ItemWeTrakrPlanning(ItemWeTrakrSyncBase):
 
 
 class ItemWeTrakrStatus(ItemWeTrakrSyncBase):
-    """ Put a title on one of WeTrakr's status lists (7.5.28; one-way like MDBList's Drop show: the way back is the Restore header of the On Hold /
-    Dropped list). A show, and for Dropped (7.5.54) a movie too; never a season or an episode. A watched movie that is dropped keeps its plays: it
+    """ Put a title on one of WeTrakr's status lists (7.5.28), or take it off that list (the local copy says which; POST /sync/tracking/remove
+    with the status). A show, and for Dropped (7.5.54) a movie too; never a season or an episode. A watched movie that is dropped keeps its plays: it
     is then on both the watched and the dropped list, and restoring takes it off the dropped list only (live-probed 2026-11-28). POST /sync/tracking with the show and its status: moving a show to a new
     list takes it off the previous one and its plays stay (live-probed 2026-11-25); a show already on that list is answered under `existing`,
     which read_outcome reports as 'already'. """
@@ -715,13 +715,57 @@ class ItemWeTrakrStatus(ItemWeTrakrSyncBase):
             return None
         if self.wetrakr_type not in self.list_types:
             return None
+        _ = self.remove
         return self
 
+    @cached_property
+    def remove(self):
+        if not self.watched_known:
+            return False
+        try:
+            self.wetrakr_syncdata.sync('show', ('hold_at',))  # read only when the list stamps moved
+        except Exception:
+            pass
+        return bool(self.get_sync_value(f'{self.status}_at'))
+
     def get_sync_response(self):
-        return self.call_api('POST', '/sync/tracking', self.tracking_payload(self.status))
+        path = '/sync/tracking/remove' if self.remove else '/sync/tracking'
+        return self.call_api('POST', path, self.tracking_payload(self.status))
+
+    @cached_property
+    def outcome(self):
+        status, detail = read_outcome(self.sync_response)
+        if status == 'failed' and self.remove and self.sync_response is not None:
+            try:
+                errored = f"{self.sync_response.json().get('errored') or ''}".lower()
+            except Exception:
+                errored = ''
+            if 'nothing to remove' in errored:
+                return 'already', 'not on that list on WeTrakr'
+        return status, detail
+
+    def set_local_status(self):
+        """ The copy follows our own change at once: onto this list means off the other and off Plan to Watch """
+        if not self.watched_known or self.tmdb_int is None:
+            return
+        try:
+            cache = self.wetrakr_syncdata.cache
+            item_id = self.wetrakr_syncdata.get_name('movie' if self.tmdb_type == 'movie' else 'tv', self.tmdb_id)
+            if self.remove:
+                cache.execute_sql(f'UPDATE simplecache SET {self.status}_at=NULL WHERE id=?', (item_id,))
+                return
+            self.set_local_planning(False)
+            cache.execute_sql(cache.statement_insert_or_ignore('simplecache', ('id',)), (item_id,))
+            cache.execute_sql(
+                'UPDATE simplecache SET hold_at=?, dropped_at=?, item_type=?, tmdb_type=?, tmdb_id=? WHERE id=?',
+                ('1' if self.status == 'hold' else None, '1' if self.status == 'dropped' else None,
+                 self.wetrakr_type, 'movie' if self.tmdb_type == 'movie' else 'tv', self.tmdb_int, item_id))
+        except Exception as exc:
+            kodi_log(f'WeTrakr: on hold / dropped not written to the local copy - {type(exc).__name__}', 1)
 
     def reset_lastactivities(self):
-        self.set_local_planning(False)  # a title moved to this list is off Plan to Watch
+        if self.outcome[0] != 'failed':
+            self.set_local_status()
         super().reset_lastactivities()
 
 
@@ -730,7 +774,7 @@ class ItemWeTrakrHold(ItemWeTrakrStatus):
     status = 'hold'
 
     def get_name(self):
-        return get_localized(32829)  # "Put on hold"
+        return get_localized(32559 if self.remove else 32829)  # "Remove from hold" / "Put on hold"
 
 
 class ItemWeTrakrDrop(ItemWeTrakrStatus):
@@ -739,4 +783,6 @@ class ItemWeTrakrDrop(ItemWeTrakrStatus):
     list_types = ('show', 'movie')
 
     def get_name(self):
+        if self.remove:
+            return get_localized(32561)  # "Remove from dropped"
         return get_localized(32560 if self.wetrakr_type == 'movie' else 32577)  # "Drop" / "Drop show"
