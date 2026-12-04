@@ -318,4 +318,6 @@ def get_playerstring(tmdb_type, tmdb_id, season=None, episode=None, details=None
         playerstring['tvdb_id'] = details.unique_ids.get('tvshow.tvdb')
         playerstring['season'] = season
         playerstring['episode'] = episode
+    from uuid import uuid4
+    playerstring['nonce'] = uuid4().hex[:12]  # one per play: lets the player monitor tell this play from a later item
     return dumps(del_empty_keys(playerstring))

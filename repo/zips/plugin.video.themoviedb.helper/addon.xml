@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.115"
+version="7.5.118"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,8 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.118
+- Fixed: an episode another add-on plays on its own after one TMDb Helper started (for example Seren's next episode) is no longer reported as the episode TMDb Helper started.
 v7.5.115
 - Faster: moving between seasons. An episode list is kept for up to 10 minutes and the next and previous seasons are prepared in the background. Anything you mark or play drops it. Follows "Cache the rows and banners of the skin".
 v7.5.114

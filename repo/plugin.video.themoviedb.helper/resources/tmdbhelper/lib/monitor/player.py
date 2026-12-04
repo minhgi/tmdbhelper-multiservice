@@ -205,7 +205,11 @@ class PlayerScrobbler():
         playerstring = get_property('PlayerInfoString')
         if not playerstring:
             return {}
-        return loads(playerstring)
+        try:
+            playerstring = loads(playerstring)
+        except ValueError:
+            return {}
+        return playerstring if isinstance(playerstring, dict) else {}
 
     def is_match(self, tmdb_type, tmdb_id):
         if self.external:
@@ -1576,6 +1580,9 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         Player.__init__(self)
         CommonMonitorFunctions.__init__(self)
         self.property_prefix = 'Player'
+        # PlayerInfoString outlives the play that wrote it. These survive stops (so not in reset_properties):
+        self._own_nonce = None  # nonce of the marker last bound to a playing item
+        self._own_item = None  # (tmdb type, tmdb id, season, episode) it was bound to
         self.reset_properties()
 
     def onAVStarted(self):
@@ -1779,22 +1786,57 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
             return False
         return not any(f'{path}'.lower().endswith('.strm') for path in self.get_external_paths() if path)
 
-    def get_external_playerstrings(self):
+    def is_own_playback(self):
+        """ True when TMDb Helper's own player started the playing item. The PlayerInfoString it wrote stays after that play,
+        so the show or movie id alone is not enough: another add-on's next episode of the same show would be taken for it.
+        A marker belongs to the episode that first turned up with it: the same one starting again (a player retrying another
+        source) is still own, a different one is not. The marker's own numbers are only compared when it has no nonce: a player
+        may number its stream differently from the episode asked for. """
+        own = PlayerScrobbler.get_playerstring()
+        if self.dbtype not in ('movie', 'episode'):
+            return bool(own)  # the item says nothing about itself: the marker is all there is, as before
+        own_type = 'movie' if own.get('tmdb_type') == 'movie' else 'tv' if own.get('tmdb_type') in ('season', 'episode', 'tv') else ''
+        if not own.get('tmdb_id') or f'{own["tmdb_id"]}' != f'{self.tmdb_id}' or own_type != self.tmdb_type:
+            return False
+
+        def number(value):
+            try:
+                return max(int(value), 0)  # Kodi gives -1 when unset
+            except (TypeError, ValueError):
+                return 0
+
+        season, episode = (number(self.season), number(self.episode)) if self.tmdb_type == 'tv' else (0, 0)
+        item = (self.tmdb_type, f'{self.tmdb_id}', season, episode)
+        nonce = own.get('nonce')
+        if nonce:
+            changed = nonce == self._own_nonce and self._own_item != item
+            if changed and self.tmdb_type == 'tv':  # numbers filled in late for the same item are not a different item
+                changed = all((season, episode, self._own_item[2], self._own_item[3]))
+            if not changed:
+                self._own_nonce, self._own_item = nonce, item
+                return True
+        else:  # written before 7.5.116
+            own_numbers = (number(own.get('season')), number(own.get('episode')))
+            if self.tmdb_type != 'tv' or not all((season, episode) + own_numbers) or (season, episode) == own_numbers:
+                return True
+
+        kodi_log(f'Playback marker of an earlier TMDb Helper play (S{own.get("season")}E{own.get("episode")}) does not belong to '
+                 f'this item ({self.tmdb_type} {self.tmdb_id} S{season}E{episode}) - treated as another add-on\'s playback', 1)
+        return False
+
+    def get_external_playerstrings(self, own=False):
         """ Observer (setting scrobble_external_playback, on by default) for playback started by another add-on.
-        Returns the identity each scrobbler is built with, {} per service to leave it inert, or {} overall (nothing to do) when
-        the setting is off, TMDb Helper's own player started the item, or it is not a movie or episode.
+        Returns the identity each scrobbler is built with, {} per service to leave it inert, or {} overall when TMDb Helper's
+        own player started the item (the scrobblers then read its marker). Never {} overall otherwise: the marker is stale.
         - Identity comes from the info tag only. No TMDb id there means nothing is reported.
         - A Kodi library item that no add-on is playing (no plugin origin, has a library id) is not reported.
         - A service the playing add-on reports to itself is left alone. Trakt is also off unless scrobble_external_trakt is on.
         """
         self._external_log = None
-        if not get_setting('scrobble_external_playback') or self.dbtype not in ('movie', 'episode'):
-            return {}
-
-        own = PlayerScrobbler.get_playerstring()
-        own_type = 'movie' if own.get('tmdb_type') == 'movie' else 'tv' if own.get('tmdb_type') in ('season', 'episode', 'tv') else ''
-        if own.get('tmdb_id') and f'{own["tmdb_id"]}' == f'{self.tmdb_id}' and own_type == self.tmdb_type:
+        if own:
             return {}  # Started by TMDb Helper's own player: the normal scrobblers cover it
+        if not get_setting('scrobble_external_playback') or self.dbtype not in ('movie', 'episode'):
+            return {'trakt': {}, 'mdblist': {}, 'simkl': {}, 'wetrakr': {}}  # not ours: never let a scrobbler read the marker
 
         identity = self.get_external_identity()
         origin = self.get_external_origin(identity)
@@ -1975,7 +2017,7 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
 
         # Update scrobbler
         self.scrobbler_stop()
-        external = self.get_external_playerstrings()
+        external = self.get_external_playerstrings(self.is_own_playback())
         self.scrobbler = PlayerScrobbler(trakt_api=self.trakt_api, total_time=self.getTotalTime(), playerstring=external.get('trakt'))
         self.mdb_scrobbler = MDbListScrobbler(mdblist_api=self.mdblist_scrobble_api, total_time=self.getTotalTime(), playerstring=external.get('mdblist'))
         self.simkl_scrobbler = SimklScrobbler(simkl_api=self.simkl_api, total_time=self.getTotalTime(), playerstring=external.get('simkl'))
