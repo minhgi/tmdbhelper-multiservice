@@ -135,6 +135,10 @@ class Script(object):
         'account_info_simkl':
             lambda **kwargs: importmodule('tmdbhelper.lib.script.method.account_info', 'simkl_account_info')(**kwargs),
 
+        # Sync menu of whichever services are signed in (skin buttons)
+        'sync_services':
+            lambda **kwargs: importmodule('tmdbhelper.lib.script.method.sync_services', 'sync_services')(**kwargs),
+
         # WeTrakr Utils
         'sync_wetrakr':
             lambda **kwargs: importmodule('tmdbhelper.lib.script.method.wetrakr', 'sync_wetrakr')(**kwargs),

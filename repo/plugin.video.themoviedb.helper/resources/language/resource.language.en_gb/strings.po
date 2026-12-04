@@ -3301,7 +3301,7 @@ msgid "Item details and context menus: caching, page sizes, which context menu e
 msgstr ""
 
 msgctxt "#32609"
-msgid "Advanced options: dummy playback tuning, player rerouting, threads, cache locations, backup and logging."
+msgid "Advanced options: dummy playback tuning, player rerouting, threads, cache locations and logging."
 msgstr ""
 
 msgctxt "#32610"
@@ -3842,7 +3842,7 @@ msgid "Scrobble items played by other add-ons"
 msgstr ""
 
 msgctxt "#32744"
-msgid "When another add-on, such as Elementum, plays a movie or episode, send it to MDBList and Simkl the way items played through TMDb Helper are sent: the resume point while it plays or stops, and watched from 75%. On by default. Only items whose TMDb ID is in Kodi's info for the playing video are reported; with no TMDb ID nothing is sent. Items played straight from the Kodi library, not by an add-on, are not reported. A service the playing add-on reports to itself (Seren does) is skipped, and so is the watched mark if the service shows the add-on already reported it. Nothing from such playback is sent to WeTrakr yet. Every report or skip is written to the Kodi log."
+msgid "On by default. When another add-on, such as Elementum, plays a movie or episode, it is reported to MDBList and Simkl (and to Trakt with Include Trakt on): the resume point while it plays or stops, and watched from 75%. Turn this off if you do not want plays from other add-ons in your history (for example when someone else watches), or if they show up twice because the other add-on already reports them. Only items with a TMDb ID in Kodi's info are reported, not plays straight from the Kodi library, and nothing is sent to WeTrakr yet. A service the playing add-on reports to itself (Seren does) is skipped. Every report or skip is written to the Kodi log."
 msgstr ""
 
 msgctxt "#32745"
@@ -4038,7 +4038,7 @@ msgid "Let the watch services decide the resume bar"
 msgstr ""
 
 msgctxt "#32794"
-msgid "While a watch service with its playback progress indicator is connected, lists show that service's progress only. For a movie or episode the services hold no progress for, a resume point that Kodi itself stored for it (for example from a play stopped part-way on this device) is removed, so a skin does not show a different bar next to the services' watched mark. Needs at least one service with its playback progress indicator on. A movie or episode that no service shows as watched keeps Kodi's own resume point for 24 hours after Kodi last played it. Only Kodi's own resume point is removed; nothing on the services and no watched mark changes."
+msgid "On by default. Lists show the watch service's progress only, so a resume bar never disagrees with its watched mark: when the services hold no progress for a movie or episode, the resume point Kodi stored on this device is removed (after 24 hours if no service shows it as watched). Turn this off to keep Kodi's own resume points, for example if a stopped play did not reach your service and you do not want to lose your place. Needs a service with its playback progress indicator on. Nothing on the services and no watched mark changes."
 msgstr ""
 
 msgctxt "#32795"
@@ -4086,7 +4086,7 @@ msgid "Keep menu pages for a quick Back"
 msgstr ""
 
 msgctxt "#32806"
-msgid "On (default): Kodi may keep a menu page it was slow to build and show it again when you go Back, so Back is quicker on a slow device. When a menu switch (Trakt, MDBList, Simkl, WeTrakr or a main-menu row) or a sign-in has changed since the page was built, the menu is refreshed once when you come back to it. Off: the menus are built again every time you go Back, which can show the loading spinner on a slow device."
+msgid "On by default. Kodi may keep a menu page that was slow to build and show it again when you go Back, so Back is quicker on a slow device. When a service or main-menu switch or a sign-in has changed since the page was built, the menu is refreshed when you come back to it. Turn this off if menus still show the old services after switching: they are then built again on every Back, which can show the loading spinner on a slow device."
 msgstr ""
 
 msgctxt "#32807"
@@ -4267,4 +4267,12 @@ msgstr ""
 
 msgctxt "#32851"
 msgid "When MDBList, Simkl or WeTrakr stops taking requests for the day, these changes are saved on this device and sent once the service answers again: a movie or episode you mark as watched or finish playing, ONE whole show or season you mark as watched or unwatched, a movie or episode you mark as unwatched (MDBList and WeTrakr; on Simkl also one episode or anime episode), a rating or the removal of one, the resume point of ONE movie or episode (a pause, or a stop before the end; sent only if nothing was paused or watched on the service since), adding or removing ONE movie or show on the MDBList watchlist or collection or on Plan to Watch (Simkl, WeTrakr), adding or removing ONE movie or show on one of your own static MDBList lists (during a pause the picker offers the list names it read before; a removal is not sent if that list changed on MDBList since), and putting ONE title on Hold, Dropped or Watching (Drop show on MDBList), and on Simkl taking ONE title off Hold or Dropped (a show with history goes to Watching, as from the menu). You are told once when the first change is saved and once when they are sent. Before an unwatched mark, a removal from the MDBList watchlist or collection or from Plan to Watch on Simkl, or a list change on Simkl is sent, the service is asked again: a title that was watched or moved to another list there in the meantime is not sent and you are told. Removed ratings, Hold or Dropped on WeTrakr, WeTrakr Plan to Watch removals and Drop show on MDBList are sent without that check. Watched and unwatched marks that cover several items at once (the Unwatched seasons and episodes lists) are saved one by one, up to 50 at a time (all or none). More than that at once, list or rating changes of several items, taking a title off Hold or Dropped on WeTrakr or MDBList and other removals are not saved. A saved change is dropped after 7 days, or if another account was signed in meanwhile. A title the service already has is not logged twice (MDBList only sets its watch date again). If the signed-in account cannot be identified, nothing is saved. A saved whole show or season is sent as you marked it and dated when it is sent (episodes that aired in between are included in a watched mark), the lists keep the old state until then, and later changes to that show are sent after it. A Simkl whole-show unwatch also removes the show's list and rating there; it is not sent if any show on the account was watched, rated, moved to another list or removed from a list since. Marking a whole show watched on Simkl through its Completed list is not sent if any show was moved to Plan to Watch, Hold or Dropped there since. Off (default): nothing is saved."
+msgstr ""
+
+msgctxt "#32852"
+msgid "Show \"Restore Dropped\" row in dropped lists"
+msgstr ""
+
+msgctxt "#32853"
+msgid "Shows a Restore Dropped Shows or Restore Dropped Movies row at the top of the Trakt, MDBList and WeTrakr dropped lists. Turn off to hide it. A single title can still be taken off from its own menu."
 msgstr ""

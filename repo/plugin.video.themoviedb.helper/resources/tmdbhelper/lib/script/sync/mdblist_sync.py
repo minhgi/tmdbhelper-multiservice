@@ -466,6 +466,10 @@ class ItemMDbListWatchlist(ItemMDbListSyncBase):
 
     @cached_property
     def remove(self):
+        try:  # 7.5.109: read only when MDBList's watchlisted_at moved (as Drop does); a failed read keeps the saved marks
+            self.mdblist_syncdata.sync('show' if self.tmdb_type == 'tv' else 'movie', ('watchlist_listed_at',))
+        except Exception:
+            pass
         return bool(self.get_sync_value('watchlist_listed_at'))
 
     def get_name(self):
@@ -501,6 +505,10 @@ class ItemMDbListCollection(ItemMDbListSyncBase):
 
     @cached_property
     def remove(self):
+        try:  # 7.5.110: read only when MDBList's collected_at moved (as the watchlist does); a failed read keeps the saved marks
+            self.mdblist_syncdata.sync('show' if self.tmdb_type == 'tv' else 'movie', ('collection_collected_at',))
+        except Exception:
+            pass
         return bool(self.get_sync_value('collection_collected_at'))
 
     def get_name(self):

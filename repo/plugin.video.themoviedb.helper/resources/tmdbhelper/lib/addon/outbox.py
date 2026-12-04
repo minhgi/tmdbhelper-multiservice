@@ -1626,9 +1626,10 @@ def _say(service, state, flag, message):
         meta[flag] = True
         return True
     if _update(change):
-        if flag == 'saved':
-            _popup_at[service] = time.monotonic()
-        api_limit._notify(f'{api_limit.ADDON_NAME}: {api_limit.NAMES[service]}', message)
+        shown = api_limit._notify(f'{api_limit.ADDON_NAME}: {api_limit.NAMES[service]}', message,
+                                  service=service, until=api_limit.blocked_until(service))
+        if shown and flag == 'saved':
+            _popup_at[service] = time.monotonic()   # only a pop-up really shown
 
 
 _saved_at = {}                    # service -> time of the last change saved in this process (the add-on's own "failed" message asks)

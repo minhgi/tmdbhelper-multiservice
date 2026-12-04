@@ -1,4 +1,4 @@
-from tmdbhelper.lib.addon.plugin import get_localized, executebuiltin, PLUGINPATH, ADDONPATH
+from tmdbhelper.lib.addon.plugin import get_localized, executebuiltin, PLUGINPATH, ADDONPATH, get_setting
 from tmdbhelper.lib.addon.dialog import BusyDialog
 from tmdbhelper.lib.script.sync.item import ItemSync
 from xbmcgui import Dialog
@@ -21,6 +21,8 @@ HEADER_MDBLIST_RESTORE = ('mdblist_dropped_restore', 32575, 'mdblist/dropped.png
 HEADER_WETRAKR_DROPPED_RESTORE = ('wetrakr_dropped_restore', 32575, 'wetrakr/dropped.png')
 HEADER_WETRAKR_HOLD_RESTORE = ('wetrakr_hold_restore', 32830, 'wetrakr/onhold.png')
 HEADER_WETRAKR_DROPPED_MOVIES_RESTORE = ('wetrakr_dropped_movies_restore', 32844, 'wetrakr/dropped.png')
+# The "Restore Dropped ..." rows, hidden by the setting dropped_restore_header (7.5.113, issue #15)
+DROPPED_RESTORE_HEADERS = (HEADER_TRAKT_RESTORE, HEADER_MDBLIST_RESTORE, HEADER_WETRAKR_DROPPED_RESTORE, HEADER_WETRAKR_DROPPED_MOVIES_RESTORE)
 
 
 def count_of(value):
@@ -50,7 +52,7 @@ def get_header_item(header):
 
 def with_header(items, header, is_widget, page):
     """Put the header action first on page 1 of a normal (non-widget) listing."""
-    if not items or is_widget:
+    if not items or is_widget or (header in DROPPED_RESTORE_HEADERS and not get_setting('dropped_restore_header')):
         return items
     try:
         if int(page or 1) != 1:

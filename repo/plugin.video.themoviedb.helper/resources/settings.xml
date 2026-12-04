@@ -226,6 +226,11 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
+                <setting id="dropped_restore_header" type="boolean" label="32852" help="32853">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
             </group>
             <group id="3" label="32723">
                 <setting id="menu_movies" type="boolean" label="32724" help="32728">
@@ -1581,6 +1586,7 @@
                 </setting>
                 <setting id="players_url" type="string" label="32016" help="32681">
                     <level>0</level>
+                    <visible>false</visible>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -1954,6 +1960,7 @@
                 </setting>
                 <setting id="delete_cache" type="action" label="32386" help="32715">
                     <level>0</level>
+                    <visible>false</visible>
                     <data>RunScript(plugin.video.themoviedb.helper, delete_cache=select)</data>
                     <constraints>
                         <allowempty>true</allowempty>
@@ -1962,6 +1969,7 @@
                 </setting>
                 <setting id="backup_settings" type="action" label="32540" help="32542">
                     <level>0</level>
+                    <visible>false</visible>
                     <data>RunScript(plugin.video.themoviedb.helper, backup_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
@@ -1970,6 +1978,7 @@
                 </setting>
                 <setting id="restore_settings" type="action" label="32541" help="32543">
                     <level>0</level>
+                    <visible>false</visible>
                     <data>RunScript(plugin.video.themoviedb.helper, restore_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>

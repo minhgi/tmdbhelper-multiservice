@@ -32,6 +32,10 @@ EMPTY_NO_NOTICE = (
     'dir_calendar_window', 'dir_calendar_shows_window', 'dir_custom_node', 'dir_discover', 'dir_multisearch', 'dir_search', 'dir_settings', 'dir_tools_action',
     'mdblist_searchlists', 'mdblist_userlists', 'random_genres', 'random_keyword', 'trakt_searchlists', 'trakt_userlists')
 
+# The lists a title can be taken off: only these stay open with a "Nothing here yet" row when empty (7.5.111). Others still go back, so a
+# cancelled keyboard or picker (search, discover, Asian search, ...) never leaves the user on an empty page.
+ACCOUNT_LIST_PREFIXES = ('trakt_', 'mdblist_', 'simkl_', 'wetrakr_', 'tmdb_v4_')
+
 
 """ Lazyimports
 from tmdbhelper.lib.items.kodi import KodiDb
@@ -529,6 +533,31 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         except Exception:
             return ''
 
+    def _notify_empty_popup(self):
+        """The pop-up of an empty skin row. While a watch service is paused it is a limit pop-up: at most NOTICE_CAP of them (api_limit)."""
+        note = self._paused_services_note()
+        message = f'{get_localized(32720)}{note}'
+        if note:
+            from tmdbhelper.lib.addon import api_limit
+            service = next((i for i in api_limit.NAMES if api_limit.blocked_until(i)), None)
+            api_limit._notify('TMDb Helper', message, service=service, until=api_limit.blocked_until(service) if service else 0)
+            return
+        from xbmcgui import Dialog
+        Dialog().notification('TMDb Helper', message)
+
+    def _finish_empty_row(self):
+        """A list opened by hand that came up empty: one "Nothing here yet" row (it names a paused watch service) and a finished directory,
+        so Kodi stays in the list instead of going back out of the add-on. Selecting the row opens the main menu (as in Seren). Not saved by Kodi."""
+        from xbmcgui import ListItem
+        from xbmcplugin import addDirectoryItem
+        li = ListItem(label=f'{get_localized(32720)}{self._paused_services_note()}', offscreen=True)
+        li.setArt({'icon': 'DefaultFolder.png', 'thumb': 'DefaultFolder.png'})
+        addDirectoryItem(self.handle, 'plugin://plugin.video.themoviedb.helper/', li, True)
+        self.plugin_category = self.params.get('plugin_category') or self.plugin_category
+        self.container_content = ''
+        self.cache_to_disc = False
+        self.finish_container()
+
     def _sync_threads_need_requests(self):
         """ True when the sync threads started in get_directory may fetch something (and so import `requests`, about 0.3 s the first time). """
         return True
@@ -559,10 +588,12 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 if (getattr(self, 'empty_quiet', False) or self.params.get('info') in (*BLANK_MENUS, *EMPTY_FINISHED)) and build_items and not items_only:
                     self.finish_container()
                     return
+                if build_items and not items_only and self.handle != -1 and self._notify_empty() and not self.is_skin_row                         and str(self.params.get('info')).startswith(ACCOUNT_LIST_PREFIXES)                         and get_condvisibility('Window.IsVisible(MyVideoNav.xml)'):  # never a tile in a skin's own row
+                    self._finish_empty_row()  # 7.5.111: stay in the list, as Seren's cancel_directory does
+                    return
                 # Kodi bounces back from a directory that is never finished: tell the user the list is empty instead
-                if build_items and not items_only and self._notify_empty():
-                    from xbmcgui import Dialog
-                    Dialog().notification('TMDb Helper', f'{get_localized(32720)}{self._paused_services_note()}')
+                if build_items and not items_only and self._notify_empty():  # any other list, and skin rows
+                    self._notify_empty_popup()
                 return
             if not build_items:
                 return items

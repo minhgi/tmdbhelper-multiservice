@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.105 — Complete Features & Functions Guide
+# TMDb Helper 7.5.113 — Complete Features & Functions Guide
 
-**Version:** 7.5.105 (Enhanced Fork — Personal Build)
+**Version:** 7.5.113 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.105_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.113_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.105. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.113. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -263,7 +263,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 
 - **Optional TheTVDB source for clearlogos and fanart** (7.0.67). Settings → fanart.tv group → *Fill missing clearlogos and fanart from TheTVDB* (**off by default**). It only fills gaps: TheTVDB is asked only when TMDb and fanart.tv gave no clearlogo or no fanart, and it never replaces what they found or what you picked by hand. Clearlogo order: your language, English, no language. Fanart order: textless, then your language. Where the fanart.tv lookups (lists, widgets, service) are off, it only reads answers already stored, so it adds no network work there. To keep slow devices responsive it has a 4 second timeout, keeps its answers 30 days (also "nothing found") and is left alone for a few minutes after a failed login or request. Shows and seasons use the show's artwork; movies are found through their IMDb id. Turning the setting on or off rebuilds widgets once; items already built keep their artwork until rebuilt or refreshed. It uses the add-on's own TheTVDB login, so no key has to be entered.
 - **Changing the artwork-language options refreshes the artwork (GitHub issue #9)** (7.0.68). Changing *Fallback to English when main language unavailable*, *Prefer artwork from TMDb first* or the widget fanart.tv lookup setting now refreshes artwork the way a language change does; before, items and widgets already built kept their old artwork. Turning Fallback to English off rebuilds items as you browse them (they are stored under a separate name only while it is off, so nothing changes while it stays on, and artwork you picked by hand is carried over); the other two rebuild widgets and rows. A running service now reads these options each time instead of once at start, so it follows a change without a Kodi restart.
-- **TheTVDB is in the Clear Cache picker and in Clear All Cache** (7.0.69). Tools → Clear Cache Tool and Settings → Expert → *Delete cache* list TheTVDB right after fanart.tv. It clears the stored TheTVDB answers (clearlogo or fanart found, or "nothing found") and the TVDb list and genre caches, and makes no TheTVDB request. Items already built keep their artwork until they are rebuilt: use **Clear All Cache** (it also clears item details) or Settings → Manage artwork → **Refresh all artwork**, which now asks TheTVDB again (before, it reused the stored answer).
+- **TheTVDB is in the Clear Cache picker and in Clear All Cache** (7.0.69). Tools → Clear Cache Tool → Clear Cache lists TheTVDB right after fanart.tv. It clears the stored TheTVDB answers (clearlogo or fanart found, or "nothing found") and the TVDb list and genre caches, and makes no TheTVDB request. Items already built keep their artwork until they are rebuilt: use **Clear All Cache** (it also clears item details) or Settings → Manage artwork → **Refresh all artwork**, which now asks TheTVDB again (before, it reused the stored answer).
 - **TheTVDB artwork follows the artwork quality setting** (7.0.70). TheTVDB only has the full image (fanart 1920 px, logo 800 px) and a smaller thumbnail (fanart 640 px, logo 400 px). The thumbnail is used when it is at least 80% of the TMDb size for your *TMDb artwork quality*: logos at quality High, Medium and Low, fanart only at Low. At Original, and for fanart at High and Medium, the full image is kept, because the thumbnail would be much smaller than TMDb's. Items built before this version keep their full-size TheTVDB image until they are rebuilt or refreshed.
 
 ### Startup reliability (7.0.71–7.0.72)
@@ -484,6 +484,11 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **TMDb user sign-in with a QR code (7.5.103).** The TMDb user sign-in now asks *Yes / No / Cancel*: *Yes* opens the browser on this device as before, *No* shows a QR code to scan with your phone (the link is also written to the Kodi log), and *Cancel* or Back closes the question without an error.
 - **WeTrakr app key setting removed (7.5.104).** The add-on always uses its own built-in WeTrakr key, so you only need to authorize. If you had entered your own key, sign in to WeTrakr again.
 - **Drop and Hold can be undone from the title menu (7.5.105).** For a title that is already on the list, the Drop and Hold entries switch to *Remove from dropped* / *Remove from hold*, on Trakt (dropped), MDBList (dropped) and WeTrakr (dropped and on hold); Simkl already did this. The add-on keeps its own copy of these lists and reads a list again when the service says it changed. Trakt's *Drop show* is offered only for a show with at least one watched episode, because Trakt accepts a drop of an unwatched show but never lists it. Seren works the same way from 3.9.284.
+- **MDBList, sign-in and counts (7.5.106, 7.5.107).** The MDBList lists open with the sign-in alone; the sign-in countdown ticks every second; the sign-in window shows its QR code with the YouTube add-on disabled; Trakt Account Info counts from your lists when Trakt's statistics are all zero.
+- **Sync button and MDBList buttons (7.5.108-7.5.110).** Skins can offer a *sync_services* button for every signed-in service; the MDBList watchlist and collection entries follow your account.
+- **An emptied list stays open (7.5.111).** A watch-service or TMDb account list with nothing in it shows one *Nothing here yet* row instead of going back out of the add-on.
+- **Fewer limit pop-ups (7.5.111).** Request-limit pop-ups stop after 3 per service until that service's limit resets.
+- **Settings tidy-up (7.5.112, 7.5.113).** Settings -> Navigation has a switch to hide the *Restore Dropped* rows. The rows *Update players from URL*, *Clear cache*, *Backup* and *Restore* are no longer in the settings: use *Install players -> Install from URL* and the Tools menu.
 
 ## 3. First-Time Setup
 

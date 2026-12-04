@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.107"
+version="7.5.113"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,21 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.113
+- Added: a switch (Navigation) to hide the Restore Dropped Shows / Movies rows in dropped lists.
+- Changed: the settings rows &quot;Update players from URL&quot;, Clear cache, Backup and Restore are hidden; Install players and the Tools menu do the same.
+- Changed: shorter &quot;Counted from your lists&quot; line in Trakt Account Info.
+v7.5.112
+- Changed: the help texts of &quot;Scrobble items played by other add-ons&quot;, &quot;Let the watch services decide the resume bar&quot; and &quot;Keep menu pages for a quick Back&quot; now say when you would turn each one off.
+v7.5.111
+- Fixed: a watch service or TMDb account list that turns out empty (for example after removing its last title) now stays open with one &quot;Nothing here yet&quot; row instead of a pop-up and Kodi going back out of the add-on; while a watch service is paused the row says which one and until when.
+- Changed: request-limit pop-ups (limit reached, paused, few requests left, change saved or not saved, working again) now stop after 3 per service until that service&apos;s limit resets; &quot;working again&quot; after a reset is always shown.
+v7.5.110
+- Fixed: the MDBList collection button could offer Add for a title already in your collection, or Remove for one that was not.
+v7.5.109
+- Fixed: the MDBList watchlist button could offer Add for a title already on your watchlist, or Remove for one that was not.
+v7.5.108
+- Added: a sync_services action for skin buttons that offers every service you are signed in to.
 v7.5.107
 - Fixed: the sign-in window showing only text, without the QR code and background, when the YouTube add-on is disabled.
 v7.5.106

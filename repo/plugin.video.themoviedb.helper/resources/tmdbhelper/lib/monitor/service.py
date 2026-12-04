@@ -47,6 +47,7 @@ class ServiceMonitor(Poller):
         self.listitem_funcs = ListItemMonitorFunctions(self)
 
         get_property('ServiceStarted', 'True')
+        get_property('SyncServices', 'True')  # Tells skins the sync_services script action exists
 
         self.poller()
 
@@ -91,6 +92,7 @@ class ServiceMonitor(Poller):
         self.menu_monitor.exit = True
         if not self.update_monitor.abortRequested():
             get_property('ServiceStarted', clear_property=True)
+            get_property('SyncServices', clear_property=True)
             get_property('ServiceStop', clear_property=True)
 
 
