@@ -1,8 +1,40 @@
+import time
+import threading
+from hashlib import sha256
+from jurialmunkey.window import get_property
 from tmdbhelper.lib.api.request import RequestAPI
+from tmdbhelper.lib.addon.permissions import __access__
 from tmdbhelper.lib.api.api_keys.mdblist import API_KEY, CLIENT_ID, USER_TOKEN
 from tmdbhelper.lib.addon.plugin import ADDONPATH
 from tmdbhelper.lib.addon.logger import kodi_log
 from tmdbhelper.lib.items.itemlist import ItemListPagination, ListPagination
+
+OAUTH_URL = 'https://api.mdblist.com/oauth/'
+REFRESH_LEAD = 3 * 24 * 3600   # renew TMDb Helper's own sign-in this long before it expires (as Account Manager does)
+RENEW_BACKOFF = 900            # after a failed renewal no new try for 15 min (all processes)
+LOCK_PROP = 'MDBList.Renewing'          # Home property: time stamp of the process renewing right now
+LOCK_STALE = 30                # a lock older than this is ignored (its process died)
+LOCK_WAIT = 15                 # how long a second process waits for a renewal in progress, after a 401
+BACKOFF_PROP = 'MDBList.RenewBackoff'
+SIGNED_OUT_NOTICE = 'MDBList.SignedOutNotice'
+LOGIN_KEYS = ('mdblist_token', 'mdblist_refresh_token', 'mdblist_token_expires', 'mdblist_token_owner')
+
+
+def _fingerprint(token):
+    return sha256(token.encode('utf-8')).hexdigest()[:16] if token else ''
+
+
+def _num(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _addon():
+    """ A fresh Addon object: another process may have rotated the login since this process read its settings """
+    import xbmcaddon
+    return xbmcaddon.Addon('plugin.video.themoviedb.helper')
 
 
 class MDbListPaginationLists(ListPagination):
@@ -107,10 +139,175 @@ class MDbList(RequestAPI):
 
     @property
     def auth_headers(self):
-        token = self.user_token.value
+        token = self.usable_token()
         if not token:
             return {}
         return {'Authorization': f'Bearer {token}'}
+
+    # -- TMDb Helper's own sign-in renews itself. Account Manager's pushed token has no matching fingerprint and is never renewed here. --
+    _renew_lock = threading.RLock()  # class level: one process makes many MDbList objects
+
+    @staticmethod
+    def _stored():
+        if not (__access__.has_access('internal') or __access__.has_access('mdblist')):
+            return '', '', 0.0, ''  # the same gate as api_keys/mdblist.py: other add-ons do not get the sign-in
+        addon = _addon()
+        access, refresh, expires, owner = (f'{addon.getSettingString(key) or ""}'.strip() for key in LOGIN_KEYS)
+        return access, refresh, _num(expires), owner
+
+    @staticmethod
+    def _write(**values):
+        if not (__access__.has_access('internal') or __access__.has_access('mdblist')):
+            return  # nor may they change it
+        addon = _addon()
+        for key, value in values.items():
+            addon.setSettingString(key, value)
+
+    @staticmethod
+    def _is_own(access, refresh, owner):
+        return bool(access and refresh and owner and _fingerprint(access) == owner)
+
+    def own_login(self):
+        access, refresh, _, owner = self._stored()
+        return self._is_own(access, refresh, owner)
+
+    @staticmethod
+    def _expiring(expires):
+        return bool(expires) and expires - time.time() < REFRESH_LEAD  # unknown expiry: renewed only after a 401
+
+    def usable_token(self):
+        """ The saved access token; TMDb Helper's own login is renewed first when it expires soon. Never waits for another process's
+        renewal here: the token is still good for days and this is also called on Kodi's player thread. """
+        access, refresh, expires, owner = self._stored()
+        if self._is_own(access, refresh, owner) and self._expiring(expires):
+            return self._renew(seen_access=access, refused=False) or access
+        return access
+
+    @staticmethod
+    def _oauth_post(path, form):
+        """ Not through the shared request class: it logs the posted form on errors, and that holds the refresh token """
+        import requests
+        try:
+            return requests.post(f'{OAUTH_URL}{path}', data=form, timeout=15,
+                                 headers={'User-Agent': 'TMDbHelper', 'Accept': 'application/json'})
+        except requests.exceptions.RequestException as exc:
+            kodi_log(f'MDBList oauth/{path}: request failed - {type(exc).__name__}', 1)
+            return None
+
+    @staticmethod
+    def _backing_off():
+        return _num(get_property(BACKOFF_PROP)) > time.time()
+
+    @staticmethod
+    def _back_off():
+        get_property(BACKOFF_PROP, set_property=f'{time.time() + RENEW_BACKOFF}')
+
+    @staticmethod
+    def _settings_open():
+        import xbmc
+        return xbmc.getCondVisibility('Window.IsVisible(addonsettings)')  # hidden settings do not save while it is open
+
+    @staticmethod
+    def _lock_acquire(wait):
+        """ Shared by every Kodi process. Returns the lock's stamp, or None (held by another, or abort) """
+        import xbmc
+        monitor, deadline = xbmc.Monitor(), time.time() + wait
+        while True:
+            held = _num(get_property(LOCK_PROP))
+            if not held or time.time() - held > LOCK_STALE:
+                stamp = f'{time.time():.6f}'
+                get_property(LOCK_PROP, set_property=stamp)
+                if f'{get_property(LOCK_PROP) or ""}' == stamp:
+                    return stamp
+            if time.time() >= deadline or monitor.waitForAbort(0.25):
+                return None
+
+    @staticmethod
+    def _lock_release(stamp):
+        if stamp and f'{get_property(LOCK_PROP) or ""}' == stamp:
+            get_property(LOCK_PROP, clear_property=True)
+
+    def _renew(self, seen_access, refused):
+        """ Trade the own refresh token for new tokens. Returns the access token to use now when it differs from a refused one, else '' """
+        if self._backing_off() or self._settings_open():
+            return ''
+        with self._renew_lock:
+            stamp = self._lock_acquire(LOCK_WAIT if refused else 0)
+            try:
+                access, refresh, expires, owner = self._stored()  # fresh read: another process may have renewed meanwhile
+                if not self._is_own(access, refresh, owner):
+                    return ''
+                if access != seen_access:
+                    return access
+                if not stamp:
+                    return ''
+                if not refused and not self._expiring(expires):
+                    return access
+                response = self._oauth_post('token/', {
+                    'grant_type': 'refresh_token', 'refresh_token': refresh, 'client_id': self.client_id})
+                if response is None:
+                    self._back_off()
+                    return ''
+                try:
+                    data = response.json() or {}
+                except ValueError:
+                    data = {}
+                if response.status_code == 200:
+                    fresh = self._store_tokens(data, keep_refresh=refresh)
+                    if fresh:
+                        kodi_log('MDBList sign-in renewed', 1)
+                        return fresh
+                error = f'{data.get("error") or ""}'
+                if response.status_code in (400, 401) and error == 'invalid_grant':
+                    now = self._stored()
+                    if now[1] != refresh and self._is_own(now[0], now[1], now[3]):
+                        return now[0]  # another writer rotated it after all: theirs is the live one
+                    if now[1] == refresh:
+                        self._signed_out()
+                    return ''
+                kodi_log(f'MDBList sign-in renewal: HTTP {response.status_code} {error or "-"}, login kept', 1)
+                self._back_off()
+                return ''
+            finally:
+                self._lock_release(stamp)
+
+    def _store_tokens(self, data, keep_refresh=''):
+        """ Save a token answer; returns the access token, or '' when it holds none """
+        access = f'{data.get("access_token") or ""}'
+        if not access:
+            return ''
+        refresh = f'{data.get("refresh_token") or keep_refresh}'
+        expires_in = _num(data.get('expires_in'))
+        self._write(mdblist_refresh_token=refresh,
+                    mdblist_token_expires=f'{int(time.time() + expires_in)}' if expires_in else '',
+                    mdblist_token_owner=_fingerprint(access) if refresh else '',
+                    mdblist_token=access)
+        saved = self._stored()
+        if saved[0] != access or saved[1] != refresh:
+            kodi_log('MDBList sign-in did NOT save - sign in again if MDBList stops working', 1)
+        return access
+
+    def _clear_login(self):
+        self._write(mdblist_token_owner='', mdblist_refresh_token='', mdblist_token_expires='', mdblist_token='')  # never the API key
+
+    def _signed_out(self):
+        self._clear_login()
+        kodi_log('MDBList signed out: the refresh token was refused (invalid_grant)', 1)
+        if get_property(SIGNED_OUT_NOTICE):
+            return
+        get_property(SIGNED_OUT_NOTICE, set_property='1')
+        from xbmcgui import Dialog
+        Dialog().notification('TMDbHelper', 'MDBList sign-in expired - authorize again in the settings', icon=f'{ADDONPATH}/icon.png')
+
+    def fresh_token_after_401(self, sent):
+        """ The token to retry with after MDBList refused `sent`, or '' """
+        access, refresh, _, owner = self._stored()
+        if access and access != sent:
+            return access
+        if self._is_own(access, refresh, owner):
+            fresh = self._renew(seen_access=sent, refused=True)
+            return fresh if fresh and fresh != sent else ''
+        return ''
 
     @property
     def mdblist_syncdata(self):
@@ -132,8 +329,22 @@ class MDbList(RequestAPI):
         return {**(headers or {}), **auth} if auth else headers
 
     def get_simple_api_request(self, request=None, postdata=None, headers=None, method=None):
-        return super().get_simple_api_request(
-            request=request, postdata=postdata, headers=self._with_token(request, headers), method=method)
+        headers = self._with_token(request, headers)
+        response = super().get_simple_api_request(request=request, postdata=postdata, headers=headers, method=method)
+        if (response is None or getattr(response, 'status_code', 0) != 401 or not request
+                or not request.startswith(self.req_api_url) or '/oauth/' in request):
+            return response
+        sent = f'{(headers or {}).get("Authorization") or ""}'
+        if not sent.startswith('Bearer '):
+            return response
+        fresh = self.fresh_token_after_401(sent[7:])
+        if not fresh:
+            return response
+        retry = super().get_simple_api_request(
+            request=request, postdata=postdata, headers={**headers, 'Authorization': f'Bearer {fresh}'}, method=method)
+        if retry is not None and getattr(retry, 'status_code', 0) == 401:
+            self._back_off()  # the new token is refused too: stop renewing for a while
+        return retry
 
     def login(self, force=True):
         if not force:
@@ -161,7 +372,7 @@ class MDbList(RequestAPI):
             qr_link=response.get('verification_uri_complete') or verification_url)  # MDBList's own complete link, the code is in it
         auth_dialog.create()
 
-        access_token = None
+        approved = None
         while progress < expires_in:
             if auth_dialog.iscanceled():
                 auth_dialog.close()
@@ -180,17 +391,20 @@ class MDbList(RequestAPI):
                     'device_code': device_code,
                     'client_id': self.client_id})
             if result and result.get('access_token'):
-                access_token = result['access_token']
+                approved = result
                 break
 
         auth_dialog.close()
 
-        if not access_token:
+        if not approved:
             Dialog().ok('MDBList', 'Authorization failed or timed out.')
             return
 
-        self.user_token.value = access_token
-        kodi_log('MDBList authenticated successfully', 1)
+        self._clear_login()
+        self._store_tokens(approved)
+        for prop in (BACKOFF_PROP, SIGNED_OUT_NOTICE):
+            get_property(prop, clear_property=True)
+        kodi_log(f'MDBList authenticated successfully, refresh token {"issued" if approved.get("refresh_token") else "NOT issued"}', 1)
         Dialog().notification('TMDbHelper', 'MDBList authorized', icon=f'{ADDONPATH}/icon.png')
 
     def logout(self):
@@ -198,13 +412,15 @@ class MDbList(RequestAPI):
         if not Dialog().yesno('MDBList', 'Logout of MDBList account?'):
             return
 
-        token = self.user_token.value
-        if token:
+        token = self._stored()[0]
+        if token and self.own_login():  # a token pushed by Account Manager is shared with Seren: never revoke it from here
             self.get_api_request(
                 'https://api.mdblist.com/oauth/revoke_token/',
                 postdata={'token': token, 'client_id': self.client_id})
 
-        self.user_token.value = ''
+        self._clear_login()
+        for prop in (BACKOFF_PROP, SIGNED_OUT_NOTICE):
+            get_property(prop, clear_property=True)
         self.mdblist_syncdata.clear_all()  # Nothing of this account may survive into the next login
         kodi_log('MDBList logged out', 1)
         from tmdbhelper.lib.script.method.kodi_utils import container_refresh

@@ -153,11 +153,20 @@ def combined_score(item, min_votes=MIN_VOTES):
     return sum(values) / len(values) if values else None
 
 
+def _mdblist_token():
+    """The saved MDBList sign-in, renewed first when it is TMDb Helper's own and about to expire."""
+    try:
+        from tmdbhelper.lib.api.mdblist.api import MDbList
+        return MDbList().usable_token()
+    except Exception:
+        return get_setting('mdblist_token', 'str')
+
+
 def fetch_scores(tmdb_ids, post=None, media='tv'):
     """{tmdb id: combined score or None} from MDBList, or None when MDBList cannot be used (no key, HTTP error)."""
     url = MDBLIST_URL.replace('/show', '/movie') if media == 'movie' else MDBLIST_URL
     key = get_setting('mdblist_apikey', 'str')
-    token = '' if key else get_setting('mdblist_token', 'str')
+    token = '' if key else _mdblist_token()
     if not key and not token:
         kodi_log('Asian Trending: no MDBList sign-in or API key', 1)
         return None

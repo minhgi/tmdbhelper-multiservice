@@ -324,7 +324,7 @@ def mdblist_account_info(**kwargs):
     title = 'TMDb Helper: MDBList Account'
     try:
         api = MDbList()
-        token = api.user_token.value
+        token = api.usable_token()
         if not token and not api.api_key:
             Dialog().ok('TMDb Helper', 'MDBList: Not authorised - authorise from settings.')
             return
@@ -338,6 +338,12 @@ def mdblist_account_info(**kwargs):
         # explains) into a stall and hide the X-RateLimit-* headers.
         try:
             response = requests.get('https://api.mdblist.com/user', params=params, headers=headers, timeout=10)
+            # this one route answers a bad sign-in with 403 'Invalid OAuth token'; the others answer 401
+            refused = response.status_code == 401 or (response.status_code == 403 and 'Invalid OAuth token' in response.text)
+            fresh = api.fresh_token_after_401(token) if token and refused else ''
+            if fresh:
+                headers['Authorization'] = f'Bearer {fresh}'
+                response = requests.get('https://api.mdblist.com/user', params=params, headers=headers, timeout=10)
         except Exception as exc:
             # type name only - a requests exception's text can carry the full URL, apikey= included
             kodi_log(f'MDBList account info request failed: {type(exc).__name__}', 1)
