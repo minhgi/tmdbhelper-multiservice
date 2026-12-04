@@ -23,7 +23,18 @@ def progress_bg(func):
         self.dialog_progress_bg = DialogProgressSyncBG()
         self.dialog_progress_bg.heading = f'Simkl Syncing {self.item_type} {self.method}'
         self.dialog_progress_bg.create()
-        data = func(self, *args, **kwargs)
+        start = None
+        if self.dialog_progress_bg.dialog_progress_bg_enabled:  # 7.5.119: the service may hold this bar on screen (addon/syncbar.py)
+            import time
+            from tmdbhelper.lib.addon import syncbar
+            heading = self.dialog_progress_bg.heading
+            start = time.time()
+            syncbar.note_simkl(start, 0, heading)
+        try:
+            data = func(self, *args, **kwargs)
+        finally:
+            if start is not None:
+                syncbar.note_simkl(start, time.time(), heading)
         self.dialog_progress_bg.close()
         return data
     return wrapper
