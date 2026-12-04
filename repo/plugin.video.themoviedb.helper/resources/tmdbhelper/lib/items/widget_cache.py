@@ -366,27 +366,13 @@ def is_cache_valid(paramstring, row=False):
     return cache_mtime > last_invalidated
 
 
-def load_cache(paramstring, handle, row=False):
-    """Load cached widget items and add them to the Kodi directory listing.
-    Returns True if cache was served, False if cache miss."""
-    from xbmcplugin import addDirectoryItems, setPluginCategory, setContent, endOfDirectory
+def _cached_listitems(data, trim=None, path_infolabel=False):
+    """[(url, ListItem, is_folder)] from saved item data.
+    trim: leave out properties no skin row shows (None: only under Bingie). path_infolabel: set infolabels 'path' as a built item has it."""
     from infotagger.listitem import ListItemInfoTag
-    from json import loads as json_loads
-
-    cache_key = _get_cache_key(paramstring, row)
-    cache_path = _get_cache_path(cache_key)
-
-    try:
-        with open(cache_path, 'r', encoding='utf-8') as f:
-            data = json_loads(f.read())
-    except Exception:
-        return False
-
-    if not data or not data.get('items'):
-        return False
-
     import xbmc
-    trim = xbmc.getSkinDir() == _TRIM_SKIN
+    if trim is None:
+        trim = xbmc.getSkinDir() == _TRIM_SKIN
     kodi_items = []
     for ci in data['items']:
         li = xbmcgui.ListItem(label=ci.get('label', ''), label2=ci.get('label2', ''), path=ci.get('url', ''), offscreen=True)
@@ -396,7 +382,7 @@ def load_cache(paramstring, handle, row=False):
             if v is not None and k not in ('ResumeTime', 'TotalTime') and not (trim and (k in _TRIM_PROPS or k.startswith(_TRIM_PREFIXES)))})  # the two times are set below with set_resume_point, as a fresh build does (the old property route is deprecated in Kodi)
 
         info_tag = ListItemInfoTag(li)
-        info_tag.set_info(ci.get('infolabels', {}))
+        info_tag.set_info(dict(ci.get('infolabels', {}), path=ci.get('url', '')) if path_infolabel else ci.get('infolabels', {}))
         info_tag.set_unique_ids(ci.get('unique_ids', {}), default_id='')  # '' is Kodi's own default; the infotagger's None default makes Kodi log a deprecation warning
         info_tag.set_cast([{k: v for k, v in i.items() if v is not None} for i in ci.get('cast', [])])  # older caches hold None thumbnails/roles; Kodi warns when an Actor gets None
         info_tag.set_stream_details(ci.get('stream_details', {}))
@@ -421,6 +407,29 @@ def load_cache(paramstring, handle, row=False):
 
         kodi_items.append((ci.get('url', ''), li, ci.get('is_folder', True)))
 
+    return kodi_items
+
+
+def load_cache(paramstring, handle, row=False):
+    """Load cached widget items and add them to the Kodi directory listing.
+    Returns True if cache was served, False if cache miss."""
+    from xbmcplugin import addDirectoryItems, setPluginCategory, setContent, endOfDirectory
+    from json import loads as json_loads
+
+    cache_key = _get_cache_key(paramstring, row)
+    cache_path = _get_cache_path(cache_key)
+
+    try:
+        with open(cache_path, 'r', encoding='utf-8') as f:
+            data = json_loads(f.read())
+    except Exception:
+        return False
+
+    if not data or not data.get('items'):
+        return False
+
+    kodi_items = _cached_listitems(data)
+
     addDirectoryItems(handle, kodi_items)
     setPluginCategory(handle, data.get('plugin_category', ''))
     setContent(handle, data.get('container_content', ''))
@@ -430,18 +439,7 @@ def load_cache(paramstring, handle, row=False):
     return True
 
 
-def save_cache(paramstring, items, plugin_category='', container_content='', touch=True, row=False):
-    """Save built widget items to cache after the full pipeline has run.
-    touch=False: rebuilt by the service, so it does not count as the user opening the widget.
-    row=True: a plain list the skin shows as a row (see is_skin_row)."""
-    from json import dumps as json_dumps
-
-    if not items:
-        return
-
-    cache_key = _get_cache_key(paramstring, row)
-    cache_path = _get_cache_path(cache_key)
-
+def _serialize_items(items):
     cached_items = []
     for li in items:
         if not li:
@@ -464,6 +462,23 @@ def save_cache(paramstring, items, plugin_category='', container_content='', tou
         except Exception as exc:
             kodi_log(f'WidgetCache: Failed to serialize item: {exc}', 1)
             continue
+
+    return cached_items
+
+
+def save_cache(paramstring, items, plugin_category='', container_content='', touch=True, row=False):
+    """Save built widget items to cache after the full pipeline has run.
+    touch=False: rebuilt by the service, so it does not count as the user opening the widget.
+    row=True: a plain list the skin shows as a row (see is_skin_row)."""
+    from json import dumps as json_dumps
+
+    if not items:
+        return
+
+    cache_key = _get_cache_key(paramstring, row)
+    cache_path = _get_cache_path(cache_key)
+
+    cached_items = _serialize_items(items)
 
     if not cached_items:
         return
@@ -621,6 +636,190 @@ def seed_needs_warm(paramstring, row):
         return time.time() - os.path.getmtime(path) >= STARTUP_CACHE_MAX_AGE_HOURS * 3600
     except OSError:
         return True
+
+
+# ---- Episode list cache (7.5.115): the season episode lists a user moves between (Bingie's Seasons view, a show's season folders).
+# Short lived: a change made in the add-on or in Kodi's video database, a settings change, a playback stop or a new "last
+# activities" answer of a watch service drops it (drop_eplists and _eplist_valid). Not in the widget index, so the service never rebuilds these on its own.
+EPLIST_MAX_AGE = 600  # the same time each service's "last activities" answer is reused for
+EPLIST_SINCE = 'TMDbHelper.EpList.Since'  # first episode list request of this Kodi session: older files are not used
+EPLIST_DROPPED = 'TMDbHelper.EpList.Dropped'  # no list built before this time is shown (drop_eplists)
+EPLIST_LATEST = 'TMDbHelper.EpList.Latest'  # token of the newest episode list request: an older pre-warm gives up
+_ACTIVITY_PROPS = ('TraktNewSyncLastActivities', 'MDbList.LastActivities', 'Simkl.LastActivities', 'WeTrakr.LastActivities')
+
+
+def eplist_enabled():
+    return rowcache_enabled()
+
+
+def _home_float(name):
+    try:
+        return float(xbmcgui.Window(10000).getProperty(name) or 0)
+    except (ValueError, TypeError):
+        return 0.0
+
+
+def drop_eplists():
+    """Something an episode list shows may have changed: nothing built before now is shown again."""
+    import time
+    xbmcgui.Window(10000).setProperty(EPLIST_DROPPED, str(time.time()))
+
+
+def eplist_key(paramstring):
+    clean = '&'.join(sorted(strip_reload(paramstring).split('&')))  # the same list asked with another parameter order
+    return 'ep_' + _get_cache_key(clean, row=True, salt=_get_settings_salt(True) + '|eplist')
+
+
+def note_eplist_request(paramstring):
+    """Called for every episode list the user (or a skin) asks for. Returns the token the pre-warm checks."""
+    import time
+    home = xbmcgui.Window(10000)
+    now = time.time()
+    if not home.getProperty(EPLIST_SINCE):
+        home.setProperty(EPLIST_SINCE, str(now))
+    token = f'{now}|{paramstring}'
+    home.setProperty(EPLIST_LATEST, token)
+    return token
+
+
+def eplist_still_latest(token, wait=0.0):
+    """False once another episode list was asked for, a video plays or Kodi shuts down; waits up to `wait` seconds first."""
+    import time
+    import xbmc
+    home = xbmcgui.Window(10000)
+    monitor = xbmc.Monitor()
+    end = time.time() + wait
+    while True:
+        if home.getProperty(EPLIST_LATEST) != token or xbmc.Player().isPlayingVideo():
+            return False
+        if time.time() >= end:
+            return not monitor.abortRequested()
+        if monitor.waitForAbort(0.1):
+            return False
+
+
+def activity_snapshot():
+    from jurialmunkey.window import get_property
+    return [get_property(name) or '' for name in _ACTIVITY_PROPS]
+
+
+def _activity_expired(value):
+    from json import loads as json_loads
+    from tmdbhelper.lib.addon.tmdate import get_timestamp
+    try:
+        data = json_loads(value)
+        return not get_timestamp(data.get('expiry') or 0)
+    except Exception:
+        return True
+
+
+def _eplist_valid(data):
+    import time
+    since = _home_float(EPLIST_SINCE)
+    built = data.get('built') or 0
+    if not since or built < since or time.time() - built >= EPLIST_MAX_AGE:
+        return False
+    # `built` is when the build STARTED, so a change made while it ran also drops it
+    if built <= max(get_last_invalidated(), get_hard_invalidated(), _home_float(EPLIST_DROPPED)):
+        return False
+    saved = data.get('activities') or []
+    now = activity_snapshot()
+    if len(saved) != len(now):
+        return False
+    for before, after, was_expired in zip(saved, now, data.get('activities_expired') or []):
+        if before != after:
+            return False  # a service was asked again since: its data may have moved
+        if after and not was_expired and _activity_expired(after):
+            return False  # a normal build would ask the service now
+    return True
+
+
+def _read_eplist(paramstring):
+    """The saved list if it may be shown, else None."""
+    from json import loads as json_loads
+    try:
+        with open(_get_cache_path(eplist_key(paramstring)), 'r', encoding='utf-8') as f:
+            data = json_loads(f.read())
+        return data if data.get('items') and _eplist_valid(data) else None
+    except Exception:
+        return None
+
+
+def eplist_fresh(paramstring):
+    return _read_eplist(paramstring) is not None
+
+
+def load_eplist_cache(paramstring, handle):
+    """Show the saved episode list. Returns the saved data, or None (nothing was added: build as usual)."""
+    data = _read_eplist(paramstring)
+    if data is None:
+        return None
+    from xbmcplugin import addDirectoryItems, setPluginCategory, setContent, setProperty, addSortMethod, endOfDirectory
+    try:
+        kodi_items = _cached_listitems(data, trim=False, path_infolabel=True)  # a full list view, not a skin row: nothing trimmed
+    except Exception as exc:
+        kodi_log(f'EpList: saved list not usable: {exc}', 1)
+        return None
+    for k, v in (data.get('params') or {}).items():
+        setProperty(handle, k, v)
+    addDirectoryItems(handle, kodi_items)
+    setPluginCategory(handle, data.get('plugin_category', ''))
+    setContent(handle, data.get('container_content', ''))
+    for i in data.get('sort_methods') or []:
+        addSortMethod(handle, **i)
+    endOfDirectory(handle, updateListing=False, cacheToDisc=data.get('cache_to_disc', True))
+    kodi_log(f'EpList: HIT {eplist_key(paramstring)} ({len(kodi_items)} items)', 2)
+    return data
+
+
+def save_eplist_cache(paramstring, items, built, container, seasons_total=None, before=None):
+    """built / before: time.time() and activity_snapshot() from before the build started."""
+    from json import dumps as json_dumps
+    if not items or container.container_update or container.container_refresh:
+        return
+    try:
+        cached_items = _serialize_items(items)
+        if not cached_items:
+            return
+        activities = activity_snapshot()
+        if any(old and old != new and not _activity_expired(old) for old, new in zip(before or [], activities)):
+            return  # a service answered anew while the list was built: it may hold the older answer
+        data = {
+            'items': cached_items,
+            'plugin_category': container.plugin_category,
+            'container_content': container.container_content,
+            'params': container.property_params,
+            'sort_methods': container.sort_methods,
+            'cache_to_disc': container.cache_to_disc,
+            'built': built,
+            'seasons_total': seasons_total,
+            'activities': activities,
+            'activities_expired': [bool(i) and _activity_expired(i) for i in activities],
+        }
+        _write_atomic(_get_cache_path(eplist_key(paramstring)), json_dumps(data))
+        kodi_log(f'EpList: SAVED {eplist_key(paramstring)} ({len(cached_items)} items)', 2)
+    except Exception as exc:
+        kodi_log(f'EpList: failed to save: {exc}', 1)
+
+
+def eplist_neighbours(paramstring, seasons_total=None):
+    """The next and the previous season of the same show, as paramstrings (not for the season layout's `lseason=` paths)."""
+    parts = paramstring.split('&')
+    if any(i.startswith('lseason=') for i in parts):
+        return []
+    token = next((i for i in parts if i.startswith('season=')), None)
+    try:
+        season = int(token[7:])
+    except (TypeError, ValueError):
+        return []
+    if season < 1:
+        return []
+    try:
+        total = int(seasons_total)
+    except (TypeError, ValueError):
+        total = 0  # unknown: try the next one anyway
+    wanted = [i for i in (season + 1, season - 1) if i >= 1 and not (total and i > total and i > season)]
+    return ['&'.join(f'season={n}' if i == token else i for i in parts) for n in wanted]
 
 
 def clear_cache():

@@ -81,6 +81,15 @@ class UpdateMonitor(xbmc.Monitor):
         from tmdbhelper.lib.update.tagger import LibraryTagger
         SafeThread(target=LibraryTagger).start()
 
+    @staticmethod
+    def _drop_episode_lists():
+        from tmdbhelper.lib.items.widget_cache import drop_eplists
+        drop_eplists()
+
+    def onNotification(self, sender, method, data):
+        if method.startswith('VideoLibrary.'):  # a watched mark or resume point changed in Kodi's own database, or a scan
+            self._drop_episode_lists()
+
     def onScanFinished(self, library):
         if library == 'video':
             self.run_library_tagger()
@@ -124,6 +133,7 @@ class UpdateMonitor(xbmc.Monitor):
     def onSettingsChanged(self):
         """Language, artwork or watch-service setting changed: make the skins ask for their widgets again.
         Compared with the last state because the add-on also writes its own settings (tokens, flags) and each write comes here."""
+        self._drop_episode_lists()  # any setting may change what an episode list holds (season layout, local database, ...)
         self._check_trakt_switch()
         self._refresh_menu_if_shown()
         try:

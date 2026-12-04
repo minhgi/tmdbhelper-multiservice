@@ -42,6 +42,9 @@ from tmdbhelper.lib.items.kodi import KodiDb
 """
 
 
+EPLIST_PREWARM_WAIT = 0.8  # seconds without another episode list request before a neighbouring season is built
+
+
 class ContainerDirectoryCommon(CommonContainerAPIs):
     def __init__(self, handle, paramstring, **kwargs):
         # Log Settings
@@ -97,6 +100,14 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             return False
         from tmdbhelper.lib.items.widget_cache import is_skin_row
         return is_skin_row(self.paramstring, self.params.get('info'))
+
+    @cached_property
+    def is_eplist_cache(self):
+        """A season's episode list opened by Kodi or the skin: saved for a short time (widget_cache, "Episode list cache")."""
+        if self.handle == -1 or self.params.get('info') != 'episodes' or self.is_widget or self.is_skin_row:
+            return False
+        from tmdbhelper.lib.items.widget_cache import eplist_enabled
+        return eplist_enabled()
 
     @cached_property
     def is_cacheonly(self):
@@ -500,6 +511,34 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         except Exception:
             pass
 
+    def _eplist_seasons_total(self):
+        try:
+            return self.ib.parent_tv['listitem']['infolabels']['season']
+        except Exception:
+            return None
+
+    def _prewarm_neighbours(self, token, seasons_total=None):
+        """After the list is on screen: build the next and the previous season too, so moving there is instant.
+        Gives up as soon as another episode list is asked for."""
+        try:
+            from tmdbhelper.lib.items.widget_cache import (
+                prewarm_enabled, eplist_neighbours, eplist_still_latest, eplist_fresh, save_eplist_cache, activity_snapshot)
+            if not prewarm_enabled():
+                return
+            for paramstring in eplist_neighbours(self.paramstring, seasons_total):
+                if eplist_fresh(paramstring):
+                    continue
+                if not eplist_still_latest(token, EPLIST_PREWARM_WAIT):
+                    return
+                import time
+                from tmdbhelper.lib.monitor.widget_warmer import WidgetWarmer
+                built, before = time.time(), activity_snapshot()
+                items, container = WidgetWarmer._build(paramstring)
+                save_eplist_cache(paramstring, items, built, container, seasons_total, before)
+                kodi_log(f'EpList: pre-warmed {paramstring} ({time.time() - built:.1f} s)', 2)
+        except Exception as exc:
+            kodi_log(f'EpList: pre-warm failed: {exc}', 1)
+
     def _stale_kodi_marks(self, items):
         """Items whose own Kodi resume point is to be reset because no watch service holds one (GitHub issue #13, 7.0.110)."""
         try:
@@ -574,6 +613,17 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                     note_used(self.paramstring, row)
                     return
 
+        eplist = self.is_eplist_cache and not items_only and build_items
+        if eplist:
+            import time
+            from tmdbhelper.lib.items.widget_cache import note_eplist_request, load_eplist_cache, activity_snapshot
+            eplist_token = note_eplist_request(self.paramstring)
+            cached = load_eplist_cache(self.paramstring, self.handle)
+            if cached:
+                self._prewarm_neighbours(eplist_token, cached.get('seasons_total'))
+                return
+            eplist_built, eplist_before = time.time(), activity_snapshot()
+
         with TimerList(self.timer_lists, 'total', logging=self.log_timers):
             if self._sync_threads_need_requests() and (get_setting('service_trakt') or get_setting('service_mdblist') or get_setting('service_simkl') or get_setting('service_wetrakr')):
                 from tmdbhelper.lib.addon.thread import preload_requests
@@ -610,6 +660,9 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 elif self.is_skin_row and not (self.container_update or self.container_refresh):
                     from tmdbhelper.lib.items.widget_cache import save_cache
                     save_cache(self.paramstring, items, self.plugin_category, self.container_content, row=True)
+                elif eplist:
+                    from tmdbhelper.lib.items.widget_cache import save_eplist_cache
+                    save_eplist_cache(self.paramstring, items, eplist_built, self, self._eplist_seasons_total(), eplist_before)
                 marks = self._stale_kodi_marks(items)  # normally []: only items Kodi still holds a resume point for that no service has one for
                 if marks:
                     marks = self._reset_kodi_marks(marks, 'BEFORE_LIST')
@@ -626,6 +679,8 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             executebuiltin('Container.Refresh')
         if marks:
             self._reset_kodi_marks(marks, 'AFTER_LIST')  # last of all: the list is already shown, the rest of the resets hold nothing up
+        if eplist:
+            self._prewarm_neighbours(eplist_token, self._eplist_seasons_total())
 
 
 class ContainerDirectoryItemBuilder(ContainerDirectoryCommon):

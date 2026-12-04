@@ -256,10 +256,17 @@ def write_entry(service, entry):
     """Called by outbox.capture right after a mark was saved (the account is the one that is signed in)."""
     if paint(_syncdata(service), entry):
         kodi_log(f'Outbox: {service} {entry.get("key")} {shown_as(entry)}', 1)
+    _drop_episode_lists()
 
 
 def clear_entry(service, entry):
     unpaint(_syncdata(service), entry)
+    _drop_episode_lists()
+
+
+def _drop_episode_lists():
+    from tmdbhelper.lib.items.widget_cache import drop_eplists
+    drop_eplists()
 
 
 def current_account(service):

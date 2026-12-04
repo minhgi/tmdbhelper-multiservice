@@ -71,6 +71,18 @@ def _mdb_post(mdb, payload, *path_parts):
         return None
 
 
+def _drops_episode_lists(mirror):
+    """A mirror can change a local watched copy after the lists were already refreshed: drop the saved episode lists afterwards."""
+    def wrapper(*args, **kwargs):
+        try:
+            return mirror(*args, **kwargs)
+        finally:
+            from tmdbhelper.lib.items.widget_cache import drop_eplists
+            drop_eplists()
+    wrapper.__name__, wrapper.__doc__ = mirror.__name__, mirror.__doc__
+    return wrapper
+
+
 def _update_mdb_watched_db(mdb, tmdb_type, tmdb_id, season, episode, value):
     """Mirror ItemMDbListWatched.update_watched_in_db() exactly.
     Only writes for movie/episode rows (same scope as the original).
@@ -220,6 +232,7 @@ def _trakt_post(trakt, *method_parts, postdata):
 
 # ── Trakt → MDBList mirrors ────────────────────────────────────────────────────
 
+@_drops_episode_lists
 def mirror_watched_to_mdblist(tmdb_type, tmdb_id, season, episode, remove):
     if not _can_mirror_to_mdblist():
         return
@@ -241,6 +254,7 @@ def mirror_watched_to_mdblist(tmdb_type, tmdb_id, season, episode, remove):
         kodi_log(f'cross_sync mirror_watched_to_mdblist error: {exc}', 2)
 
 
+@_drops_episode_lists
 def mirror_rating_to_mdblist(tmdb_type, tmdb_id, season, episode, rating):
     """Mirror Trakt rating to MDBList.
     Trakt ItemRating has allow_seasons=False, so only movie/show/episode arrive here.
@@ -278,6 +292,7 @@ def mirror_rating_to_mdblist(tmdb_type, tmdb_id, season, episode, rating):
         kodi_log(f'cross_sync mirror_rating_to_mdblist error: {exc}', 2)
 
 
+@_drops_episode_lists
 def mirror_watchlist_to_mdblist(tmdb_type, tmdb_id, remove):
     """Mirror Trakt watchlist add/remove to MDBList.
     Local DB write mirrors update_toggle_in_db() — watchlist_listed_at has no
@@ -297,6 +312,7 @@ def mirror_watchlist_to_mdblist(tmdb_type, tmdb_id, remove):
         kodi_log(f'cross_sync mirror_watchlist_to_mdblist error: {exc}', 2)
 
 
+@_drops_episode_lists
 def mirror_collection_to_mdblist(tmdb_type, tmdb_id, season, episode, remove):
     """Mirror Trakt collection add/remove to MDBList.
     Local DB write mirrors update_toggle_in_db() — same reasoning as watchlist.
@@ -317,6 +333,7 @@ def mirror_collection_to_mdblist(tmdb_type, tmdb_id, season, episode, remove):
 
 # ── MDBList → Trakt mirrors ────────────────────────────────────────────────────
 
+@_drops_episode_lists
 def mirror_watched_to_trakt(tmdb_type, tmdb_id, season, episode, remove):
     if not _can_mirror_to_trakt():
         return
@@ -337,6 +354,7 @@ def mirror_watched_to_trakt(tmdb_type, tmdb_id, season, episode, remove):
         kodi_log(f'cross_sync mirror_watched_to_trakt error: {exc}', 2)
 
 
+@_drops_episode_lists
 def mirror_rating_to_trakt(tmdb_type, tmdb_id, season, episode, rating):
     """Mirror MDBList rating to Trakt.
     Season-level ratings are skipped: Trakt uses a different nested payload format
@@ -367,6 +385,7 @@ def mirror_rating_to_trakt(tmdb_type, tmdb_id, season, episode, rating):
         kodi_log(f'cross_sync mirror_rating_to_trakt error: {exc}', 2)
 
 
+@_drops_episode_lists
 def mirror_watchlist_to_trakt(tmdb_type, tmdb_id, remove):
     if not _can_mirror_to_trakt():
         return
@@ -387,6 +406,7 @@ def mirror_watchlist_to_trakt(tmdb_type, tmdb_id, remove):
         kodi_log(f'cross_sync mirror_watchlist_to_trakt error: {exc}', 2)
 
 
+@_drops_episode_lists
 def mirror_collection_to_trakt(tmdb_type, tmdb_id, season, episode, remove):
     if not _can_mirror_to_trakt():
         return
@@ -537,6 +557,7 @@ def _update_simkl_status_db(simkl, tmdb_type, tmdb_id, key, value):
 
 # ── → Simkl mirrors ────────────────────────────────────────────────────────────
 
+@_drops_episode_lists
 def mirror_watched_to_simkl(tmdb_type, tmdb_id, season, episode, remove):
     """Mirror watched/unwatched to Simkl. An episode (7.5.99; before that episodes were skipped) goes only when its number is the same
     episode on TMDb and on Simkl (Simkl numbers episodes the TVDB way): checked by title and air date, anything that cannot be checked is not sent.
@@ -621,6 +642,7 @@ def _simkl_movie_is_watched(simkl, tmdb_id):
         return False
 
 
+@_drops_episode_lists
 def mirror_watchlist_to_simkl(tmdb_type, tmdb_id):
     """Mirror watchlist add to Simkl plan-to-watch. Add-only — removes are NOT mirrored:
     Simkl's history/remove endpoint clears ALL list status including watched/completed.
@@ -678,6 +700,7 @@ def _rating_label(tmdb_type, tmdb_id, season, episode):
     return f'{tmdb_type} {tmdb_id}{numbers}'
 
 
+@_drops_episode_lists
 def mirror_rating_to_wetrakr(tmdb_type, tmdb_id, season, episode, rating):
     """A rating given (or, rating 0, removed) on Trakt, MDBList or Simkl goes to WeTrakr. Direct API call only (no Item* class: no echo)."""
     try:
@@ -709,6 +732,7 @@ def mirror_rating_to_wetrakr(tmdb_type, tmdb_id, season, episode, rating):
         kodi_log(f'cross_sync mirror_rating_to_wetrakr error: {type(exc).__name__}: {exc}', 2)
 
 
+@_drops_episode_lists
 def mirror_rating_from_wetrakr(tmdb_type, tmdb_id, season, episode, rating):
     """A rating given (or, rating 0, removed) on WeTrakr goes to Trakt and MDBList, and to Simkl under that mirror's own setting and checks."""
     try:
@@ -802,6 +826,7 @@ def _update_simkl_rating_db(simkl, tmdb_type, tmdb_id, rating):
         kodi_log(f'cross_sync: Simkl rating DB update error: {exc}', 2)
 
 
+@_drops_episode_lists
 def mirror_rating_to_simkl(tmdb_type, tmdb_id, season, episode, rating):
     """A movie or show rating given (or, rating 0, removed) on Trakt, MDBList or WeTrakr goes to Simkl. Never a season or an episode
     (a season rating overwrites the show's on Simkl). Direct API call only (no Item* class: no echo)."""
@@ -963,6 +988,7 @@ def _wetrakr_clear_paused(api, tmdb_type, tmdb_id, season, episode):
         kodi_log(f'cross_sync: WeTrakr resume point not cleared - {type(exc).__name__}', 1)
 
 
+@_drops_episode_lists
 def mirror_watched_to_wetrakr(tmdb_type, tmdb_id, season, episode, remove):
     """Mark as watched / unwatched made on Trakt, MDBList or Simkl. Unwatched removes every play (remove/all), as the other services do."""
     try:
@@ -1000,6 +1026,7 @@ def mirror_watched_to_wetrakr(tmdb_type, tmdb_id, season, episode, remove):
         kodi_log(f'cross_sync mirror_watched_to_wetrakr error: {type(exc).__name__}: {exc}', 2)
 
 
+@_drops_episode_lists
 def mirror_bulk_unwatched_to_wetrakr(tmdb_id, seasons, episodes):
     """The ticked seasons / episodes of the Unwatched seasons / episodes pickers, in one request. Never a whole show: without a nested
     season the request would wipe every play of the show, so nothing is sent then. Returns (ok, text) for the result dialog, or None."""
@@ -1048,6 +1075,7 @@ def _wetrakr_list_holding(api, kind, tmdb_id):
     return True, None
 
 
+@_drops_episode_lists
 def mirror_watchlist_to_wetrakr(tmdb_type, tmdb_id, remove):
     """Watchlist add / remove = WeTrakr's planning list. Adding moves a title off any other list there, so it is sent only when a fresh
     read finds the title on no list. A removal names the planning list, so it can touch nothing else."""
@@ -1078,6 +1106,7 @@ def mirror_watchlist_to_wetrakr(tmdb_type, tmdb_id, remove):
         kodi_log(f'cross_sync mirror_watchlist_to_wetrakr error: {type(exc).__name__}: {exc}', 2)
 
 
+@_drops_episode_lists
 def mirror_watchlist_from_wetrakr(tmdb_type, tmdb_id, remove):
     """Add to / remove from Plan to Watch in WeTrakr's menu goes to the Trakt and MDBList watchlists, and an add to Simkl plan-to-watch (a removal
     is not sent to Simkl: its only removal clears every status). None of the calls below sends anything back to WeTrakr (no echo)."""
@@ -1125,6 +1154,7 @@ def _wetrakr_in_library(api, kind, tmdb_id):
     return False if rows_read == total else None
 
 
+@_drops_episode_lists
 def mirror_collection_to_wetrakr(tmdb_type, tmdb_id, season, episode, remove):
     """Collection add / remove = WeTrakr's library, whole titles only (as the background sync). The add makes a copy with the sync's own
     copy_key, and only when the library does not hold the title yet. A removal takes only copies carrying that prefix: a copy the user made
@@ -1164,6 +1194,7 @@ def mirror_collection_to_wetrakr(tmdb_type, tmdb_id, season, episode, remove):
         kodi_log(f'cross_sync mirror_collection_to_wetrakr error: {type(exc).__name__}: {exc}', 2)
 
 
+@_drops_episode_lists
 def mirror_watched_from_wetrakr(tmdb_type, tmdb_id, season, episode, remove):
     """Set as watched / unwatched made in WeTrakr's menu goes to Trakt, MDBList and Simkl. None of the three calls below sends anything
     back to WeTrakr (no echo)."""

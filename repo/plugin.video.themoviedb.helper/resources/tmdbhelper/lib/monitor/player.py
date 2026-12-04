@@ -1585,11 +1585,23 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         self.get_playingitem()
 
     def onPlayBackEnded(self):
-        self.scrobbler_stop()
-        self.reset_properties()
+        self._stop_and_reset()
 
     def onPlayBackStopped(self):
-        self.scrobbler_stop()
+        self._stop_and_reset()
+
+    @staticmethod
+    def _drop_episode_lists():
+        """Saved episode lists (widget_cache) hold watched marks and resume points: none from before this moment is shown."""
+        from tmdbhelper.lib.items.widget_cache import drop_eplists
+        drop_eplists()
+
+    def _stop_and_reset(self):
+        self._drop_episode_lists()
+        try:
+            self.scrobbler_stop()
+        finally:
+            self._drop_episode_lists()  # again: a list built while the stop was being reported
         self.reset_properties()
 
     def onPlayBackPaused(self):

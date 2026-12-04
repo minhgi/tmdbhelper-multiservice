@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.114 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.115 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -157,6 +157,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.115 | Faster moving between seasons: episode lists are kept for a short time and the neighbouring seasons are prepared in the background |
 | 7.5.114 | The MDBList sign-in made in TMDb Helper renews itself (authorize once more to start it) |
 | 7.5.108–7.5.113 | Sync button for skins; an emptied account list stays open; at most 3 request-limit pop-ups per service; switch to hide the Restore Dropped rows; duplicate settings rows removed |
 | 7.5.98–7.5.107 | Numbering checks before episode and season marks reach Simkl; Drop / Hold menu entries switch to *Remove from …*; QR code for the TMDb user sign-in; MDBList lists open with the sign-in alone |

@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.114" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.115" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -30,6 +30,8 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.115
+- Faster: moving between seasons. An episode list is kept for up to 10 minutes and the next and previous seasons are prepared in the background. Anything you mark or play drops it. Follows "Cache the rows and banners of the skin".
 v7.5.114
 - Changed: an MDBList sign-in made in TMDb Helper now renews itself (a few days before it expires, and when MDBList refuses it). Sign in once more to start this.
 - Changed: logging out of MDBList no longer revokes a sign-in that Account Manager shares with other add-ons.
