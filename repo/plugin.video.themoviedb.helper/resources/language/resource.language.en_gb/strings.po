@@ -3285,7 +3285,7 @@ msgid "Add items to your Kodi library: folders, automatic updates and Trakt list
 msgstr ""
 
 msgctxt "#32605"
-msgid "Your OMDb, Fanart.tv, TVDb and TMDb keys and tokens, and how artwork lookups use them."
+msgid "Your OMDb, MDBList, Fanart.tv, TVDb and TMDb keys and tokens, and how artwork lookups use them."
 msgstr ""
 
 msgctxt "#32606"
@@ -3525,7 +3525,7 @@ msgid "Shows resume points from MDBList. Experimental and slower."
 msgstr ""
 
 msgctxt "#32665"
-msgid "Your MDBList API key, used for MDBList lists."
+msgid "Your MDBList API key. Used for MDBList ratings (also while the MDBList service is off) and, with the service on, for MDBList lists."
 msgstr ""
 
 msgctxt "#32666"
@@ -4081,14 +4081,6 @@ msgctxt "#32804"
 msgid "Series finale"
 msgstr ""
 
-msgctxt "#32805"
-msgid "Keep menu pages for a quick Back"
-msgstr ""
-
-msgctxt "#32806"
-msgid "On by default. Kodi may keep a menu page that was slow to build and show it again when you go Back, so Back is quicker on a slow device. When a service or main-menu switch or a sign-in has changed since the page was built, the menu is refreshed when you come back to it. Turn this off if menus still show the old services after switching: they are then built again on every Back, which can show the loading spinner on a slow device."
-msgstr ""
-
 msgctxt "#32807"
 msgid "Calendars: Right goes to the scrollbar"
 msgstr ""
@@ -4270,9 +4262,9 @@ msgid "When MDBList, Simkl or WeTrakr stops taking requests for the day, these c
 msgstr ""
 
 msgctxt "#32852"
-msgid "Show \"Restore Dropped\" row in dropped lists"
+msgid "Show \"Restore\" and \"Drop\" rows at the top of lists"
 msgstr ""
 
 msgctxt "#32853"
-msgid "Shows a Restore Dropped Shows or Restore Dropped Movies row at the top of the Trakt, MDBList and WeTrakr dropped lists. Turn off to hide it. A single title can still be taken off from its own menu."
+msgid "Shows a row at the top of a list that changes several titles at once: Restore Dropped Shows or Movies (Trakt, MDBList, WeTrakr), Restore Shows on Hold (WeTrakr) and Drop Shows from Watchlist (Trakt). Turn off to hide all of them. A single title can still be changed from its own menu."
 msgstr ""

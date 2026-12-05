@@ -7,7 +7,7 @@ NO_REFRESH_MENUS = ('dir_search', 'dir_multisearch', 'dir_discover')  # prompt f
 
 
 class MenuStaleMonitor(SafeThread):
-    """Service thread (GitHub issue #13, setting "Keep menu pages for a quick Back"). Kodi may keep a menu page it was slow to build and show that saved
+    """Service thread (GitHub issue #13). Kodi may keep a menu page it was slow to build and show that saved
     copy again on Back without asking the add-on. Each menu page carries a stamp of the switches it was built under (addon/menustate.py); when the page
     on screen was built under other switches than the current ones (a service or main-menu row switched, a service signed in or out meanwhile), it is
     refreshed once. A page without a stamp (built before the update, or by another route) is left alone. This is its own thread, not part of the
@@ -24,9 +24,7 @@ class MenuStaleMonitor(SafeThread):
         return self.exit or self.monitor.abortRequested()
 
     def _tick(self):
-        from tmdbhelper.lib.addon.menustate import menu_fast_back_enabled, get_menu_state_key, MENU_STATE_PROPERTY
-        if not menu_fast_back_enabled():
-            return
+        from tmdbhelper.lib.addon.menustate import get_menu_state_key, MENU_STATE_PROPERTY
         if not xbmc.getCondVisibility('Window.IsMedia') or xbmc.getCondVisibility('Container.IsUpdating'):
             return
         path = xbmc.getInfoLabel('Container.FolderPath')

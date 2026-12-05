@@ -258,11 +258,6 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
-                <setting id="menu_fast_back" type="boolean" label="32805" help="32806">
-                    <level>0</level>
-                    <default>true</default>
-                    <control type="toggle"/>
-                </setting>
             </group>
         </category>
         <category id="widgets" label="32092" help="32603">
@@ -531,6 +526,25 @@
                     </control>
                 </setting>
                 <setting id="omdb_apikey_access" type="boolean" label="32483" help="32637" parent="omdb_apikey">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                    <visible>false</visible>
+                    <enable>false</enable>
+                </setting>
+            </group>
+            <group id="2" label="32422">
+                <setting id="mdblist_apikey" type="string" label="32423" help="32665">
+                    <level>0</level>
+                    <default/>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string">
+                        <heading>32423</heading>
+                    </control>
+                </setting>
+                <setting id="mdblist_apikey_access" type="boolean" label="32483" help="32637" parent="mdblist_apikey">
                     <level>0</level>
                     <default>false</default>
                     <control type="toggle"/>
@@ -989,28 +1003,6 @@
                         </dependency>
                     </dependencies>
                     <control type="toggle"/>
-                </setting>
-                <setting id="mdblist_apikey" type="string" label="32423" help="32665">
-                    <level>0</level>
-                    <default/>
-                    <constraints>
-                        <allowempty>true</allowempty>
-                    </constraints>
-                    <dependencies>
-                        <dependency type="visible">
-                            <condition operator="is" setting="service_mdblist">True</condition>
-                        </dependency>
-                    </dependencies>
-                    <control type="edit" format="string">
-                        <heading>32423</heading>
-                    </control>
-                </setting>
-                <setting id="mdblist_apikey_access" type="boolean" label="32483" help="32637" parent="mdblist_apikey">
-                    <level>0</level>
-                    <default>false</default>
-                    <control type="toggle"/>
-                    <visible>false</visible>
-                    <enable>false</enable>
                 </setting>
             </group>
             <group id="3" label="32553">

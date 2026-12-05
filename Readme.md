@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.120 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.124 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -157,6 +157,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.121–7.5.124 | The episodes-left number is current after going Back to a show or season list; one switch hides every bulk row; MDBList API key moved to API Keys; menu pages are always kept for a quick Back (setting removed); the Simkl notification hold of 7.5.120 is removed |
 | 7.5.120 | Simkl: when Simkl syncs at the same time as another service, its sync notification stays up about 8 seconds, so Kodi gets to show it |
 | 7.5.118 | An episode another add-on plays on its own after one TMDb Helper started (for example Seren's next episode) is no longer reported as the episode TMDb Helper started |
 | 7.5.115 | Faster moving between seasons: episode lists are kept for a short time and the neighbouring seasons are prepared in the background |

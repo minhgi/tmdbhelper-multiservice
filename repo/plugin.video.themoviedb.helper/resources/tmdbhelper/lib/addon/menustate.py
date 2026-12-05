@@ -8,11 +8,6 @@ TOKEN_SETTINGS = ('trakt_token', 'mdblist_token', 'mdblist_apikey', 'simkl_token
 MENU_STATE_PROPERTY = 'MenuState'  # Container.Property(MenuState) on a menu page
 
 
-def menu_fast_back_enabled():
-    from tmdbhelper.lib.addon.plugin import get_setting
-    return bool(get_setting('menu_fast_back'))
-
-
 def get_menu_state_key():
     from tmdbhelper.lib.addon.plugin import get_setting
     switches = ''.join('1' if get_setting(i) else '0' for i in MENU_SETTINGS)

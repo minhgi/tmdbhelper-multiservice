@@ -7,7 +7,6 @@ from tmdbhelper.lib.monitor.player import PlayerMonitor
 from tmdbhelper.lib.monitor.update import UpdateMonitor
 from tmdbhelper.lib.monitor.imgmon import ImagesMonitor
 from tmdbhelper.lib.monitor.menurefresh import MenuStaleMonitor
-from tmdbhelper.lib.monitor.syncbar_holder import SimklBarHolder
 from tmdbhelper.lib.monitor.poller import Poller, POLL_MIN_INCREMENT, POLL_MID_INCREMENT
 from tmdbhelper.lib.addon.thread import SafeThread, preload_requests
 from threading import Lock
@@ -44,10 +43,6 @@ class ServiceMonitor(Poller):
         self.menu_monitor = MenuStaleMonitor(self)
         self.menu_monitor.setName('Menu Thread')
         self.menu_monitor.start()
-
-        self.simkl_bar_holder = SimklBarHolder(self)
-        self.simkl_bar_holder.setName('Simkl Bar Thread')
-        self.simkl_bar_holder.start()
 
         self.listitem_funcs = ListItemMonitorFunctions(self)
 
@@ -95,7 +90,6 @@ class ServiceMonitor(Poller):
         self.widget_warmer.exit = True
         self.images_monitor.exit = True
         self.menu_monitor.exit = True
-        self.simkl_bar_holder.exit = True
         if not self.update_monitor.abortRequested():
             get_property('ServiceStarted', clear_property=True)
             get_property('SyncServices', clear_property=True)

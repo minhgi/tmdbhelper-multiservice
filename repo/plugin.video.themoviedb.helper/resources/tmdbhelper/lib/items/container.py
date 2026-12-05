@@ -461,7 +461,20 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         setContent(self.handle, self.container_content)  # Container.Content
         for i in self.sort_methods:
             addSortMethod(self.handle, **i)
-        endOfDirectory(self.handle, updateListing=self.update_listing, cacheToDisc=self.cache_to_disc)
+        endOfDirectory(self.handle, updateListing=self.update_listing, cacheToDisc=self._keep_saved_copy())
+
+    def _keep_saved_copy(self):
+        """ TV show and season lists carry watched counts. With a saved copy Kodi shows the old list on Back and never calls the add-on, so the
+        episodes-left number stayed as it was after watching (GitHub issue #15). Widgets and skin rows keep their own caching. """
+        if not self.cache_to_disc or self.container_content not in ('tvshows', 'seasons'):
+            return self.cache_to_disc
+        # Running these again on Back would open the keyboard or a picker again (search and the like), or pick other titles
+        info = str(self.params.get('info') or '')
+        if self.container_update or 'search' in info or 'because' in info or info.startswith('random'):
+            return True
+        if 'random' in (self.params.get('sort_how'), self.params.get('sort_by'), self.params.get('page')):
+            return True
+        return self.handle == -1 or self.is_widget or self.is_skin_row
 
     def missing_tmdb_type(self):
         """True when this list cannot be built because its path has no type and get_items requires one."""

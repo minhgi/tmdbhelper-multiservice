@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.120" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.124" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -30,6 +30,17 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.124
+- Reverted: the Simkl sync notification is no longer held on screen (the 7.5.120 change).
+
+v7.5.123
+- Fixed: TV show and season lists are read again on Back, so the episodes-left number is current after watching (GitHub issue #15).
+
+v7.5.121
+- Changed: menu pages are always kept for a quick Back; the setting "Keep menu pages for a quick Back" is gone.
+- Changed: the Navigation switch for the Restore rows now also hides "Drop Shows from Watchlist" (Trakt) and "Restore Shows on Hold" (WeTrakr).
+- Changed: the MDBList API key is under Settings &gt; API Keys and can be entered with the MDBList service off (for ratings).
+
 v7.5.120
 - Simkl: when Simkl syncs at the same time as another service, its sync notification now stays up about 8 seconds, so Kodi gets to show it (before, it was often over before its turn came).
 v7.5.118

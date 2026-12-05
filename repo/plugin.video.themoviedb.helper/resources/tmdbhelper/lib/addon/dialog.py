@@ -100,7 +100,6 @@ class DialogProgressSyncBG:
         except RuntimeError:
             self.dialog_progress_bg.create(heading=heading or self.heading)
             self.dialog_progress_bg.update(progress, message=message)
-            self._note_other_bar(True, heading)
 
     def update(self, now_value, message, heading=None):
         if not self.dialog_progress_bg:
@@ -108,22 +107,10 @@ class DialogProgressSyncBG:
         self.now_value = now_value
         self.dialog_progress_bg.update(self.now_value, heading=heading or self.heading, message=message)
 
-    def _note_other_bar(self, open_bar, heading=None):
-        """ 7.5.119: a Simkl bar is held on screen when another bar is up at about the same time (addon/syncbar.py) """
-        if not f'{heading or self.heading}'.startswith('Simkl'):
-            from tmdbhelper.lib.addon import syncbar
-            try:
-                key = self._bar_key
-            except AttributeError:
-                from uuid import uuid4
-                key = self._bar_key = uuid4().hex[:8]
-            syncbar.note_other(key, open_bar)
-
     def create(self):
         if not self.dialog_progress_bg:
             return
         self.dialog_progress_bg.create(heading=self.heading)
-        self._note_other_bar(True)
 
     def close(self):
         if not self.dialog_progress_bg:
@@ -133,7 +120,6 @@ class DialogProgressSyncBG:
         except RuntimeError:
             pass
         del self.dialog_progress_bg
-        self._note_other_bar(False)
 
     @property
     def progress(self):
