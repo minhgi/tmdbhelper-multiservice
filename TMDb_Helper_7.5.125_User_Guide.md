@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.124 — Complete Features & Functions Guide
+# TMDb Helper 7.5.125 — Complete Features & Functions Guide
 
-**Version:** 7.5.124 (Enhanced Fork — Personal Build)
+**Version:** 7.5.125 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.124_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.125_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.124. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.125. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -384,7 +384,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 
 - **Calendar episode badges can be translated** (7.0.128). The six badges on the TV calendar episode rows (New show, Premiere, Mid premiere, Mid finale, Finale, Series finale) are translatable strings now. Only English text exists so far, so they still read in English until a translation file has them.
 - **The calendar plot follows your language** (7.0.129). The plot of a TV or movie calendar row is the TMDb plot in the TMDb Helper language. Trakt's English overview is used only when TMDb has no plot in your language and your language is English, or when the English plot fallback setting is on.
-- **Keep menu pages for a quick Back** (7.0.130). A new setting, on by default. Kodi may keep a copy of one of the add-on's own menu pages that it was slow to build and show it at once when you go Back, which removes the loading spinner on a slow device. When a menu switch (Trakt, MDBList, Simkl or a main-menu row) or a sign-in has changed since the page was built, the menu is refreshed once when you come back to it. The setting was removed in 7.5.121: this is now always on. On a fast device Kodi saves no menu it builds quickly, so nothing changes there.
+- **Keep menu pages for a quick Back** (7.0.130). A new setting, on by default. Kodi may keep a copy of one of the add-on's own menu pages that it was slow to build and show it at once when you go Back, which removes the loading spinner on a slow device. When a menu switch (Trakt, MDBList, Simkl or a main-menu row) or a sign-in has changed since the page was built, the menu is refreshed once when you come back to it. The setting was removed in 7.5.121 and menu pages were always kept up to 7.5.124; since 7.5.125 they are not saved. On a fast device Kodi saves no menu it builds quickly, so nothing changes there.
 - **Two TV calendar settings, both off by default** (7.0.131). "All TV Calendar: Right goes to the scrollbar": Left and Right on the list no longer change the day, Right moves to the scrollbar on a long list, and the < > buttons change the day. "TV calendars: landscape artwork and episode thumbnails": show rows use their landscape artwork (their fanart if there is none) and episode rows their own thumbnail, in the list and in the large image at the side, instead of posters. The calendar looks more crowded with it on. Neither applies to the Movie Calendar.
 
 ### Fixes and additions in 7.0.132–7.0.137
@@ -491,8 +491,9 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **Settings tidy-up (7.5.112, 7.5.113).** Settings -> Navigation has a switch to hide the *Restore Dropped* rows. The rows *Update players from URL*, *Clear cache*, *Backup* and *Restore* are no longer in the settings: use *Install players -> Install from URL* and the Tools menu.
 - **Faster season switching (7.5.115).** Episode lists are kept for a short time and the neighbouring seasons are prepared in advance.
 - **Next episode from another add-on (7.5.118).** An episode another add-on plays on its own after one TMDb Helper started is no longer reported as the one TMDb Helper started.
-- **Bulk rows, quick Back, MDBList key (7.5.121).** The switch under Settings -> Navigation now hides every bulk row, including *Drop Shows from Watchlist* and *Restore Shows on Hold*. Menu pages are always kept for a quick Back (the setting is gone). The MDBList API key is under Settings -> API Keys and works for ratings with MDBList off.
+- **Bulk rows, quick Back, MDBList key (7.5.121).** The switch under Settings -> Navigation now hides every bulk row, including *Drop Shows from Watchlist* and *Restore Shows on Hold*. The quick Back setting is gone (menu pages are not saved since 7.5.125). The MDBList API key is under Settings -> API Keys and works for ratings with MDBList off.
 - **Episodes left after Back (7.5.123).** TV show and season lists are read again when you go Back, so the episodes-left number is current. Search results, random lists and home-screen rows are not changed by this.
+- **Menus are built again (7.5.125).** Kodi no longer saves the add-on's menu pages, so switching a service no longer shows the old menu before the new one. If Kodi reopens on a page of a service you have since switched off, TMDb Helper opens its main menu.
 - **The MDBList sign-in renews itself (7.5.114).** A sign-in made in TMDb Helper is renewed a few days before it expires, and when MDBList refuses it. Authorize once more to start this. Logging out no longer revokes a sign-in that Account Manager shares with other add-ons.
 
 ## 3. First-Time Setup

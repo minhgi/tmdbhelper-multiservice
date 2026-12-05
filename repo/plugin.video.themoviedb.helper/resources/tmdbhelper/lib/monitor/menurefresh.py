@@ -1,7 +1,9 @@
+import time
 import xbmc
 from tmdbhelper.lib.addon.thread import SafeThread
 
 MENU_POLL_TIME = 0.5  # seconds between looks at the page on screen
+REDIRECT_TIME = 10  # seconds a redirect request stays valid, so it can never take over a later visit
 PLUGIN_ROOT = 'plugin://plugin.video.themoviedb.helper/'
 NO_REFRESH_MENUS = ('dir_search', 'dir_multisearch', 'dir_discover')  # prompt for input: never refreshed unasked
 
@@ -22,6 +24,24 @@ class MenuStaleMonitor(SafeThread):
     @property
     def _should_stop(self):
         return self.exit or self.monitor.abortRequested()
+
+    def _redirect(self):
+        """A page of a switched-off service asked to be replaced by the main menu (items/container.py): do it once that page is on screen and settled."""
+        from jurialmunkey.window import get_property
+        from tmdbhelper.lib.addon.menustate import MENU_REDIRECT_PROPERTY
+        asked = get_property(MENU_REDIRECT_PROPERTY)
+        if not asked:
+            return
+        when, _, path = asked.partition('|')
+        if time.time() - float(when) > REDIRECT_TIME:
+            get_property(MENU_REDIRECT_PROPERTY, clear_property=True)
+            return
+        if xbmc.getCondVisibility('Container.IsUpdating | Window.IsActive(busydialog) | Window.IsActive(busydialognocancel)'):
+            return
+        if not xbmc.getCondVisibility('Window.IsMedia') or xbmc.getInfoLabel('Container.FolderPath') != path:
+            return
+        get_property(MENU_REDIRECT_PROPERTY, clear_property=True)
+        xbmc.executebuiltin(f'Container.Update({PLUGIN_ROOT},replace)')
 
     def _tick(self):
         from tmdbhelper.lib.addon.menustate import get_menu_state_key, MENU_STATE_PROPERTY
@@ -50,6 +70,7 @@ class MenuStaleMonitor(SafeThread):
         from tmdbhelper.lib.addon.logger import kodi_log
         while not self._should_stop:
             try:
+                self._redirect()
                 self._tick()
             except Exception as exc:
                 kodi_log(f'MenuStaleMonitor error: {exc}', 1)

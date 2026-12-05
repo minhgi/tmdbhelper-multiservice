@@ -1,3 +1,7 @@
+v7.5.125
+- Fixed: menu pages are no longer kept by Kodi, so switching a service no longer shows the old menu before the new one (GitHub issue #15). Menus are built again when you go back to them.
+- Fixed: reopening the add-on on a page of a service that has since been switched off opens the main menu instead of an empty page or Kodi's video menu.
+
 v7.5.124
 - Reverted: the Simkl sync notification is no longer held on screen (the 7.5.120 change).
 
