@@ -1,4 +1,4 @@
-# TMDb Helper 7.5.114 — Install Instructions
+# TMDb Helper 7.5.124 — Install Instructions
 
 Covers four pieces: the **TMDb Helper** add-on (this fork), its two required script modules **script.module.jurialmunkey** and **script.module.infotagger**, the **players**, and connecting your **Trakt / MDBList / Simkl / WeTrakr** accounts.
 
@@ -10,7 +10,7 @@ There are three separate steps, for three kinds of thing:
 
 Do Part 1 first, then Part 2, then Part 3.
 
-> **This is a personal fork, not in the official Kodi repository.** It uses the same add-on ID as the stock TMDb Helper (`plugin.video.themoviedb.helper`), so it replaces the stock one. The version numbers are above the other builds' (7.5.114 here; 5.4.16 in Kodi's official repository when checked on 2026-10-17, 6.17.9 in the signde repository and 6.18.0 in the upstream source), so Kodi will not offer to "update" you back to any of them.
+> **This is a personal fork, not in the official Kodi repository.** It uses the same add-on ID as the stock TMDb Helper (`plugin.video.themoviedb.helper`), so it replaces the stock one. The version numbers are above the other builds' (7.5.124 here; 5.4.16 in Kodi's official repository when checked on 2026-10-17, 6.17.9 in the signde repository and 6.18.0 in the upstream source), so Kodi will not offer to "update" you back to any of them.
 
 ---
 
@@ -19,7 +19,7 @@ Do Part 1 first, then Part 2, then Part 3.
 - **Kodi 20 (Nexus) or newer** (the add-on asks for Kodi's Python API 3.0.1, which belongs to Kodi 20 and later; Kodi 19 is not enough). It is developed and live-tested on **Kodi 22**, portable install.
 - **An internet connection.** Lists come from TMDb, Trakt, MDBList, Simkl, WeTrakr, TVDb and AniList.
 - **A player add-on** if you want to *play* things (for example Seren, Prism, Red Light, Fen Light, Otaku Testing, Umbrella, POV). TMDb Helper finds and lists titles; the player add-on does the playing. Browsing, calendars, progress lists and syncing work without one.
-- **Optional accounts:** Trakt, MDBList, Simkl and WeTrakr (free accounts work for sign-in), plus optional API keys for OMDb, fanart.tv and TVDb.
+- **Optional accounts:** Trakt, MDBList, Simkl and WeTrakr (free accounts work for sign-in), plus optional API keys for MDBList, OMDb, fanart.tv and TVDb.
 
 ---
 
@@ -27,7 +27,7 @@ Do Part 1 first, then Part 2, then Part 3.
 
 ### Option A — Install from the repository (recommended)
 
-The repository serves TMDb Helper 7.5.114 **and** the two script modules it needs, which are not in Kodi's official repository.
+The repository serves TMDb Helper 7.5.124 **and** the two script modules it needs, which are not in Kodi's official repository.
 
 1. **Settings → File Manager → Add source**. Enter this address and name it anything (for example "TMDb Helper Multiservice"), then select **OK**:
 
@@ -50,7 +50,7 @@ Use this if you cannot reach GitHub Pages, or want a specific version. Install t
 |---|---|---|
 | 1 | `script.module.jurialmunkey-0.2.36.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/script.module.jurialmunkey/script.module.jurialmunkey-0.2.36.zip` |
 | 2 | `script.module.infotagger-0.0.8.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/script.module.infotagger/script.module.infotagger-0.0.8.zip` |
-| 3 | `plugin.video.themoviedb.helper-7.5.114.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-7.5.114.zip` |
+| 3 | `plugin.video.themoviedb.helper-7.5.124.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-7.5.124.zip` |
 
 Download each file (or paste the address where your Kodi build accepts a web location) and select it. The add-on will still need the four modules that Kodi's official repository supplies; Kodi fetches those itself when it can. Installing from the repository (Option A) avoids chasing these by hand.
 
@@ -60,7 +60,7 @@ Installing over the stock TMDb Helper is an upgrade, and your settings are kept.
 
 ### Other repositories that carry TMDb Helper
 
-Some skins point you to another repository with its own TMDb Helper (Arctic Fuse 3 uses the signde repository, version 6.17.9). Kodi installs the highest version it can see, and this fork is numbered 7.5.114, above those, so it is not replaced and automatic updates can stay on. Arctic Fuse 3 3.4.0 asks for TMDb Helper 6.17.9 or newer, which 7.x satisfies. Do not install the other build over this one: it is an older version and has none of this fork's features.
+Some skins point you to another repository with its own TMDb Helper (Arctic Fuse 3 uses the signde repository, version 6.17.9). Kodi installs the highest version it can see, and this fork is numbered 7.5.124, above those, so it is not replaced and automatic updates can stay on. Arctic Fuse 3 3.4.0 asks for TMDb Helper 6.17.9 or newer, which 7.x satisfies. Do not install the other build over this one: it is an older version and has none of this fork's features.
 
 ---
 
@@ -101,7 +101,7 @@ Open **Settings → Accounts**. Each service signs in directly from TMDb Helper 
 ### Step 2 — MDBList (optional)
 
 1. **Authorize MDBList account…** — follow the on-screen code and QR code the same way.
-2. The sign-in is enough to open the MDBList lists (since 7.5.106), and from 7.5.114 TMDb Helper renews it by itself; a sign-in made with an older version has to be authorized once more to get this. You can enter your key in **MDbList API key** instead.
+2. The sign-in is enough to open the MDBList lists (since 7.5.106), and from 7.5.114 TMDb Helper renews it by itself; a sign-in made with an older version has to be authorized once more to get this. You can enter your key instead, under Settings → API Keys → **MDbList API key**.
 3. **Account Info** shows the account and your quota.
 
 ### Step 3 — Simkl (optional)
@@ -140,6 +140,7 @@ In **Settings → Accounts → Cross-service sync**:
 ### Step 6 — Optional API keys (Settings → API Keys)
 
 - **TMDb** works out of the box. A **TMDb user token** is only needed for the *TMDb User* menu (your own lists, ratings, watchlist).
+- **MDbList API key** adds MDBList ratings, also with MDBList switched off.
 - **OMDb API key** adds ratings from IMDb and Rotten Tomatoes.
 - **Fanart.tv client key** enables fanart.tv artwork (slower; the *Use fanart.tv for …* switches choose where).
 - **TVDb token** is used by the *TVDb* menu.

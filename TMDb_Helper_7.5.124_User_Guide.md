@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.114 — Complete Features & Functions Guide
+# TMDb Helper 7.5.124 — Complete Features & Functions Guide
 
-**Version:** 7.5.114 (Enhanced Fork — Personal Build)
+**Version:** 7.5.124 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.114_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.124_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.114. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.124. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -384,7 +384,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 
 - **Calendar episode badges can be translated** (7.0.128). The six badges on the TV calendar episode rows (New show, Premiere, Mid premiere, Mid finale, Finale, Series finale) are translatable strings now. Only English text exists so far, so they still read in English until a translation file has them.
 - **The calendar plot follows your language** (7.0.129). The plot of a TV or movie calendar row is the TMDb plot in the TMDb Helper language. Trakt's English overview is used only when TMDb has no plot in your language and your language is English, or when the English plot fallback setting is on.
-- **Keep menu pages for a quick Back** (7.0.130). A new setting, on by default. Kodi may keep a copy of one of the add-on's own menu pages that it was slow to build and show it at once when you go Back, which removes the loading spinner on a slow device. When a menu switch (Trakt, MDBList, Simkl or a main-menu row) or a sign-in has changed since the page was built, the menu is refreshed once when you come back to it. Switch the setting off to build the menus again on every Back, as in 7.0.96–7.0.129. On a fast device Kodi saves no menu it builds quickly, so nothing changes there.
+- **Keep menu pages for a quick Back** (7.0.130). A new setting, on by default. Kodi may keep a copy of one of the add-on's own menu pages that it was slow to build and show it at once when you go Back, which removes the loading spinner on a slow device. When a menu switch (Trakt, MDBList, Simkl or a main-menu row) or a sign-in has changed since the page was built, the menu is refreshed once when you come back to it. The setting was removed in 7.5.121: this is now always on. On a fast device Kodi saves no menu it builds quickly, so nothing changes there.
 - **Two TV calendar settings, both off by default** (7.0.131). "All TV Calendar: Right goes to the scrollbar": Left and Right on the list no longer change the day, Right moves to the scrollbar on a long list, and the < > buttons change the day. "TV calendars: landscape artwork and episode thumbnails": show rows use their landscape artwork (their fanart if there is none) and episode rows their own thumbnail, in the list and in the large image at the side, instead of posters. The calendar looks more crowded with it on. Neither applies to the Movie Calendar.
 
 ### Fixes and additions in 7.0.132–7.0.137
@@ -393,7 +393,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **Anime episode plots keep your language** (7.0.133). The plot of *Anime episode enrichment* is English: in another language it no longer replaces a plot in your language, and it fills an empty plot only while *English plot fallback* is on.
 - **The landscape TV calendar keeps its layout while the context menu is open** (7.0.134).
 - **The calendar updates after a Trakt-only Mark as watched / unwatched** (7.0.135). The episode row now changes at once (it only changed when the calendar was opened again in 7.0.132–7.0.134).
-- **Where the quick-Back setting is** (7.0.136). *Keep menu pages for a quick Back* is under Settings → Navigation → Main menu, below *Show Asian Cinema & TV*.
+- **Where the quick-Back setting is** (7.0.136). *Keep menu pages for a quick Back* sat under Settings → Navigation → Main menu until 7.5.121 removed it.
 - **Faster menus** (7.0.137). The main menu and the sub menus no longer load the network library first (about 0.3–0.4 s each time); a menu that is not a list of movies or shows never needs it. Nothing changes in what the menus show.
 
 ### WeTrakr as a fourth service (7.5.0–7.5.13)
@@ -489,6 +489,10 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **An emptied list stays open (7.5.111).** A watch-service or TMDb account list with nothing in it shows one *Nothing here yet* row instead of going back out of the add-on.
 - **Fewer limit pop-ups (7.5.111).** Request-limit pop-ups stop after 3 per service until that service's limit resets.
 - **Settings tidy-up (7.5.112, 7.5.113).** Settings -> Navigation has a switch to hide the *Restore Dropped* rows. The rows *Update players from URL*, *Clear cache*, *Backup* and *Restore* are no longer in the settings: use *Install players -> Install from URL* and the Tools menu.
+- **Faster season switching (7.5.115).** Episode lists are kept for a short time and the neighbouring seasons are prepared in advance.
+- **Next episode from another add-on (7.5.118).** An episode another add-on plays on its own after one TMDb Helper started is no longer reported as the one TMDb Helper started.
+- **Bulk rows, quick Back, MDBList key (7.5.121).** The switch under Settings -> Navigation now hides every bulk row, including *Drop Shows from Watchlist* and *Restore Shows on Hold*. Menu pages are always kept for a quick Back (the setting is gone). The MDBList API key is under Settings -> API Keys and works for ratings with MDBList off.
+- **Episodes left after Back (7.5.123).** TV show and season lists are read again when you go Back, so the episodes-left number is current. Search results, random lists and home-screen rows are not changed by this.
 - **The MDBList sign-in renews itself (7.5.114).** A sign-in made in TMDb Helper is renewed a few days before it expires, and when MDBList refuses it. Authorize once more to start this. Logging out no longer revokes a sign-in that Account Manager shares with other add-ons.
 
 ## 3. First-Time Setup
@@ -1034,7 +1038,7 @@ See section 13. Defaults: update after adding **on**, daily auto-update **off**.
 
 ### API Keys
 
-OMDb API key, Fanart.tv client key (with *Use fanart.tv for plugin / widget / service monitor artwork*, all off; *Prefer artwork from TMDb first* off, used only when one of them is on (7.0.80); *Fallback to English* on; *Fill missing clearlogos and fanart from TheTVDB* off, 7.0.67), TVDb token, TMDb user token. Each has **Allow 3rd party plugin access to API key/token** (off by default), which lets a skin or player reuse the key instead of asking you again.
+OMDb API key, MDBList API key (here since 7.5.121), Fanart.tv client key (with *Use fanart.tv for plugin / widget / service monitor artwork*, all off; *Prefer artwork from TMDb first* off, used only when one of them is on (7.0.80); *Fallback to English* on; *Fill missing clearlogos and fanart from TheTVDB* off, 7.0.67), TVDb token, TMDb user token. Each has **Allow 3rd party plugin access to API key/token** (off by default), which lets a skin or player reuse the key instead of asking you again.
 
 ### Accounts
 
