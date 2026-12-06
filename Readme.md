@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.127 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.128 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -157,6 +157,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.128 | A widget list that was still being built while Kodi quit is no longer saved over the earlier one (In Progress could come back with one show after a quick exit on Android) |
 | 7.5.127 | The menu on screen is refreshed once when you change a service or menu switch (an extra check that could refresh it again is no longer used); reopening on a page of a switched-off service still opens the main menu |
 | 7.5.126 | Cross-Service Sync waits while Kodi is busy starting a video (scraping, source select, resolving, buffering, after a stop, the last 5 minutes), at most 15 minutes; it still runs during normal playback |
 | 7.5.125 | Menu pages are no longer saved by Kodi, so switching a service no longer shows the old menu first; reopening on a page of a switched-off service opens the main menu |

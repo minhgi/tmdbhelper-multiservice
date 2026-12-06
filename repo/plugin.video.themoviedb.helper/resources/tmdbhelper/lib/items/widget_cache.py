@@ -466,6 +466,17 @@ def _serialize_items(items):
     return cached_items
 
 
+def _kodi_closing():
+    """True once Kodi is shutting down (Home pressed on Android, Quit). A list built while the services and databases are closing
+    can come back short (Shield 2026-12-06: In Progress saved 1 show of 4 four seconds after Kodi was destroyed), and a cache
+    holds whatever it was given until the next invalidation, so nothing is saved then: the earlier cache stays."""
+    import xbmc
+    try:
+        return xbmc.Monitor().abortRequested()
+    except Exception:
+        return False
+
+
 def save_cache(paramstring, items, plugin_category='', container_content='', touch=True, row=False):
     """Save built widget items to cache after the full pipeline has run.
     touch=False: rebuilt by the service, so it does not count as the user opening the widget.
@@ -473,6 +484,10 @@ def save_cache(paramstring, items, plugin_category='', container_content='', tou
     from json import dumps as json_dumps
 
     if not items:
+        return
+
+    if _kodi_closing():
+        kodi_log(f'WidgetCache: not saved, Kodi is closing ({len(items)} items built)', 1)
         return
 
     cache_key = _get_cache_key(paramstring, row)
@@ -776,6 +791,9 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
     """built / before: time.time() and activity_snapshot() from before the build started."""
     from json import dumps as json_dumps
     if not items or container.container_update or container.container_refresh:
+        return
+    if _kodi_closing():
+        kodi_log(f'WidgetCache: episode list not saved, Kodi is closing ({len(items)} items built)', 1)
         return
     try:
         cached_items = _serialize_items(items)

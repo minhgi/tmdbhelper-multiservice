@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.127" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.128" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -30,6 +30,9 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.128
+- Fixed: a widget list that was still being built while Kodi quit (Home pressed on the Shield) could be saved short, for example In Progress with one show instead of four, and shown that way after the next start. Nothing is saved to the widget cache once Kodi is closing, so the earlier list stays.
+
 v7.5.127
 - Changed: a menu page on screen is no longer stamped with the switches it was built under, so the second check that refreshed it again after a service or menu switch was changed is now idle. The page is still refreshed once when a switch changes (GitHub issue #15, pull request #17 by Bequiet19). Reopening the add-on on a page of a switched-off service still opens the main menu.
 
