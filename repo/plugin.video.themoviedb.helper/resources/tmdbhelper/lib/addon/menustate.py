@@ -6,7 +6,6 @@ MENU_SETTINGS = ('service_trakt', 'service_mdblist', 'service_simkl', 'service_w
 # Whether each service is signed in (the Sync Tools row needs one): only if the setting is filled in, never what it holds
 TOKEN_SETTINGS = ('trakt_token', 'mdblist_token', 'mdblist_apikey', 'simkl_token', 'wetrakr_token')
 MENU_STATE_PROPERTY = 'MenuState'  # Container.Property(MenuState) on a menu page
-MENU_REDIRECT_PROPERTY = 'MenuRedirect'  # Home property '<time>|<path>': a page of a switched-off service to replace with the main menu
 
 
 def get_menu_state_key():
