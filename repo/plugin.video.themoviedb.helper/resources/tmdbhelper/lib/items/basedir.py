@@ -2178,17 +2178,9 @@ class ListBaseDir(ContainerDirectory):
         return self.params.get('tmdb_type') in ('movie', 'tv', 'season', 'both')
 
     def _stamp_menu(self):
-        """ A menu is built from the service / menu switches. Since 7.5.125 Kodi keeps no saved copy of a menu page (get_items). The page is still stamped
-        with the switches it was built under: the service refreshes a page that is on screen when they change (monitor/menurefresh.py). """
-        from tmdbhelper.lib.addon.menustate import get_menu_state_key, MENU_STATE_PROPERTY
-        if self.handle == -1:
-            return
-        from xbmcplugin import setProperty
-        setProperty(self.handle, MENU_STATE_PROPERTY, get_menu_state_key())
+        self.cache_to_disc = False
 
     def get_items(self, info=None, **kwargs):
-        if not (self.handle == -1 or self.is_widget or self.is_skin_row):
-            self.cache_to_disc = False  # menu pages are not saved by Kodi: a saved copy showed the old menu before the new one (GitHub issue #15)
         self._stamp_menu()
         route = {
             'dir_movie': lambda: _get_basedir_list('movie', tmdb=True, trakt=True),

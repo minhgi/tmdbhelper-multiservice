@@ -36,9 +36,6 @@ EMPTY_NO_NOTICE = (
 # cancelled keyboard or picker (search, discover, Asian search, ...) never leaves the user on an empty page.
 ACCOUNT_LIST_PREFIXES = ('trakt_', 'mdblist_', 'simkl_', 'wetrakr_', 'tmdb_v4_')
 
-# The watch services with a switch (Settings > Accounts, service_<name>): their menus are dir_<name>[_...], their lists <name>_...
-SWITCHED_SERVICES = ('trakt', 'mdblist', 'simkl', 'wetrakr')
-
 
 """ Lazyimports
 from tmdbhelper.lib.items.kodi import KodiDb
@@ -613,32 +610,6 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         self.cache_to_disc = False
         self.finish_container()
 
-    def _switched_off_service(self):
-        """The service a menu or list belongs to when that service is switched off, else ''. Local settings only."""
-        info = str(self.params.get('info') or '')
-        if info in EMPTY_NO_NOTICE:  # asks for typing or a pick: an empty result there is a cancelled prompt
-            return ''
-        name = info[4:] if info.startswith('dir_') else info
-        for service in SWITCHED_SERVICES:
-            if (name == service or name.startswith(f'{service}_')) and not get_setting(f'service_{service}'):
-                return service
-        return ''
-
-    def _opened_in_library_window(self):
-        return bool(self.handle != -1 and not self.is_widget and not self.is_skin_row and not self.container_update
-                    and not self.container_refresh and get_condvisibility('Window.IsVisible(MyVideoNav.xml)'))
-
-    def _go_to_main_menu(self):
-        """Kodi reopened a page of a service that has been switched off (the Videos window keeps the last path) and there is nothing to show. Finish
-        it with the "Nothing here yet" row (never a failed directory, which drops to Kodi's own video menu) and ask the service to replace it with
-        the main menu once it is on screen (monitor/menurefresh.py): a Container.Update from here is lost while the window is still loading."""
-        from time import time
-        from jurialmunkey.window import get_property
-        from tmdbhelper.lib.addon.menustate import MENU_REDIRECT_PROPERTY
-        kodi_log(f'lib.container - {self.params.get("info")}: its service is switched off, opening the main menu', 1)
-        get_property(MENU_REDIRECT_PROPERTY, set_property=f'{time()}|plugin://plugin.video.themoviedb.helper/?{self.paramstring}')
-        self._finish_empty_row()
-
     def _sync_threads_need_requests(self):
         """ True when the sync threads started in get_directory may fetch something (and so import `requests`, about 0.3 s the first time). """
         return True
@@ -677,9 +648,6 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             with TimerList(self.timer_lists, 'get_list', logging=self.log_timers):
                 items = self.get_items(**self.params)
             if not items:
-                if build_items and not items_only and self._switched_off_service() and self._opened_in_library_window():
-                    self._go_to_main_menu()
-                    return
                 if (getattr(self, 'empty_quiet', False) or self.params.get('info') in (*BLANK_MENUS, *EMPTY_FINISHED)) and build_items and not items_only:
                     self.finish_container()
                     return
