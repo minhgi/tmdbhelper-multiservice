@@ -900,6 +900,10 @@ class Players(PlayerProperties, PlayerDetails, PlayerMethods, PlayerHacks):
         self.playmedia_rerouteplay_hack(action, listitem)
 
     def play(self, folder_path=None, reset_focus=None, handle=None):
+        # Cross-Service Sync waits while this play starts (monitor/bridge_hold.py); cleared by the player monitor once it plays
+        from tmdbhelper.lib.monitor import bridge_hold
+        bridge_hold.set_hold('TMDbHelper.Start', bridge_hold.START)
+
         # Get some info about current container for container update hack
         if not folder_path:
             folder_path = get_infolabel("Container.FolderPath")
@@ -920,12 +924,14 @@ class Players(PlayerProperties, PlayerDetails, PlayerMethods, PlayerHacks):
 
         # Check we have an actual path to open
         if not listitem.getPath() or listitem.getPath() == PLUGINPATH:
+            bridge_hold.clear_hold('TMDbHelper.Start')
             return
 
         action = self.configure_action(listitem, handle)
 
         # If a folder we need to resolve to dummy and then open folder
         if listitem.getProperty('is_folder') == 'true':
+            bridge_hold.clear_hold('TMDbHelper.Start')
             self.playbrowse_folder(handle, action)
             return
 

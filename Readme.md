@@ -157,6 +157,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.126 | Cross-Service Sync waits while Kodi is busy starting a video (scraping, source select, resolving, buffering, after a stop, the last 5 minutes), at most 15 minutes; it still runs during normal playback |
 | 7.5.125 | Menu pages are no longer saved by Kodi, so switching a service no longer shows the old menu first; reopening on a page of a switched-off service opens the main menu |
 | 7.5.121–7.5.124 | The episodes-left number is current after going Back to a show or season list; one switch hides every bulk row; MDBList API key moved to API Keys; menu pages are always kept for a quick Back (setting removed); the Simkl notification hold of 7.5.120 is removed |
 | 7.5.120 | Simkl: when Simkl syncs at the same time as another service, its sync notification stays up about 8 seconds, so Kodi gets to show it |

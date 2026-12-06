@@ -14,6 +14,7 @@ class CronJobMonitor(SafeThread):
         self.exit = False
         self.update_hour = update_hour
         self.update_monitor = parent.update_monitor
+        self._bridge_held_since = 0.0  # when a due Cross-Service Sync run started waiting because Kodi was busy
 
     @staticmethod
     def _run_steps(steps, when):
@@ -332,9 +333,19 @@ class CronJobMonitor(SafeThread):
         monitor = self.update_monitor
 
         def _run():
-            monitor.waitForAbort(10)
+            from tmdbhelper.lib.monitor import bridge_hold
+            monitor.waitForAbort(bridge_hold.STARTUP_SETTLE)
             if monitor.abortRequested():
                 return
+            waited = bridge_hold.wait_clear(bridge_hold.MAX_DELAY, abort=monitor.abortRequested)
+            if monitor.abortRequested():
+                return
+            if waited:
+                from tmdbhelper.lib.monitor.bridge_sync import run_due
+                if not run_due():
+                    return      # another trigger ran the sync while this one waited
+                from tmdbhelper.lib.addon.logger import kodi_log
+                kodi_log(f'BridgeSync startup: waited {waited:.0f}s - Kodi was busy', 1)
             try:
                 from tmdbhelper.lib.monitor.bridge_sync import make_bridge
                 make_bridge(self.trakt_api).run(force=True)
@@ -346,8 +357,11 @@ class CronJobMonitor(SafeThread):
 
     def _do_bridge_sync(self):
         """Periodic bridge sync — honours the 15-minute interval gate in BridgeSync.run()."""
-        from tmdbhelper.lib.monitor.bridge_sync import bridge_enabled
-        if not bridge_enabled(self.trakt_api):
+        from tmdbhelper.lib.monitor.bridge_sync import bridge_enabled, run_due
+        if not bridge_enabled(self.trakt_api) or not run_due():
+            self._bridge_held_since = 0.0
+            return
+        if self._bridge_run_waits():
             return
         try:
             from tmdbhelper.lib.monitor.bridge_sync import make_bridge
@@ -355,6 +369,25 @@ class CronJobMonitor(SafeThread):
         except Exception as exc:
             from tmdbhelper.lib.addon.logger import kodi_log
             kodi_log(f'BridgeSync poll error: {exc}', 2)
+
+    def _bridge_run_waits(self):
+        """True while a due run should wait because Kodi is busy; the loop in run() asks again every few seconds."""
+        import time
+        from tmdbhelper.lib.addon.logger import kodi_log
+        from tmdbhelper.lib.monitor import bridge_hold
+        reason = bridge_hold.hold_reason()
+        if reason:
+            if not self._bridge_held_since:
+                self._bridge_held_since = time.monotonic()
+                kodi_log(f'BridgeSync: due, waiting - {reason}', 1)
+                return True
+            if time.monotonic() - self._bridge_held_since < bridge_hold.MAX_DELAY:
+                return True
+            kodi_log(f'BridgeSync: waited {bridge_hold.MAX_DELAY // 60} min, running anyway - {reason}', 1)
+        elif self._bridge_held_since:
+            kodi_log('BridgeSync: Kodi is free again, running', 1)
+        self._bridge_held_since = 0.0
+        return False
 
     def run(self):
         import time
@@ -368,6 +401,8 @@ class CronJobMonitor(SafeThread):
             if self.update_monitor.abortRequested() or self.exit:
                 break
             trigger.tick()
+            if self._bridge_held_since:
+                self._run_steps((self._do_bridge_sync,), 'held')
             if time.monotonic() >= next_poll:
                 self._on_poll()
                 next_poll = time.monotonic() + self._poll_time

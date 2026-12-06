@@ -60,6 +60,7 @@ Loop safety: no Item* classes instantiated here. Direct API + DB only.
 import json
 import os
 import re
+import threading
 
 from tmdbhelper.lib.addon.logger import kodi_log
 from tmdbhelper.lib.addon.plugin import ADDONDATA, get_setting
@@ -240,6 +241,20 @@ _TRAKT_AWAIT_SECONDS = 86400   # a key the bridge sent to Trakt may take this lo
 # Simkl anime episodes -> Trakt / MDBList (setting cross_sync_anime): 0 off, 1 log only (default), 2 on
 
 
+# One run at a time. Every caller is a thread of the one service interpreter, and several of them can be waiting for Kodi to be
+# free at once: the running property alone is checked and set too far apart to keep two of them from starting together.
+_RUN_LOCK = threading.Lock()
+
+
+def run_due():
+    """True when the interval since the last run has passed."""
+    import time
+    from jurialmunkey.window import get_property
+    last = float(get_property(_LAST_RUN_PROP) or 0)
+    minutes = get_setting('cross_sync_interval', 'int') or _DEFAULT_INTERVAL_MINUTES
+    return (time.time() - last) >= (minutes * 60)
+
+
 class BridgeSync:
 
     def __init__(self, trakt_api, mdblist_api, simkl_api=None, wetrakr_api=None):
@@ -325,11 +340,7 @@ class BridgeSync:
     # ── Interval gate ──────────────────────────────────────────────────────────
 
     def should_run(self):
-        import time
-        from jurialmunkey.window import get_property
-        last = float(get_property(_LAST_RUN_PROP) or 0)
-        minutes = get_setting('cross_sync_interval', 'int') or _DEFAULT_INTERVAL_MINUTES
-        return (time.time() - last) >= (minutes * 60)
+        return run_due()
 
     @property
     def has_pending_removals(self):
@@ -356,8 +367,13 @@ class BridgeSync:
     def run(self, force=False):
         # what a bridge run sends is never saved by the limit queue (addon/outbox.py): the run keeps its own snapshots and retries its pushes
         from tmdbhelper.lib.addon import outbox
-        with outbox.bridge_run():
-            return self._run(force=force)
+        if not _RUN_LOCK.acquire(blocking=False):
+            return
+        try:
+            with outbox.bridge_run():
+                return self._run(force=force)
+        finally:
+            _RUN_LOCK.release()
 
     def _run(self, force=False):
         from jurialmunkey.window import get_property
@@ -379,6 +395,7 @@ class BridgeSync:
         self._removed = {}
         self._tstamps = {}
         self._run_started = self._utc_now()
+        self._paused_total = 0
         ui = self._ui_open()
         try:
             try:   # 7.5.69: the marks saved while a service was paused go out first (dated as the user made them), before the run reads the services
@@ -391,6 +408,8 @@ class BridgeSync:
                      (self._sync_watchlist, 'Watchlist'), (self._sync_collection, 'Collection'),
                      (self._sync_progress, 'Resume points'))
             for n, (fn, label) in enumerate(steps):
+                if n:   # only between two steps: each step reads and writes on its own, so nothing it read goes stale
+                    ui = self._pause_if_busy(ui, label)
                 self._ui_update(ui, n * 100 // len(steps), label)
                 try:
                     fn()
@@ -406,6 +425,19 @@ class BridgeSync:
         finally:
             self._ui_close(ui)
             get_property(_RUNNING_PROP, clear_property=True)
+
+    def _pause_if_busy(self, ui, label):
+        """Waits a short while when Kodi is busy starting a video (capped per step and per run). Returns the progress bar to use."""
+        from tmdbhelper.lib.monitor import bridge_hold
+        left = bridge_hold.PAUSE_TOTAL - self._paused_total
+        reason = bridge_hold.hold_reason(start=False) if left > 0 else ''
+        if not reason:
+            return ui
+        self._ui_close(ui)      # nothing of ours on screen while a video is being started
+        waited = bridge_hold.wait_clear(min(bridge_hold.PAUSE_STEP, left), start=False)
+        self._paused_total += waited
+        kodi_log(f'BridgeSync: paused {waited:.0f}s before {label} - {reason}', 1)
+        return self._ui_open()
 
     # ── Notifications ──────────────────────────────────────────────────────────
     # Like the Trakt / MDBList / Simkl syncs they follow the 'sync progress notifications' setting, and none is shown

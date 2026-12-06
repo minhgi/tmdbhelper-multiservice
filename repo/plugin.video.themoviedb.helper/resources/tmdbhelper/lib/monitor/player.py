@@ -1586,16 +1586,36 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         self.reset_properties()
 
     def onAVStarted(self):
+        self._hold_started()
         self.get_playingitem()
 
     def onAVChange(self):
         self.get_playingitem()
 
     def onPlayBackEnded(self):
+        self._hold_quiet()
         self._stop_and_reset()
 
     def onPlayBackStopped(self):
+        self._hold_quiet()
         self._stop_and_reset()
+
+    def onPlayBackError(self):
+        self._hold_quiet()
+
+    def _hold_started(self):
+        """Cross-Service Sync: the video is up, so its "starting" hold ends (a short trailer does not end it)."""
+        from tmdbhelper.lib.monitor import bridge_hold
+        self._hold_real_item = bridge_hold.is_real_item(self)
+        if self._hold_real_item:
+            bridge_hold.clear_hold('TMDbHelper.Start', force=True)  # set by the script that started the play
+
+    def _hold_quiet(self):
+        """Cross-Service Sync waits a moment after a video stops."""
+        from tmdbhelper.lib.monitor import bridge_hold
+        if getattr(self, '_hold_real_item', True):
+            bridge_hold.set_hold('TMDbHelper.Quiet', bridge_hold.QUIET)
+        self._hold_real_item = True
 
     @staticmethod
     def _drop_episode_lists():

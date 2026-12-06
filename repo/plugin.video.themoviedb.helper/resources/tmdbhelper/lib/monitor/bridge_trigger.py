@@ -14,7 +14,8 @@ after _FOLLOWUP_DELAY seconds, up to _MAX_FOLLOWUPS times, so an unwatch is carr
 the next interval. The confirmation itself still needs the removal to have been missing for _REMOVE_CONFIRM_SECONDS,
 so two reads made seconds apart can never confirm each other.
 
-Never while a video is playing; the request stays and is served afterwards.
+Never while a video is playing, nor while Kodi is busy starting one (monitor/bridge_hold.py, at most MAX_DELAY); the request
+stays and is served afterwards. Nothing is read from the services until then, so a change made meanwhile is not lost.
 """
 import json
 import time
@@ -48,6 +49,7 @@ class BridgeTrigger:
         self._last_run = 0.0
         self._followup_at = 0.0
         self._followups = 0
+        self._held_since = 0.0
         self._mdb = None
         self._simkl = None
 
@@ -146,6 +148,20 @@ class BridgeTrigger:
         if get_property(_RUNNING_PROP):
             return
         now = time.time()
+        # Every gate comes before the services are polled: a poll stores the new stamp, so a change found and then not run was lost
+        if now - self._last_run < _MIN_GAP:
+            return
+        from xbmc import Player
+        if Player().isPlayingVideo():
+            self._held_since = 0.0     # the longest wait counts one unbroken busy stretch, not one spread over an episode
+            return
+        from tmdbhelper.lib.monitor import bridge_hold
+        if bridge_hold.hold_reason():
+            self._held_since = self._held_since or now
+            if now - self._held_since < bridge_hold.MAX_DELAY:
+                return
+        else:
+            self._held_since = 0.0
         requested = float(get_property(REQUEST_PROP) or 0)
         reason = None
         if requested and now - requested >= _DEBOUNCE:
@@ -158,11 +174,7 @@ class BridgeTrigger:
                 reason = f'new activity on {", ".join(changed)}'
         if not reason:
             return
-        if now - self._last_run < _MIN_GAP:
-            return
-        from xbmc import Player
-        if Player().isPlayingVideo():
-            return
+        self._held_since = 0.0
         self._run(reason, requested)
 
     def _run(self, reason, requested):
