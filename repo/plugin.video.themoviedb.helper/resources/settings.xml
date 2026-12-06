@@ -228,7 +228,7 @@
                 </setting>
                 <setting id="dropped_restore_header" type="boolean" label="32852" help="32853">
                     <level>0</level>
-                    <default>true</default>
+                    <default>false</default>
                     <control type="toggle"/>
                 </setting>
             </group>

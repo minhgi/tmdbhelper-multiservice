@@ -1,3 +1,6 @@
+v7.5.129
+- Changed: the setting "Show Restore and Drop rows at the top of lists" (Settings > Navigation) is now off by default for new installs, so the Restore Dropped Shows / Movies, Restore Shows on Hold and Drop Shows from Watchlist rows no longer sit at the top of the lists until it is turned on. An install that already has it on keeps it on: turn it off there if you do not want the rows. Single titles can still be dropped or restored from their own menu.
+
 v7.5.128
 - Fixed: a widget list that was still being built while Kodi quit (Home pressed on the Shield) could be saved short, for example In Progress with one show instead of four, and shown that way after the next start. Nothing is saved to the widget cache once Kodi is closing, so the earlier list stays.
 
