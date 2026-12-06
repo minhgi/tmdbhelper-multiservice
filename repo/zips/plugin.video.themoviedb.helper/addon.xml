@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.126"
+version="7.5.127"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.127
+- Changed: a menu page on screen is no longer stamped with the switches it was built under, so the second check that refreshed it again after a service or menu switch was changed is now idle. The page is still refreshed once when a switch changes (GitHub issue #15, pull request #17 by Bequiet19). Reopening the add-on on a page of a switched-off service still opens the main menu.
+
 v7.5.126
 - Changed: Cross-Service Sync now waits while Kodi is busy starting a video (scraping, resolving, buffering, the moment after a stop, the last 5 minutes of a video, and Seren's background searches), at most 15 minutes. It still runs during normal playback.
 - Changed: a sync already running pauses briefly between its steps while a video is being started.

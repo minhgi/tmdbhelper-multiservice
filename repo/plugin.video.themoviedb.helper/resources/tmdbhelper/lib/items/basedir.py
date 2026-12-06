@@ -2177,11 +2177,9 @@ class ListBaseDir(ContainerDirectory):
         (info=dir_...) of any other type: for those they start and do nothing, so the menu does not wait for `requests` to be imported first (about 0.3 s). """
         return self.params.get('tmdb_type') in ('movie', 'tv', 'season', 'both')
 
-    def _stamp_menu(self):
-        self.cache_to_disc = False
-
     def get_items(self, info=None, **kwargs):
-        self._stamp_menu()
+        if not (self.handle == -1 or self.is_widget or self.is_skin_row):
+            self.cache_to_disc = False  # menu pages are not saved by Kodi: a saved copy showed the old menu before the new one (GitHub issue #15)
         route = {
             'dir_movie': lambda: _get_basedir_list('movie', tmdb=True, trakt=True),
             'dir_tv': lambda: _get_basedir_list('tv', tmdb=True, trakt=True),
