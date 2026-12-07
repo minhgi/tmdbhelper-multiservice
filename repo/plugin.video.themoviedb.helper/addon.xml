@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.129"
+version="7.5.130"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.130
+- Fixed: the first list opened after a long video (for example the season list you land on when you press Back after watching) could take 10 to 15 seconds on a Shield, because the add-on's cache databases cleaned themselves inside that list. The cleanup is now left for the background service, which does it when Kodi is idle, and it no longer makes a call to Kodi for every cached item.
+
 v7.5.129
 - Changed: the setting "Show Restore and Drop rows at the top of lists" (Settings > Navigation) is now off by default for new installs, so the Restore Dropped Shows / Movies, Restore Shows on Hold and Drop Shows from Watchlist rows no longer sit at the top of the lists until it is turned on. An install that already has it on keeps it on: turn it off there if you do not want the rows. Single titles can still be dropped or restored from their own menu.
 

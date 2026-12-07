@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.129 — Complete Features & Functions Guide
+# TMDb Helper 7.5.130 — Complete Features & Functions Guide
 
-**Version:** 7.5.129 (Enhanced Fork — Personal Build)
+**Version:** 7.5.130 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.129_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.130_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.129. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.130. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -498,6 +498,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **One refresh after a switch (7.5.127).** The menu on screen is refreshed once when you change a service or menu switch; an extra check that could refresh it again is no longer used. If Kodi reopens on a page of a service you have since switched off, TMDb Helper still opens its main menu.
 - **Widget cache not saved while Kodi closes (7.5.128).** A widget list that was still being built while Kodi quit is no longer saved over the earlier one, so In Progress no longer comes back with one show after a quick exit (seen on Android).
 - **Restore and Drop rows off by default (7.5.129).** The switch *Show Restore and Drop rows at the top of lists* (Settings -> Navigation) is off by default on a new install, so *Restore Dropped Shows / Movies*, *Restore Shows on Hold* and *Drop Shows from Watchlist* do not sit at the top of the lists until it is turned on. An install that already has it on keeps it on. A single title can still be dropped or restored from its own menu.
+- **Cache cleanup left for the background service (7.5.130).** The add-on's cache databases clean themselves every few hours. That cleanup no longer runs inside the list you are opening: it is left for the background service, which does it a few minutes later when Kodi is idle. This removes a delay of 10 to 15 seconds seen on a Shield on the first list opened after a long video, for example the season list you land on when you press Back after watching.
 - **The MDBList sign-in renews itself (7.5.114).** A sign-in made in TMDb Helper is renewed a few days before it expires, and when MDBList refuses it. Authorize once more to start this. Logging out no longer revokes a sign-in that Account Manager shares with other add-ons.
 
 ## 3. First-Time Setup

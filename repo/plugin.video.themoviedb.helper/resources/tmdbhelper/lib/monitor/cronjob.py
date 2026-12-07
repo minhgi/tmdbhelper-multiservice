@@ -15,6 +15,7 @@ class CronJobMonitor(SafeThread):
         self.update_hour = update_hour
         self.update_monitor = parent.update_monitor
         self._bridge_held_since = 0.0  # when a due Cross-Service Sync run started waiting because Kodi was busy
+        self._sc_thread = None  # the thread cleaning deferred cache databases (_do_cleanup_simplecache)
 
     @staticmethod
     def _run_steps(steps, when):
@@ -46,6 +47,7 @@ class CronJobMonitor(SafeThread):
             self._do_trakt_token_refresh_check,
             self._do_cleanup_widget_cache,   # Item 5: delete widget_cache/*.json older than 24h
             self._do_cleanup_image_cache,    # Item 4: prune blur_v2/crop_v2/desaturate_v2 dirs
+            self._do_cleanup_simplecache,    # cache databases whose cleanup a list build left for the service (files/scache.py)
             self._do_bridge_sync,
             self._do_anime_fribb_update,
         ), 'poll')
@@ -144,6 +146,34 @@ class CronJobMonitor(SafeThread):
                 kodi_log(f'CronJob: removed {removed} expired widget cache file(s)', 2)
         except Exception:
             pass
+
+    def _do_cleanup_simplecache(self):
+        """Clean the cache databases a list build found due and left for us (files/scache.py). Runs on its own thread so the poll
+        loop never waits for it; skips while Kodi is busy with a start-of-video / scrape hold, a busy dialog or a list that is
+        still loading, and tries again at the next poll. Playing a video does not stop it: the cleanup is one DELETE."""
+        if self._sc_thread is not None and self._sc_thread.is_alive():
+            return
+        import xbmc
+        import xbmcgui
+        from tmdbhelper.lib.files import scache
+        if not xbmcgui.Window(10000).getProperty(scache.CLEANUP_REGISTRY):
+            return
+
+        def _busy():
+            from tmdbhelper.lib.monitor import bridge_hold
+            return bool(
+                bridge_hold.hold_reason(start=False)
+                or xbmc.getCondVisibility('Window.IsActive(busydialog) | Window.IsActive(busydialognocancel) | Container.IsUpdating'))
+
+        def _run():
+            try:
+                scache.run_deferred_cleanups(abort=self.update_monitor.abortRequested, busy=_busy)
+            except Exception as exc:
+                from tmdbhelper.lib.addon.logger import kodi_log
+                kodi_log(f'CronJob poll: deferred cache cleanup failed: {exc!r}', 1)
+
+        self._sc_thread = SafeThread(target=_run)
+        self._sc_thread.start()
 
     def _do_cleanup_image_cache(self):
         """Prune image cache dirs by mtime (>14 days) then hard-cap at 100MB oldest-first. (Item 4)
