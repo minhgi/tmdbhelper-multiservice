@@ -106,11 +106,11 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
 
     @cached_property
     def is_eplist_cache(self):
-        """A season's episode list opened by Kodi or the skin: saved for a short time (widget_cache, "Episode list cache")."""
-        if self.handle == -1 or self.params.get('info') != 'episodes' or self.is_widget or self.is_skin_row:
+        """A season's episode list, or (7.5.131) a show's season list, opened by Kodi or the skin: saved for a short time (widget_cache, "Episode list cache")."""
+        if self.handle == -1 or self.is_widget or self.is_skin_row:
             return False
-        from tmdbhelper.lib.items.widget_cache import eplist_enabled
-        return eplist_enabled()
+        from tmdbhelper.lib.items.widget_cache import eplist_enabled, EPLIST_INFOS
+        return self.params.get('info') in EPLIST_INFOS and eplist_enabled()
 
     @cached_property
     def is_cacheonly(self):
@@ -662,7 +662,8 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             eplist_token = note_eplist_request(self.paramstring)
             cached = load_eplist_cache(self.paramstring, self.handle)
             if cached:
-                self._prewarm_neighbours(eplist_token, cached.get('seasons_total'))
+                if self.params.get('info') == 'episodes':
+                    self._prewarm_neighbours(eplist_token, cached.get('seasons_total'))
                 return
             eplist_built, eplist_before = time.time(), activity_snapshot()
 
@@ -707,7 +708,7 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                     save_cache(self.paramstring, items, self.plugin_category, self.container_content, row=True)
                 elif eplist:
                     from tmdbhelper.lib.items.widget_cache import save_eplist_cache
-                    save_eplist_cache(self.paramstring, items, eplist_built, self, self._eplist_seasons_total(), eplist_before)
+                    save_eplist_cache(self.paramstring, items, eplist_built, self, self._eplist_seasons_total() if self.params.get('info') == 'episodes' else None, eplist_before)
                 marks = self._stale_kodi_marks(items)  # normally []: only items Kodi still holds a resume point for that no service has one for
                 if marks:
                     marks = self._reset_kodi_marks(marks, 'BEFORE_LIST')
@@ -724,7 +725,7 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             executebuiltin('Container.Refresh')
         if marks:
             self._reset_kodi_marks(marks, 'AFTER_LIST')  # last of all: the list is already shown, the rest of the resets hold nothing up
-        if eplist:
+        if eplist and self.params.get('info') == 'episodes':
             self._prewarm_neighbours(eplist_token, self._eplist_seasons_total())
 
 

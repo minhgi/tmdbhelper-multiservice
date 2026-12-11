@@ -177,7 +177,11 @@ def read_index():
         try:
             with open(path, 'r', encoding='utf-8') as f:
                 data = json_loads(f.read())
-            return data if isinstance(data, dict) else {}
+            if not isinstance(data, dict):
+                return {}
+            # Drop any random-list entry left over from before this fix (GitHub issue #19): the warmer must never
+            # prewarm, save or index these, and an old file must not keep caches_older_than() seeing them as due.
+            return {k: v for k, v in data.items() if not (isinstance(v, dict) and is_random_list(v.get('ps') or ''))}
         except Exception:
             import time
             time.sleep(0.03 * (attempt + 1))
@@ -240,6 +244,8 @@ def forget(key):
 def note_used(paramstring, row=False):
     """Remember that this widget (or skin row) was opened (the service only rebuilds those used in the last 24 h)."""
     if not prewarm_enabled():
+        return
+    if is_random_list(paramstring):  # defensive: save_cache / the cache_state 'miss' path already keep these out
         return
     import time
     from json import dumps as json_dumps
@@ -315,6 +321,8 @@ def needs_warm(key, entry):
 def cache_state(paramstring, row=False):
     """'fresh' (serve), 'stale' (serve now; the service rebuilds it) or 'miss' (run the full pipeline).
     Stale only applies after a background sync (soft invalidation); a change the user made is always a miss."""
+    if is_random_list(paramstring):  # always a fresh pick (GitHub issue #19); never the startup carry-over or a stale copy
+        return 'miss'
     if is_cache_valid(paramstring, row):
         return 'fresh'
     if not prewarm_enabled():
@@ -336,6 +344,8 @@ def is_cache_valid(paramstring, row=False):
     On startup (LastInvalidated == 0.0), serves previous session's cache if < 6h old
     to avoid forcing a full Trakt pipeline on every restart."""
     import time
+    if is_random_list(paramstring):  # defensive: cache_state already returns 'miss' for these before calling here
+        return False
     last_invalidated = get_last_invalidated()
     if last_invalidated == 0.0:
         # Fresh Kodi startup — window properties have been reset.
@@ -486,6 +496,9 @@ def save_cache(paramstring, items, plugin_category='', container_content='', tou
     if not items:
         return
 
+    if is_random_list(paramstring):  # never saved: a saved pick would be replayed, defeating the randomisation (GitHub issue #19)
+        return
+
     if _kodi_closing():
         kodi_log(f'WidgetCache: not saved, Kodi is closing ({len(items)} items built)', 1)
         return
@@ -536,6 +549,16 @@ def seed_enabled():
 def strip_reload(paramstring):
     """The paramstring without its reload= parameter (the skin changes it to make a row refresh)."""
     return '&'.join(i for i in paramstring.split('&') if i and not i.startswith('reload='))
+
+
+def is_random_list(paramstring):
+    """A list that picks anew on every build (the Randomised menu's random_* routes, or a list sorted / paged at random):
+    never saved, served or rebuilt by the widget cache, so each widget / row request picks again (GitHub issue #19).
+    The same test as container._keep_saved_copy."""
+    parts = dict(i.split('=', 1) for i in (paramstring or '').split('&') if '=' in i)
+    if parts.get('info', '').startswith('random'):
+        return True
+    return 'random' in (parts.get('sort_by'), parts.get('sort_how'), parts.get('page'))
 
 
 def cacheable_info(info):
@@ -646,6 +669,8 @@ def seed_needs_warm(paramstring, row):
     """Seeds are built only when there is no cache or it is older than the startup limit: after a sync the pages the
     user actually uses are rebuilt through the usage index, the others are not touched."""
     import time
+    if is_random_list(paramstring):  # never prewarmed: a saved pick would be replayed (GitHub issue #19)
+        return False
     path = _get_cache_path(_get_cache_key(paramstring, row))
     try:
         return time.time() - os.path.getmtime(path) >= STARTUP_CACHE_MAX_AGE_HOURS * 3600
@@ -674,10 +699,73 @@ def _home_float(name):
         return 0.0
 
 
-def drop_eplists():
-    """Something an episode list shows may have changed: nothing built before now is shown again."""
+# ---- 7.5.131: the season list of a show (info=seasons) is saved the same way, with a "stop window".
+# Pressing Back after a video starts the list again at once, before the watch services have synced. For that moment a copy built before the
+# video is shown (Kodi keeps no saved copy of it, GitHub issue #15), and the post-stop reload rebuilds it ONCE, after the sync (player.py).
+EPLIST_INFOS = ('episodes', 'seasons')
+SEASONS_DROPPED = 'TMDbHelper.EpList.SeasonsDropped'  # no season list built before this time is shown (a stop leaves it, the reload drops it)
+PLAY_AT = 'TMDbHelper.EpList.PlayAt'  # a video started: the stop window opens (a copy built before it may be shown from the Back on)
+STOP_AT = 'TMDbHelper.EpList.StopAt'  # the video stopped (first stop since PLAY_AT)
+RELOADED = 'TMDbHelper.EpList.Reloaded'  # the post-stop reload ran: the window is closed
+STALE_SERVED = 'TMDbHelper.EpList.StaleServed'  # a copy from before the video was shown inside the window: one rebuild must follow
+STOP_GRACE = 180  # seconds after the stop the window stays open without a reload (the same time ReloadGate drops a hung hold)
+
+
+def drop_eplists(keep_seasons=False):
+    """Something an episode list shows may have changed: nothing built before now is shown again.
+    keep_seasons: a video stop, season lists stay for the stop window (the post-stop reload drops them)."""
     import time
-    xbmcgui.Window(10000).setProperty(EPLIST_DROPPED, str(time.time()))
+    home = xbmcgui.Window(10000)
+    now = str(time.time())
+    home.setProperty(EPLIST_DROPPED, now)
+    if not keep_seasons:
+        home.setProperty(SEASONS_DROPPED, now)
+
+
+def stop_window_open():
+    """True from a video start until the post-stop reload ran, or STOP_GRACE seconds after the stop when none ran."""
+    import time
+    play, stop, reloaded = _home_float(PLAY_AT), _home_float(STOP_AT), _home_float(RELOADED)
+    if not play or reloaded >= play:
+        return False
+    return stop < play or time.time() - stop < STOP_GRACE
+
+
+def note_play_start():
+    """A video started: the window opens (a start while one is open moves it on)."""
+    import time
+    xbmcgui.Window(10000).setProperty(PLAY_AT, str(time.time()))
+
+
+def note_play_stop():
+    """A video stopped. True when the window is open (the season lists were kept): the caller then owes the reload or the guard."""
+    import time
+    if not stop_window_open():
+        return False
+    if _home_float(STOP_AT) < _home_float(PLAY_AT):  # the first stop since the start wins
+        xbmcgui.Window(10000).setProperty(STOP_AT, str(time.time()))
+    return True
+
+
+def note_post_stop_reload():
+    """The post-stop reload (or the guard) runs: every list built before now is dropped and the window is closed."""
+    import time
+    drop_eplists()
+    xbmcgui.Window(10000).setProperty(RELOADED, str(time.time()))
+
+
+def note_reload():
+    """A list reload is asked for. True after a stop (every saved list dropped, the window closed). False while the video still plays
+    (a service reloading mid-play): episode lists are dropped, the season lists and the window stay for the stop."""
+    if stop_window_open() and _home_float(STOP_AT) < _home_float(PLAY_AT):
+        drop_eplists(keep_seasons=True)
+        return False
+    note_post_stop_reload()
+    return True
+
+
+def stale_served_since(moment):
+    return bool(moment) and _home_float(STALE_SERVED) >= moment
 
 
 def eplist_key(paramstring):
@@ -729,13 +817,23 @@ def _activity_expired(value):
 
 
 def _eplist_valid(data):
+    """True (shown), False (not shown) or 'stale' (a season list shown inside the stop window: built before the video, a rebuild must follow)."""
     import time
     since = _home_float(EPLIST_SINCE)
     built = data.get('built') or 0
+    seasons = data.get('info') == 'seasons'
+    if seasons and stop_window_open():
+        # Back right after a video: the services have not synced yet, so any copy that no change of the user dropped may be shown for now
+        if not since or built < since or built <= max(get_hard_invalidated(), _home_float(SEASONS_DROPPED)):
+            return False
+        return 'stale'
     if not since or built < since or time.time() - built >= EPLIST_MAX_AGE:
         return False
+    if seasons and built < _home_float(STOP_AT) and _home_float(RELOADED) < _home_float(STOP_AT):
+        return False  # the window ended without a reload: a list from before the video is never shown
     # `built` is when the build STARTED, so a change made while it ran also drops it
-    if built <= max(get_last_invalidated(), get_hard_invalidated(), _home_float(EPLIST_DROPPED)):
+    dropped = _home_float(SEASONS_DROPPED) if seasons else _home_float(EPLIST_DROPPED)
+    if built <= max(get_last_invalidated(), get_hard_invalidated(), dropped):
         return False
     saved = data.get('activities') or []
     now = activity_snapshot()
@@ -755,7 +853,11 @@ def _read_eplist(paramstring):
     try:
         with open(_get_cache_path(eplist_key(paramstring)), 'r', encoding='utf-8') as f:
             data = json_loads(f.read())
-        return data if data.get('items') and _eplist_valid(data) else None
+        valid = _eplist_valid(data) if data.get('items') else False
+        if not valid:
+            return None
+        data['_stale'] = valid == 'stale'
+        return data
     except Exception:
         return None
 
@@ -782,8 +884,15 @@ def load_eplist_cache(paramstring, handle):
     setContent(handle, data.get('container_content', ''))
     for i in data.get('sort_methods') or []:
         addSortMethod(handle, **i)
-    endOfDirectory(handle, updateListing=False, cacheToDisc=data.get('cache_to_disc', True))
-    kodi_log(f'EpList: HIT {eplist_key(paramstring)} ({len(kodi_items)} items)', 2)
+    # a tvshows / seasons list is never kept by Kodi: going back must run the add-on again (GitHub issue #15, container._keep_saved_copy)
+    keep = data.get('cache_to_disc', True) and data.get('container_content') not in ('tvshows', 'seasons')
+    endOfDirectory(handle, updateListing=False, cacheToDisc=keep)
+    if data.get('_stale'):
+        import time
+        xbmcgui.Window(10000).setProperty(STALE_SERVED, str(time.time()))
+        kodi_log(f'EpList: HIT (stop window, built before the video) {eplist_key(paramstring)} ({len(kodi_items)} items)', 2)
+    else:
+        kodi_log(f'EpList: HIT {eplist_key(paramstring)} ({len(kodi_items)} items)', 2)
     return data
 
 
@@ -809,6 +918,7 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
             'params': container.property_params,
             'sort_methods': container.sort_methods,
             'cache_to_disc': container.cache_to_disc,
+            'info': (getattr(container, 'params', None) or {}).get('info'),
             'built': built,
             'seasons_total': seasons_total,
             'activities': activities,
@@ -818,6 +928,40 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
         kodi_log(f'EpList: SAVED {eplist_key(paramstring)} ({len(cached_items)} items)', 2)
     except Exception as exc:
         kodi_log(f'EpList: failed to save: {exc}', 1)
+
+
+def open_seasons_paramstring():
+    """The paramstring of the season list of a show now open in the Videos window, else ''."""
+    import xbmc
+    if not eplist_enabled() or not xbmc.getCondVisibility('Window.IsVisible(MyVideoNav.xml)'):
+        return ''
+    path = xbmc.getInfoLabel('Container.FolderPath') or ''
+    head = 'plugin://plugin.video.themoviedb.helper/?'
+    if not path.startswith(head):
+        return ''
+    paramstring = path[len(head):]
+    parts = paramstring.split('&')
+    if 'info=seasons' not in parts or 'widget=true' in parts:
+        return ''
+    return paramstring
+
+
+def rebuild_seasons_list(paramstring):
+    """After the watch services synced: build the open season list here (the service) and save it, so the Container.Refresh that follows is a cache
+    hit and no second busy dialog shows. True when saved. Any failure only means the refresh builds the list itself, as before 7.5.131."""
+    import time
+    try:
+        from tmdbhelper.lib.monitor.widget_warmer import WidgetWarmer
+        built, before = time.time(), activity_snapshot()
+        items, container = WidgetWarmer._build(paramstring)
+        if not items:
+            return False
+        save_eplist_cache(paramstring, items, built, container, None, before)
+        kodi_log(f'EpList: rebuilt after the stop {eplist_key(paramstring)} ({time.time() - built:.1f} s)', 2)
+        return True
+    except Exception as exc:
+        kodi_log(f'EpList: rebuild after the stop failed: {exc}', 1)
+        return False
 
 
 def eplist_neighbours(paramstring, seasons_total=None):

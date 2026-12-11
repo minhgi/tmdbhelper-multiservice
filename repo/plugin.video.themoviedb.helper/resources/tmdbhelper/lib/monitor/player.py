@@ -90,6 +90,12 @@ class ReloadGate:
         for token in [t for t, at in self._holds.items() if now - at > self.STALE]:
             del self._holds[token]
 
+    def busy(self):
+        """ True while a stop is still being reported (a hold) or a reload is waiting for the last hold to be released """
+        with self._lock:
+            self._drop_stale()
+            return bool(self._holds) or bool(self._wanted)
+
     def hold(self):
         from time import monotonic
         with self._lock:
@@ -123,6 +129,34 @@ class ReloadGate:
 
 
 RELOAD_GATE = ReloadGate()
+
+
+def _stop_window_guard(stop_at, play_at, label=''):
+    """ 7.5.131: a stop that no service reloads after (no watch service signed in, an external add-on that reported nothing) still owes the season
+    list shown from the saved copy inside the stop window one rebuild. Waits for the gate to be idle; when no reload ran since the stop, drops the
+    saved lists, closes the window and (only if an older copy was shown and the list is still open) rebuilds the list once. """
+    try:
+        from time import monotonic
+        from xbmc import Monitor, executebuiltin
+        from tmdbhelper.lib.items import widget_cache as wc
+        monitor = Monitor()
+        end = monotonic() + wc.STOP_GRACE
+        while RELOAD_GATE.busy() and monotonic() < end:
+            if monitor.waitForAbort(0.5):
+                return
+        if monitor.waitForAbort(1.0):  # a reload thread that was just released has set RELOADED by now
+            return
+        if wc._home_float(wc.RELOADED) >= stop_at:
+            return
+        stale = wc.stale_served_since(play_at)  # the Back can come before the stop is noted: since the start of the video
+        wc.note_post_stop_reload()
+        paramstring = wc.open_seasons_paramstring() if stale else ''
+        if paramstring:
+            wc.rebuild_seasons_list(paramstring)
+            executebuiltin('Container.Refresh')
+        kodi_log(f'Post-stop refresh {label}: no service reload, saved season lists dropped' + (', open season list rebuilt' if paramstring else ''), 1)
+    except Exception as exc:
+        kodi_log(f'Post-stop guard failed - {type(exc).__name__}: {exc}', 1)
 
 
 class PlayerScrobbler():
@@ -398,11 +432,31 @@ class PlayerScrobbler():
             self._reload_now(note)
 
     def _reload_now(self, note=''):
+        """ After a stop drops every saved list now (this also closes the stop window; mid-play it leaves the season lists), then reloads in a thread: the season list shown is first built here, in the
+        service, and saved, so the Container.Refresh is one quick cache hit instead of a second slow load (7.5.131) """
+        after_stop = False
+        try:
+            from tmdbhelper.lib.items.widget_cache import note_reload
+            after_stop = note_reload()
+        except Exception as exc:
+            kodi_log(f'EpList: reload not noted: {exc}', 1)
+        label = self._item_label
+        SafeThread(target=self._reload_open_list, args=(note, label, after_stop)).start()
+
+    @staticmethod
+    def _reload_open_list(note, label, after_stop=True):
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         from xbmc import executebuiltin
+        prebuilt = False
+        try:
+            from tmdbhelper.lib.items.widget_cache import open_seasons_paramstring, rebuild_seasons_list
+            paramstring = open_seasons_paramstring() if after_stop else ''
+            prebuilt = bool(paramstring) and rebuild_seasons_list(paramstring)
+        except Exception as exc:
+            kodi_log(f'EpList: season list not rebuilt: {exc}', 1)
         executebuiltin('Container.Refresh')
         reload_widgets()
-        kodi_log(f'Post-stop refresh {self._item_label}: {note + ", " if note else ""}list and widgets reloaded', 1)
+        kodi_log(f'Post-stop refresh {label}: {note + ", " if note else ""}list and widgets reloaded{" (season list prebuilt)" if prebuilt else ""}', 1)
 
     @is_scrobbling
     def start(self, tmdb_type, tmdb_id):
@@ -1587,6 +1641,7 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
 
     def onAVStarted(self):
         self._hold_started()
+        self._open_stop_window()
         self.get_playingitem()
 
     def onAVChange(self):
@@ -1619,17 +1674,37 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
 
     @staticmethod
     def _drop_episode_lists():
-        """Saved episode lists (widget_cache) hold watched marks and resume points: none from before this moment is shown."""
-        from tmdbhelper.lib.items.widget_cache import drop_eplists
-        drop_eplists()
+        """Saved episode lists (widget_cache) hold watched marks and resume points: none from before this moment is shown.
+        The saved season lists stay while the stop window is open (7.5.131): the reload after the watch services synced (or the guard) drops them."""
+        from tmdbhelper.lib.items.widget_cache import drop_eplists, stop_window_open
+        drop_eplists(keep_seasons=stop_window_open())
+
+    @staticmethod
+    def _open_stop_window():
+        try:
+            from tmdbhelper.lib.items.widget_cache import note_play_start
+            note_play_start()
+        except Exception as exc:
+            kodi_log(f'EpList: stop window not opened: {exc}', 1)
 
     def _stop_and_reset(self):
+        try:
+            from tmdbhelper.lib.items.widget_cache import note_play_stop, STOP_AT, PLAY_AT, _home_float
+            kept = note_play_stop()
+            stop_at, play_at = _home_float(STOP_AT), _home_float(PLAY_AT)
+        except Exception as exc:
+            kept, stop_at, play_at = False, 0.0, 0.0
+            kodi_log(f'EpList: stop window not noted: {exc}', 1)
         self._drop_episode_lists()
         try:
             self.scrobbler_stop()
         finally:
             self._drop_episode_lists()  # again: a list built while the stop was being reported
+        label = getattr(getattr(self, 'scrobbler', None), '_item_label', '')
         self.reset_properties()
+        if kept and stop_at:
+            from tmdbhelper.lib.addon.thread import SafeThread
+            SafeThread(target=_stop_window_guard, args=(stop_at, play_at, label)).start()
 
     def onPlayBackPaused(self):
         self.scrobbler_pause()

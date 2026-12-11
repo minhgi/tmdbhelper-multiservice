@@ -83,8 +83,8 @@ class UpdateMonitor(xbmc.Monitor):
 
     @staticmethod
     def _drop_episode_lists():
-        from tmdbhelper.lib.items.widget_cache import drop_eplists
-        drop_eplists()
+        from tmdbhelper.lib.items.widget_cache import drop_eplists, stop_window_open
+        drop_eplists(keep_seasons=stop_window_open())  # a note of Kodi's own database during a stop must not end the Back hit of the season list
 
     def onNotification(self, sender, method, data):
         if method.startswith('VideoLibrary.'):  # a watched mark or resume point changed in Kodi's own database, or a scan

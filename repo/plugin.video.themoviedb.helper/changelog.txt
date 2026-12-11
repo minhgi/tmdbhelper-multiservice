@@ -1,3 +1,9 @@
+v7.5.132
+- Fixed: a Randomised list (Random Trending, Random Popular, and the other random_* lists under TMDb Helper > Randomised, plus any list sorted or paged at random) kept showing the same pick when used as a widget or a skin row. These lists are no longer kept in the widget cache, so each one picks again on every widget / row reload and after restarting Kodi (GitHub issue #19).
+
+v7.5.131
+- Changed: pressing Back to a show's season list after a video is quick again. The list now comes from the add-on's own cache for the few seconds before the watch services have finished syncing, and is then rebuilt once, in the background, with the new watched counts and episodes left, instead of being loaded twice on the screen. Nothing is kept by Kodi itself, so the counts still update (GitHub issue #15).
+
 v7.5.130
 - Fixed: the first list opened after a long video (for example the season list you land on when you press Back after watching) could take 10 to 15 seconds on a Shield, because the add-on's cache databases cleaned themselves inside that list. The cleanup is now left for the background service, which does it when Kodi is idle, and it no longer makes a call to Kodi for every cached item.
 
