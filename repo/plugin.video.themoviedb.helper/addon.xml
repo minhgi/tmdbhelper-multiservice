@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.132"
+version="7.5.133"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,11 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.133
+- Added: "Trakt authorized" notification after signing in to Trakt with the QR code, like the other services (GitHub issue #19).
+- Added: with "Authorisation and sync notifications on startup" on, MDBList, Simkl and WeTrakr are named in a notification at Kodi start when switched on and signed in (GitHub issue #19).
+- Fixed: "Invalid setting type" while a service sign-in saved its tokens: the service could read wrong settings at that moment, reload widgets for no reason, and a list could fail to load (GitHub issue #19).
+
 v7.5.132
 - Fixed: a Randomised list (Random Trending, Random Popular, and the other random_* lists under TMDb Helper > Randomised, plus any list sorted or paged at random) kept showing the same pick when used as a widget or a skin row. These lists are no longer kept in the widget cache, so each one picks again on every widget / row reload and after restarting Kodi (GitHub issue #19).
 

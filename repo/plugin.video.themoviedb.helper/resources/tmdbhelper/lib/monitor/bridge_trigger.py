@@ -63,7 +63,7 @@ class BridgeTrigger:
 
     def _fingerprint(self, service):
         """The service's latest-activity stamp(s) as a string, or None when it could not be read."""
-        from tmdbhelper.lib.addon.plugin import get_setting
+        from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
         try:
             if service == 'trakt':
                 from tmdbhelper.lib.monitor.bridge_sync import bridge_services

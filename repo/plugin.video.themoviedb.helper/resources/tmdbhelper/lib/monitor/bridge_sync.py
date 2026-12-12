@@ -63,7 +63,7 @@ import re
 import threading
 
 from tmdbhelper.lib.addon.logger import kodi_log
-from tmdbhelper.lib.addon.plugin import ADDONDATA, get_setting
+from tmdbhelper.lib.addon.plugin import ADDONDATA, get_current_setting as get_setting
 
 _LAST_RUN_PROP = 'TMDbHelper.BridgeSync.LastRun'
 _RUNNING_PROP = 'TMDbHelper.BridgeSync.Running'

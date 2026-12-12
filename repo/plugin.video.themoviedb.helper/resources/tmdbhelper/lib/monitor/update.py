@@ -134,6 +134,11 @@ class UpdateMonitor(xbmc.Monitor):
         """Language, artwork or watch-service setting changed: make the skins ask for their widgets again.
         Compared with the last state because the add-on also writes its own settings (tokens, flags) and each write comes here."""
         self._drop_episode_lists()  # any setting may change what an episode list holds (season layout, local database, ...)
+        from tmdbhelper.lib.addon.plugin import fresh_settings
+        with fresh_settings():  # the service's own Addon object is being reloaded while settings are saved (GitHub issue #19)
+            self._react_to_settings()
+
+    def _react_to_settings(self):
         self._check_trakt_switch()
         self._refresh_menu_if_shown()
         try:

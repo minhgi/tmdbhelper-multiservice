@@ -5,7 +5,7 @@ from jurialmunkey.parser import boolean
 from jurialmunkey.window import get_property
 from tmdbhelper.lib.monitor.images import ImageFunctions
 from tmdbhelper.lib.monitor.common import CommonMonitorFunctions, SETPROP_RATINGS, SETMAIN_ARTWORK
-from tmdbhelper.lib.addon.plugin import get_condvisibility, get_infolabel, get_setting
+from tmdbhelper.lib.addon.plugin import get_condvisibility, get_infolabel, get_current_setting as get_setting
 from tmdbhelper.lib.addon.thread import SafeThread
 from tmdbhelper.lib.addon.logger import kodi_log
 

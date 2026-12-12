@@ -2,7 +2,7 @@
 request-limit check, so a restored service gets its saved changes before the next bridge run or list sync."""
 from tmdbhelper.lib.addon import api_limit, outbox
 from tmdbhelper.lib.addon.logger import kodi_log
-from tmdbhelper.lib.addon.plugin import get_setting
+from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
 
 
 class OutboxSender:

@@ -33,6 +33,7 @@ class CronJobMonitor(SafeThread):
             self._do_delete_old_databases,
             self._do_recache_kodidb,
             self._do_trakt_authorization,
+            self._do_service_sign_in_notice,
             self._do_check_widget_freshness,
             self._do_bridge_sync_startup,
             self._do_anime_fribb_update,
@@ -65,7 +66,7 @@ class CronJobMonitor(SafeThread):
             kodi_log(f'Outbox: sending saved changes failed - {type(exc).__name__}: {exc}', 1)
 
     def _api_limit_probe(self, service):
-        from tmdbhelper.lib.addon.plugin import get_setting
+        from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
         if service == 'trakt':
             if get_setting('service_trakt') and self.trakt_api.authorization:
                 self.trakt_api.get_simple_api_request('https://api.trakt.tv/sync/last_activities', headers=self.trakt_api.headers)
@@ -245,7 +246,7 @@ class CronJobMonitor(SafeThread):
         recache_kodidb(notification=False)
 
     def _do_trakt_authorization(self):
-        from tmdbhelper.lib.addon.plugin import get_setting
+        from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
         if not get_setting('service_trakt'):
             return
         from jurialmunkey.parser import boolean
@@ -257,8 +258,27 @@ class CronJobMonitor(SafeThread):
         from tmdbhelper.lib.script.method.trakt import get_stats
         get_stats()
 
+    def _do_service_sign_in_notice(self):
+        """ Startup popup for the other services (Trakt has its own check above): from the saved sign-in only, no API call """
+        from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting, fresh_settings, ADDONPATH
+        with fresh_settings():
+            if not get_setting('startup_notifications'):
+                return
+            names = [name for name, switch, keys in (
+                ('MDBList', 'service_mdblist', ('mdblist_token', 'mdblist_apikey')),
+                ('Simkl', 'service_simkl', ('simkl_token',)),
+                ('WeTrakr', 'service_wetrakr', ('wetrakr_token',)),
+            ) if get_setting(switch) and any(get_setting(key, 'str') for key in keys)]
+        if not names:
+            return
+        from xbmcgui import Dialog
+        from tmdbhelper.lib.addon.logger import kodi_log
+        kodi_log(f'Startup sign-in notice: {", ".join(names)}', 1)
+        text = names[0] if len(names) == 1 else f'{", ".join(names[:-1])} and {names[-1]}'
+        Dialog().notification('TMDbHelper', f'{text} authorized', icon=f'{ADDONPATH}/icon.png')
+
     def _do_reset_trakt_lastactivities(self):
-        from tmdbhelper.lib.addon.plugin import get_setting
+        from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
         if not get_setting('service_trakt'):
             return
         from jurialmunkey.window import get_property
@@ -274,7 +294,7 @@ class CronJobMonitor(SafeThread):
         (a) the watched data this add-on last synced and (b) the time each cached widget was built; either one behind asks for a
         soft refresh: the rows stay up and the widget warmer rebuilds them in the background, then the skins reload.
         Once per watched time: if the sync could not catch up, the check does not run the rebuild over and over."""
-        from tmdbhelper.lib.addon.plugin import get_setting
+        from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
         if not get_setting('service_trakt') or not get_setting('trakt_watchedindicators'):
             return
         from jurialmunkey.parser import boolean
@@ -311,7 +331,7 @@ class CronJobMonitor(SafeThread):
     def _do_trakt_token_refresh_check(self):
         """Periodically check if the Trakt token is expired or about to expire and refresh it.
         This ensures long-running Kodi sessions stay authorized with 24-hour tokens."""
-        from tmdbhelper.lib.addon.plugin import get_setting
+        from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
         if not get_setting('service_trakt'):
             return
         try:
@@ -338,7 +358,7 @@ class CronJobMonitor(SafeThread):
     def _do_library_update_check(self):
         from jurialmunkey.parser import try_int
         from tmdbhelper.lib.addon.tmdate import convert_timestamp, get_datetime_now, get_timedelta, get_datetime_today, get_datetime_time, get_datetime_combine
-        from tmdbhelper.lib.addon.plugin import get_setting, get_infolabel
+        from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting, get_infolabel
         if not get_setting('library_autoupdate'):
             return
         self.library_update_next = get_datetime_combine(get_datetime_today(), get_datetime_time(try_int(self.update_hour)))

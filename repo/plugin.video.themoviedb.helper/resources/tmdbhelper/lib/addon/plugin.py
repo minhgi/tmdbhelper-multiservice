@@ -1,4 +1,6 @@
 import re
+import threading
+from contextlib import contextmanager
 import xbmc
 import jurialmunkey.plugin
 import jurialmunkey.parser
@@ -13,8 +15,49 @@ ADDONNAME = KODIPLUGIN._addon_name
 ADDONDATA = 'special://profile/addon_data/plugin.video.themoviedb.helper/'
 PLUGINPATH = u'plugin://plugin.video.themoviedb.helper/'
 
-get_setting = KODIPLUGIN.get_setting
-set_setting = KODIPLUGIN.set_setting
+# Kodi reloads an add-on's settings whenever they are saved (a sign-in saves several tokens in a row). A read on a long-lived Addon
+# object in that moment raises TypeError "Invalid setting type" or returns the default value (GitHub issue #19)
+SETTING_TRIES = 6
+SETTINGS_SOURCE = threading.local()
+
+
+def _retry_setting(func, *args):
+    for attempt in range(SETTING_TRIES):
+        try:
+            return func(*args)
+        except TypeError:
+            if attempt == SETTING_TRIES - 1:
+                raise
+            xbmc.sleep(50)
+
+
+@contextmanager
+def fresh_settings():
+    """ Settings read on this thread come from a newly loaded Addon object, which a save elsewhere does not reload under us """
+    previous = getattr(SETTINGS_SOURCE, 'plugin', None)
+    SETTINGS_SOURCE.plugin = _retry_setting(jurialmunkey.plugin.KodiPlugin, 'plugin.video.themoviedb.helper')
+    try:
+        yield
+    finally:
+        SETTINGS_SOURCE.plugin = previous
+
+
+def get_setting(setting, mode='bool'):
+    source = getattr(SETTINGS_SOURCE, 'plugin', None) or KODIPLUGIN
+    return _retry_setting(source.get_setting, setting, mode)
+
+
+def get_current_setting(setting, mode='bool'):
+    """ get_setting for code that decides account reads and writes in the background: a switch is read from a newly loaded object, so a save
+    elsewhere cannot turn it back to its default for that one read. Text (tokens) keeps the long-lived object """
+    if mode == 'str' or getattr(SETTINGS_SOURCE, 'plugin', None):
+        return get_setting(setting, mode)
+    return _retry_setting(lambda: jurialmunkey.plugin.KodiPlugin('plugin.video.themoviedb.helper').get_setting(setting, mode))
+
+
+def set_setting(setting, data, mode='bool'):
+    return _retry_setting(KODIPLUGIN.set_setting, setting, data, mode)
+
 get_localized = KODIPLUGIN.get_localized
 
 encode_url = jurialmunkey.parser.EncodeURL(u'plugin://plugin.video.themoviedb.helper/').encode_url
@@ -49,8 +92,9 @@ def get_plugin_category(info_model, plural=''):
 
 
 def get_language():
-    if ADDON.getSettingInt('language'):
-        return LANGUAGES[ADDON.getSettingInt('language')]
+    language = get_setting('language', 'int')
+    if language:
+        return LANGUAGES[language]
     return 'en-US'
 
 
@@ -84,8 +128,9 @@ def fanarttv_art_enabled():
 
 
 def get_mpaa_prefix():
-    if ADDON.getSettingString('mpaa_prefix'):
-        return f'{ADDON.getSettingString("mpaa_prefix")} '
+    prefix = get_setting('mpaa_prefix', 'str')
+    if prefix:
+        return f'{prefix} '
     return ''
 
 

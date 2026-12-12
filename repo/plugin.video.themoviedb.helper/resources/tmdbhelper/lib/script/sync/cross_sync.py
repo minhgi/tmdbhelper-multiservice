@@ -25,17 +25,17 @@ from tmdbhelper.lib.addon.logger import kodi_log
 
 
 def _can_mirror_to_mdblist():
-    from tmdbhelper.lib.addon.plugin import get_setting
+    from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
     return bool(get_setting('cross_sync_services') and get_setting('service_mdblist'))
 
 
 def _can_mirror_to_trakt():
-    from tmdbhelper.lib.addon.plugin import get_setting
+    from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
     return bool(get_setting('cross_sync_services') and get_setting('service_trakt'))
 
 
 def _can_mirror_to_simkl():
-    from tmdbhelper.lib.addon.plugin import get_setting
+    from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
     return bool(get_setting('cross_sync_services') and get_setting('service_simkl'))
 
 
@@ -671,7 +671,7 @@ def mirror_watchlist_to_simkl(tmdb_type, tmdb_id):
 
 def _wetrakr_ratings_mode():
     """cross_sync_wetrakr_ratings: 0 off, 1 log only, 2 on. Only while watched marks with WeTrakr are On."""
-    from tmdbhelper.lib.addon.plugin import get_setting
+    from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
     from tmdbhelper.lib.monitor.bridge_sync import _wetrakr_setting_mode
     if _wetrakr_setting_mode() != 2:
         return 0
@@ -767,7 +767,7 @@ def _simkl_ratings_mode():
     """cross_sync_simkl_ratings: 0 off, 1 log only, 2 on. Only while the sync is on and Simkl takes part."""
     if not _can_mirror_to_simkl():
         return 0
-    from tmdbhelper.lib.addon.plugin import get_setting
+    from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
     try:
         mode = int(get_setting('cross_sync_simkl_ratings', 'int'))
     except Exception:
@@ -889,7 +889,7 @@ def mirror_rating_to_simkl(tmdb_type, tmdb_id, season, episode, rating):
 
 def _wetrakr_menu_mode():
     """cross_sync_wetrakr_menu: 0 off, 1 log only, 2 on. Only while watched marks with WeTrakr are On."""
-    from tmdbhelper.lib.addon.plugin import get_setting
+    from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
     from tmdbhelper.lib.monitor.bridge_sync import _wetrakr_setting_mode
     if _wetrakr_setting_mode() != 2:
         return 0

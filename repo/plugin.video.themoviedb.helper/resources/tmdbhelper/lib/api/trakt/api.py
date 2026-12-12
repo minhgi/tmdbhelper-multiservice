@@ -410,6 +410,7 @@ class TraktAPI(RequestAPI, TraktContent, TraktSync):
         self.headers['Authorization'] = f'Bearer {self.authorization.get("access_token")}'
         if auth_dialog:
             self.auth_dialog.close()
+            Dialog().notification('TMDbHelper', 'Trakt authorized', icon=f'{ADDONPATH}/icon.png')
 
     def on_poll(self):
         """Triggered before each poll"""
