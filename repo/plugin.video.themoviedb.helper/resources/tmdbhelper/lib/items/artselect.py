@@ -75,6 +75,15 @@ def sort_art_records(records, mode, own_language):
     return sorted(records, key=key)
 
 
+def _after_art_change():
+    """ Show a change of artwork: the lists and widgets reload, and an open calendar window rebuilds its own page (GitHub #20) """
+    from tmdbhelper.lib.window.calendar_menu import mark_artwork_changed, calendar_open
+    mark_artwork_changed()
+    if not calendar_open():  # a refresh would re-run the path under the modal calendar window
+        executebuiltin('Container.Refresh')
+    reload_widgets(bridge=False)
+
+
 class _ArtworkSelector():
     @cached_property
     def tmdb_imagepath(self):
@@ -242,8 +251,7 @@ class _ArtworkSelector():
         artwork_type = self.select_type(ftv_type if season is None else 'season', blacklist, item_artwork=item_artwork)
         if not artwork_type:
             if container_refresh:
-                executebuiltin('Container.Refresh')
-                reload_widgets(bridge=False)
+                _after_art_change()
             return
 
         # Get artwork of type from every source (TMDb, fanart.tv and, when set up, TheTVDB)
@@ -299,10 +307,13 @@ class _ArtworkSelector():
                 get_localized(39123),
                 get_localized(32218).format(tmdb_type, tmdb_id, ', '.join(artwork_types)))
 
+        if tmdb_type == 'tv' and season is None:  # tells the stored seasons and episodes to take the show's artwork again (GitHub #20)
+            item['art_refresh'] = 1
+            self._cache.set_cache(item, cache_name=self.get_cache_name(tmdb_type, tmdb_id), cache_days=10000)
+
         # Refresh container to display new artwork
         if container_refresh:
-            executebuiltin('Container.Refresh')
-            reload_widgets(bridge=False)
+            _after_art_change()
         self.ftv_api.cache_refresh = old_cache_refresh  # Set it back to previous setting
         if tvdb_api:
             tvdb_api.cache_refresh = old_tvdb_refresh

@@ -21,6 +21,31 @@ def activity_marks():
         return None
 
 
+ARTWORK_PROPERTY = 'TMDbHelper.ArtworkChanged'  # Home window property: set when Manage Artwork saves or refreshes art (GitHub #20)
+CALENDAR_PROPERTIES = ('TMDbHelper.MovieCalendarWindow',)  # plus SHOW_CALENDAR_PROPERTY: each holds the id of an open calendar window
+
+
+def artwork_mark():
+    """ Changes when Manage Artwork changed something: art lives in the item cache, which neither the sync databases nor the activity marks show """
+    return xbmcgui.Window(10000).getProperty(ARTWORK_PROPERTY)
+
+
+def mark_artwork_changed():
+    import time
+    xbmcgui.Window(10000).setProperty(ARTWORK_PROPERTY, f'{time.time():.6f}')
+
+
+def calendar_open():
+    """ A calendar window is on screen: a Container.Refresh would re-run the path under it (GitHub #20) """
+    from tmdbhelper.lib.addon.plugin import SHOW_CALENDAR_PROPERTY
+    home = xbmcgui.Window(10000)
+    for name in CALENDAR_PROPERTIES + (SHOW_CALENDAR_PROPERTY,):
+        open_id = home.getProperty(name)
+        if open_id and xbmc.getCondVisibility(f'Window.IsActive({open_id})'):
+            return True
+    return False
+
+
 def run_context_option(entries, name):
     """ entries: the row's context menu [(label, command)]. Shows them, runs the chosen one and returns True when the window has to rebuild its page.
     name: the window's name for the log line. """
@@ -37,12 +62,15 @@ def run_context_option(entries, name):
         return False
     # RunScript would start the script in its own thread and return at once, before its dialogs and the sync are done: run it here instead,
     # so the page reloads only after the Trakt / MDBList / Simkl / WeTrakr option (Watched, Unwatched, Drop ...) has finished and the row shows the new state
-    stamp_before, marks_before = sync_stamp(), activity_marks()
+    stamp_before, marks_before, art_before = sync_stamp(), activity_marks(), artwork_mark()
     try:
         from tmdbhelper.lib.script.router import Script
         Script(*[arg.strip() for arg in script.group(1).split(',')]).router()
     except Exception as exc:
         kodi_log(f'{name}: the context menu option {command} failed: {exc}', 1)
+    if artwork_mark() != art_before:
+        kodi_log(f'{name}: the artwork changed, the page is rebuilt', 1)
+        return True
     # Skip the rebuild only when nothing at all changed: the sync databases are the same AND none of the last-activities marks moved. The Trakt option
     # (Watched, Unwatched ...) only clears its mark here and the local Trakt database is pulled at the next page build, so the databases alone cannot tell
     if stamp_before is not None and marks_before is not None and sync_stamp() == stamp_before and activity_marks() == marks_before:  # backed out of the options window, or an option that changed nothing: no rebuild (and no busy dialog)
@@ -122,10 +150,12 @@ class CloseOnPlay(threading.Thread):
 
 def sync_snapshot():
     """ What run_context_option() compares around an option, for a window that opens something else that can change the data (the information dialog) """
-    return sync_stamp(), activity_marks()
+    return sync_stamp(), activity_marks(), artwork_mark()
 
 
 def sync_changed_since(snapshot):
     """ True when the Trakt / MDBList / Simkl / WeTrakr data may have changed since the snapshot: a stamp or a mark that was unreadable counts as changed """
-    stamp_before, marks_before = snapshot
+    stamp_before, marks_before, art_before = snapshot
+    if artwork_mark() != art_before:
+        return True
     return stamp_before is None or marks_before is None or sync_stamp() != stamp_before or activity_marks() != marks_before

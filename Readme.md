@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.133 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.134 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -157,6 +157,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.134 | Manage Artwork in the Movie and TV calendars shows the new art without closing the calendar; art chosen for a show reaches its episodes in the calendars and other episode lists (#20) |
 | 7.5.133 | Trakt QR sign-in ends with "Trakt authorized"; MDBList, Simkl and WeTrakr are named in a startup notification; settings are read correctly while a sign-in saves its tokens (no more "Invalid setting type" or needless widget reloads) |
 | 7.5.132 | Randomised lists (widgets and skin rows, e.g. Random Trending, Random Popular) now pick again on every reload instead of freezing on their first pick; a random widget does a full rebuild every reload |
 | 7.5.131 | Going back to a show's season list after a long video no longer waits for the add-on's cache; the list is rebuilt once, after the watch is synced |

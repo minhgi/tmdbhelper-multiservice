@@ -100,6 +100,20 @@ class ItemBuilder(_ArtworkSelector):
                 return
             self.parent_season = self.get_item(tmdb_type=tmdb_type, tmdb_id=tmdb_id, season=season)
 
+    def _current_season(self, tmdb_type, tmdb_id, season, season_item):
+        """ GitHub #20: an episode compares itself only with its season. When the show's artwork changed after that season was stored, the season is
+        rebuilt first (a season does compare itself with its show), so the show's art reaches the episode. Only when artwork is involved: a show
+        that was refreshed for other reasons costs one cache read and nothing else. """
+        show = self._cache.get_cache(self.get_cache_name(tmdb_type, tmdb_id))
+        if not show or self._timeint(show['expires']) <= self._timeint(season_item['expires']):
+            return season_item
+        show_manual = any((show.get('artwork') or {}).get('manual', {}).values())
+        season_manual = (season_item.get('artwork') or {}).get('manual', {})
+        if not show_manual and not show.get('art_refresh') and not any(v for k, v in season_manual.items() if k[:7] == 'tvshow.'):
+            return season_item
+        kodi_log(f'ItemBuilder: season {season} of tv {tmdb_id} rebuilt, the show artwork changed', 1)
+        return self.get_item(tmdb_type, tmdb_id, season) or season_item
+
     def map_artwork(self, artwork):
         """ Remaps artwork from TMDb to expected quality """
         imagepath_map = get_imagepath_map(get_artwork_quality(), get_artwork_quality('poster'), get_artwork_quality('fanart'))
@@ -274,6 +288,8 @@ class ItemBuilder(_ArtworkSelector):
             parent = self.parent_tv if base_name_season is None else self.parent_season
             base_name = self.get_cache_name(tmdb_type, tmdb_id, base_name_season)
             base_item = parent or self._cache.get_cache(base_name)
+            if episode is not None and base_item and not parent and not cache_refresh:
+                base_item = self._current_season(tmdb_type, tmdb_id, season, base_item)
 
         # Check that our current item hasn't expired and needs refreshing
         if item and get_timestamp(item['expires']):  # Our item hasn't expired

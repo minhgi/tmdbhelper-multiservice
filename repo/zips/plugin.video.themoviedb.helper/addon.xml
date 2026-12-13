@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.133"
+version="7.5.134"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,10 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.134
+- Fixed: Manage Artwork in the Movie and TV calendars shows the new art without closing the calendar (GitHub issue #20).
+- Fixed: art chosen for a show reaches its episodes in the calendars and other episode lists (GitHub issue #20).
+
 v7.5.133
 - Added: "Trakt authorized" notification after signing in to Trakt with the QR code, like the other services (GitHub issue #19).
 - Added: with "Authorisation and sync notifications on startup" on, MDBList, Simkl and WeTrakr are named in a notification at Kodi start when switched on and signed in (GitHub issue #19).
