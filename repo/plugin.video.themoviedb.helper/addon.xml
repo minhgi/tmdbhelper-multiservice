@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.135"
+version="7.5.136"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,10 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.136
+- Changed: the WeTrakr sign-in now renews itself in the background before it expires, also without Account Manager, and takes over a newer sign-in of Account Manager or Seren instead of asking you to sign in again.
+- Fixed: a WeTrakr renewal answered with &quot;bad request&quot; no longer signs you out.
+
 v7.5.135
 - Fixed: when a title has two resume points, the newest one is kept.
 - Fixed: WeTrakr "Mark as unwatched" on a title that is not marked no longer says it failed.

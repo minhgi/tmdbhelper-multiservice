@@ -1,3 +1,7 @@
+v7.5.136
+- Changed: the WeTrakr sign-in now renews itself in the background before it expires, also without Account Manager, and takes over a newer sign-in of Account Manager or Seren instead of asking you to sign in again.
+- Fixed: a WeTrakr renewal answered with "bad request" no longer signs you out.
+
 v7.5.135
 - Fixed: when a title has two resume points, the newest one is kept.
 - Fixed: WeTrakr "Mark as unwatched" on a title that is not marked no longer says it failed.

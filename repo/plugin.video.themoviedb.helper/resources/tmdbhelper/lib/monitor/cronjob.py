@@ -46,6 +46,7 @@ class CronJobMonitor(SafeThread):
             self._do_reset_trakt_lastactivities,
             self._do_check_widget_freshness,  # after the reset above: it reads Trakt's activities fresh and leaves them for the next sync
             self._do_trakt_token_refresh_check,
+            self._do_wetrakr_renew_check,
             self._do_cleanup_widget_cache,   # Item 5: delete widget_cache/*.json older than 24h
             self._do_cleanup_image_cache,    # Item 4: prune blur_v2/crop_v2/desaturate_v2 dirs
             self._do_cleanup_simplecache,    # cache databases whose cleanup a list build left for the service (files/scache.py)
@@ -86,6 +87,16 @@ class CronJobMonitor(SafeThread):
             wetrakr = WeTrakrAPI()
             if wetrakr.is_authorized:
                 wetrakr.user_request('GET', '/account/plan-usage')
+
+    def _do_wetrakr_renew_check(self):
+        """ Renew the WeTrakr sign-in a day before it expires, also when nothing uses WeTrakr in that last day """
+        from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
+        if not get_setting('service_wetrakr'):
+            return
+        from tmdbhelper.lib.api.wetrakr.api import WeTrakrAPI
+        api = WeTrakrAPI()
+        if api.is_authorized:
+            api.renew_early()
 
     def _do_anime_fribb_update(self):
         """Keep the offline AniList to TMDb id index (api/anilist/fribb.py) fresh: built weekly, and only once the anime id
