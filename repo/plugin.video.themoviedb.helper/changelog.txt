@@ -1,3 +1,6 @@
+v7.5.139
+- Fixed: an error in the log when a video stopped right as it was starting.
+
 v7.5.138
 - Fixed: changing or clearing "MPAA rating prefix" now applies to titles and widgets that were already saved.
 - Changed: "MPAA rating prefix" is now empty by default on new installations. If yours still shows "Rated PG-13" and you want "PG-13", clear the prefix in the settings.

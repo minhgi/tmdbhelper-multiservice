@@ -2088,6 +2088,16 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         self.previous_fanart = None
 
     def get_playingitem(self):
+        # Kodi can deliver onAVStarted / onAVChange after playback already ended (a stream that dies while opening):
+        # every player call then raises RuntimeError. Stop quietly in that case only; the stop callback cleans up.
+        try:
+            self._get_playingitem()
+        except RuntimeError:
+            if self.isPlaying():
+                raise
+            kodi_log('Player: playback ended before the item could be read', 1)
+
+    def _get_playingitem(self):
         # Check that video other than dummy splash video is playing
         if self.getPlayingFile() and self.getPlayingFile().endswith('dummy.mp4'):
             self.reset_properties()

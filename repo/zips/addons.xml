@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.138" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.139" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -30,6 +30,9 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.139
+- Fixed: an error in the log when a video stopped right as it was starting.
+
 v7.5.138
 - Fixed: changing or clearing "MPAA rating prefix" now applies to titles and widgets that were already saved.
 - Changed: "MPAA rating prefix" is now empty by default on new installations. If yours still shows "Rated PG-13" and you want "PG-13", clear the prefix in the settings.
