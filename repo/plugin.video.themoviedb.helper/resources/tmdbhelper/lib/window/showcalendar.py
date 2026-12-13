@@ -260,7 +260,10 @@ def _episode_row(listitem, today):
     except Exception:
         rating = 0
     listitem.setProperty('row_rating', f'{rating:.1f}' if rating and rating > 0 else '')  # shown under the poster of the selected row (7.0.127)
-    wide = _first_art([listitem], 'still', 'thumb', 'tvshow.landscape', 'landscape', 'tvshow.fanart', 'fanart', 'tvshow.poster', 'poster')  # the art the landscape setting shows; always set, so a cached page follows the setting
+    # the art the landscape setting shows; always set, so a cached page follows the setting. GitHub #20: art picked by hand for the season (landscape, else
+    # fanart; the item builder's 'season_wide_art') comes before the show's art; automatic season art does not
+    wide = _first_art([listitem], 'still', 'thumb') or listitem.getProperty('season_wide_art') or \
+        _first_art([listitem], 'tvshow.landscape', 'landscape', 'tvshow.fanart', 'fanart', 'tvshow.poster', 'poster')
     if wide:
         listitem.setArt({'row_wide': wide})
     badge = EPISODE_BADGES.get(listitem.getProperty('calendar_episode_type'))  # only calendar rows carry it; the Unwatched list has no badges

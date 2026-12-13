@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.136 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.138 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -157,6 +157,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.137 - 7.5.138 | Season artwork you choose shows in the TV calendar landscape view (#20); changing "MPAA rating prefix" applies to saved titles and widgets, and it is empty by default on new installations (#19) |
 | 7.5.136 | The WeTrakr sign-in renews itself before it expires, with or without Account Manager; a "bad request" reply to a renewal no longer signs you out |
 | 7.5.135 | Newest resume point is kept when Trakt, MDBList or Simkl lists two; WeTrakr unmarking an unmarked title no longer reports a failure; the rating box is titled Change rating when the title is already rated |
 | 7.5.134 | Manage Artwork in the Movie and TV calendars shows the new art without closing the calendar; art chosen for a show reaches its episodes in the calendars and other episode lists (#20) |

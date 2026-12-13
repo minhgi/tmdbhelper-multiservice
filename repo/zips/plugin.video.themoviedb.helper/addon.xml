@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.136"
+version="7.5.138"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,13 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.138
+- Fixed: changing or clearing "MPAA rating prefix" now applies to titles and widgets that were already saved.
+- Changed: "MPAA rating prefix" is now empty by default on new installations. If yours still shows "Rated PG-13" and you want "PG-13", clear the prefix in the settings.
+
+v7.5.137
+- Fixed: in the TV calendars with landscape artwork on, artwork you choose with Manage Artwork on an episode now shows on the episodes of that season that have no thumbnail yet.
+
 v7.5.136
 - Changed: the WeTrakr sign-in now renews itself in the background before it expires, also without Account Manager, and takes over a newer sign-in of Account Manager or Seren instead of asking you to sign in again.
 - Fixed: a WeTrakr renewal answered with &quot;bad request&quot; no longer signs you out.

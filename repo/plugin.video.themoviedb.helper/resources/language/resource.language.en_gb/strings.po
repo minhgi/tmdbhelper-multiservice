@@ -4094,7 +4094,7 @@ msgid "TV calendars: landscape artwork and episode thumbnails"
 msgstr ""
 
 msgctxt "#32810"
-msgid "Off (default): the calendar windows show posters. On: a show shows its landscape artwork (its fanart if it has none) and an episode shows its own thumbnail (the show artwork until the episode has one), in the list and in the large image at the side. Applies to the TV calendar windows, not to the Movie Calendar."
+msgid "Off (default): the calendar windows show posters. On: a show shows its landscape artwork (its fanart if it has none) and an episode shows its own thumbnail (until it has one: the artwork you chose for its season with Manage Artwork, else the show artwork), in the list and in the large image at the side. Applies to the TV calendar windows, not to the Movie Calendar."
 msgstr ""
 
 msgctxt "#32811"

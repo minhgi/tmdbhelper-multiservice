@@ -283,7 +283,17 @@ class _ArtworkSelector():
             manual = item['artwork'].setdefault('manual', {})
             manual[artwork_type] = success
             item['expires'] = self._timestamp()  # Reup our timestamp to force child items to recache
-            self._cache.set_cache(item, cache_name=self.get_cache_name(tmdb_type, tmdb_id, season), cache_days=10000)
+            name = self.get_cache_name(tmdb_type, tmdb_id, season)
+            self._cache.set_cache(item, cache_name=name, cache_days=10000)
+            plain_name = self.get_cache_name(tmdb_type, tmdb_id, season, salted=False)
+            if plain_name != name:  # GitHub #19: keep the pick when the prefix (or Fallback to English) goes back to the default
+                plain = self._cache.get_cache(plain_name)
+                if plain:
+                    plain['expires'] = self._timestamp()  # as above: its seasons and episodes take the new art
+                else:
+                    plain = dict(item, expires=self._timestamp(-1))  # none yet: an expired copy, rebuilt on read with the art kept
+                plain.setdefault('artwork', {}).setdefault('manual', {})[artwork_type] = success
+                self._cache.set_cache(plain, cache_name=plain_name, cache_days=10000)
         return self.select_artwork(tmdb_type, tmdb_id, container_refresh, blacklist, season=season, layout_season=layout_season)
 
     def refresh_all_artwork(self, tmdb_type, tmdb_id, ok_dialog=True, container_refresh=True, season=None):

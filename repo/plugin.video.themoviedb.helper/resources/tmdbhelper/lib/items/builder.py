@@ -1,5 +1,6 @@
 import re
 import time
+import hashlib
 from tmdbhelper.lib.items.artselect import _ArtworkSelector
 from tmdbhelper.lib.addon.plugin import get_setting, fanarttv_art_enabled, get_artwork_quality, get_artwork_quality_key
 from tmdbhelper.lib.items.listitem import ListItem
@@ -258,6 +259,12 @@ class ItemBuilder(_ArtworkSelector):
             item['listitem']['art'] = {}
         return item
 
+    def _mpaa_current(self, item):
+        """ GitHub #19: an item stored with another MPAA Rating Prefix (7.5.137 and older kept it under the plain name) is rebuilt; art picked by hand carries over """
+        prefix = getattr(self.tmdb_api, 'mpaa_prefix', '')
+        mpaa = ((item.get('listitem') or {}).get('infolabels') or {}).get('mpaa')
+        return not prefix or not isinstance(mpaa, str) or not mpaa or mpaa.startswith(prefix)
+
     def get_cache_name(self, tmdb_type, tmdb_id, season=None, episode=None, salted=True):
         language = self.tmdb_api.language
         # Fallback to English decides which TMDb images are requested and which fanart.tv art is picked, both baked into the stored item.
@@ -267,6 +274,10 @@ class ItemBuilder(_ArtworkSelector):
         # than English, so existing caches stay valid and a change starts a fresh build (2 = since 7.0.86, which also fills person biographies)
         if salted and language[:2] != 'en' and get_setting('force_english_plot_fallback'):
             fallback += '.enplot2'
+        # MPAA Rating Prefix (GitHub #19) is baked into the stored mpaa: the plain name stays for 'Rated ' (the default up to 7.5.137), so those caches stay valid; any other value, the empty default included, has its own name
+        mpaa_prefix = getattr(self.tmdb_api, 'mpaa_prefix', 'Rated ')
+        if salted and mpaa_prefix != 'Rated ':
+            fallback += '.mp' + hashlib.md5(mpaa_prefix.encode('utf-8')).hexdigest()[:6]
         return f'v2.{language}{fallback}.{tmdb_type}.{tmdb_id}.{season}.{episode}'
 
     def get_item(self, tmdb_type, tmdb_id, season=None, episode=None, cache_refresh=False):
@@ -290,9 +301,11 @@ class ItemBuilder(_ArtworkSelector):
             base_item = parent or self._cache.get_cache(base_name)
             if episode is not None and base_item and not parent and not cache_refresh:
                 base_item = self._current_season(tmdb_type, tmdb_id, season, base_item)
+            if base_item and not cache_refresh and not self._mpaa_current(base_item):  # a season / episode copies its mpaa from here (GitHub #19)
+                base_item = self.get_item(tmdb_type, tmdb_id, base_name_season) or base_item
 
         # Check that our current item hasn't expired and needs refreshing
-        if item and get_timestamp(item['expires']):  # Our item hasn't expired
+        if item and get_timestamp(item['expires']) and self._mpaa_current(item):  # Our item hasn't expired (and carries today's MPAA Rating Prefix)
             # Check that our parent item doesn't have newer details that we need to merge
             if not base_item or self._timeint(base_item['expires']) <= self._timeint(item['expires']):  # No new details in parent item
                 # Check that we aren't missing any artwork or need to remap artwork quality
@@ -416,6 +429,12 @@ class ItemBuilder(_ArtworkSelector):
         li.set_details(item['listitem'], override=True)  # Old method for override checked (if self.tmdb_api.iso_language == 'en') to override only for non-English but lets standardise behaviour
         li.art = self.get_item_artwork(item['artwork'], is_season=mediatype in ['season', 'episode'])
         if mediatype == 'episode':
+            # GitHub #20: art picked by hand for this episode's season (Manage Artwork on an episode edits its season), for the TV calendar's landscape
+            # rows. In an episode's 'manual' art the keys without '.' are the season's picks; the show's picks are 'tvshow.*'.
+            manual = (item.get('artwork') or {}).get('manual') or {}
+            picked = manual.get('landscape') or manual.get('fanart')
+            if picked:
+                li.infoproperties['season_wide_art'] = picked
             from tmdbhelper.lib.items.anime_enrichment import apply_anime_overlay
             apply_anime_overlay(li, self.tmdb_api.iso_language)   # anime episode titles/plots/stills (setting "Anime episode enrichment"); not stored in the item cache. The plot follows the language rule of overlay_plot
         return li

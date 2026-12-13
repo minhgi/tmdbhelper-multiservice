@@ -56,7 +56,7 @@ def _get_settings_salt(row=False):
     This busts every existing widget/row cache once; later toggles are unaffected.
     """
     try:
-        from tmdbhelper.lib.addon.plugin import get_setting, get_language, fanarttv_art_enabled, get_artwork_quality_key
+        from tmdbhelper.lib.addon.plugin import get_setting, get_language, fanarttv_art_enabled, get_artwork_quality_key, get_mpaa_prefix
         anime = '1' if get_setting('anime_enrichment') else '0'
         lang = get_language()
     except Exception:
@@ -75,6 +75,8 @@ def _get_settings_salt(row=False):
         sort += '|2nd=1' if get_setting('fanarttv_secondpref') else ''  # default off
         sort += '|enplot=2' if get_setting('force_english_plot_fallback') and lang[:2] != 'en' else ''  # default off; English plot fallback (GitHub issue #11), only for a language other than English
         sort += '|animeplot=1' if anime == '1' and lang[:2] != 'en' else ''  # 7.0.133: the anime overlay no longer puts its English plot over a plot in another language; only then, so English caches stay valid
+        mpaa_prefix = get_mpaa_prefix()  # the rating text of a built row (GitHub #19); added unless it is 'Rated ' (the default up to 7.5.137)
+        sort += '' if mpaa_prefix == 'Rated ' else f'|mp={mpaa_prefix}'
         sort += f"|aq={get_artwork_quality_key()}"  # the saved art holds the Artwork quality's image sizes (GitHub issue #9); always present, so every cache built before it (which held whatever quality was set then) is rebuilt once. The default level alone while the poster/fanart overrides add nothing (the same text as before they existed), else 'default.poster.fanart'
         sort += '|fa=1' if fanarttv_art_enabled() else '|fa=0'  # fanart.tv art is shown only while a fanart.tv lookup option is on (7.0.80); always present, so every cache built before it is rebuilt once
         # the watch services and their indicators decide which marks a built widget holds (GitHub issue #13 item 5); always present, so every cache built before it is rebuilt once
