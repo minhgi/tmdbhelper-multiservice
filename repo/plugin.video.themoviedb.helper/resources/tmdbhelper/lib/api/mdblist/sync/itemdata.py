@@ -199,7 +199,8 @@ class MDbListSyncItem:
         if not meta:
             return {}
         data = {}
-        for item in (meta if isinstance(meta, list) else []):
+        # oldest first, so the newest resume point of a title listed twice is the one kept
+        for item in sorted(meta if isinstance(meta, list) else [], key=lambda i: str(i.get('paused_at') or '')):
             resume_id = item.get('id')
             progress = item.get('progress')
             paused_at = item.get('paused_at')

@@ -982,7 +982,7 @@ class ItemSimklRating(ItemSimklSyncBase):
 
     def get_sync_response(self):
         try:
-            x = int(Dialog().numeric(0, f'{get_localized(32485)} (0-10)'))
+            x = int(Dialog().numeric(0, f'{self.name} (0-10)'))
         except ValueError:
             return None  # cancelled - _rating_value intentionally not set
         if x < 0 or x > 10:

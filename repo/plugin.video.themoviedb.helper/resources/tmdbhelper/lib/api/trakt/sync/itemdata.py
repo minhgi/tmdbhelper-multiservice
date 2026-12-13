@@ -514,7 +514,11 @@ class SyncItem:
                 # Set values to back to keys for database storage
                 data[season_data.item_id] = [getattr(season_data, k) for k in self.keys]
 
-        for item in self.meta:
+        meta = self.meta
+        if 'paused_at' in self.keys:  # Trakt can list a title twice; oldest first, so the newest resume point is the one kept
+            meta = sorted(meta, key=lambda i: str(i.get('paused_at') or ''))
+
+        for item in meta:
             item_data = SyncItemData(item, item.get('type') or self.item_type)
 
             # Iterate through seasons data for watched type syncs where seasons/episodes presented as list

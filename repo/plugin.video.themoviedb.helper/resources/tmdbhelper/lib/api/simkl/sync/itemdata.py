@@ -275,7 +275,8 @@ class SimklSyncItem:
             return {}
         data = {}
         episode_at = {}
-        for item in (meta if isinstance(meta, list) else []):
+        # oldest first, so the newest resume point of a title listed twice is the one kept
+        for item in sorted(meta if isinstance(meta, list) else [], key=lambda i: str(i.get('paused_at') or '')):
             if item.get('type') == 'episode':
                 if not isinstance(item.get('show'), dict):
                     continue  # anime entry — see docstring

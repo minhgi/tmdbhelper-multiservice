@@ -46,7 +46,7 @@ def read_outcome(response):
         return 'already', 'already in that state on WeTrakr'
     errored = data.get('errored') or data.get('errors')
     if has_entries(errored):
-        if 'already' in f'{errored}'.lower():
+        if 'already' in f'{errored}'.lower() or 'nothing to remove' in f'{errored}'.lower():
             return 'already', 'already in that state on WeTrakr'
         return 'failed', 'WeTrakr refused the change'
     return 'ok', ''
@@ -587,7 +587,7 @@ class ItemWeTrakrRating(ItemWeTrakrSyncBase):
 
     def get_sync_response(self):
         try:
-            x = int(Dialog().numeric(0, f'{get_localized(32485)} (0-10)'))
+            x = int(Dialog().numeric(0, f'{self.name} (0-10)'))
         except ValueError:
             return None  # cancelled: _rating_value stays unset
         if x < 0 or x > 10:

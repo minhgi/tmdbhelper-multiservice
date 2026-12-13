@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.134" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.135" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -30,6 +30,11 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.135
+- Fixed: when a title has two resume points, the newest one is kept.
+- Fixed: WeTrakr "Mark as unwatched" on a title that is not marked no longer says it failed.
+- Fixed: the rating box for MDBList, Simkl and WeTrakr says "Change rating" when a rating already exists.
+
 v7.5.134
 - Fixed: Manage Artwork in the Movie and TV calendars shows the new art without closing the calendar (GitHub issue #20).
 - Fixed: art chosen for a show reaches its episodes in the calendars and other episode lists (GitHub issue #20).
