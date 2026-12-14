@@ -1,3 +1,6 @@
+v7.5.140
+- New: skins that search as you type can add "&fastsearch=true" to a search path to skip an unused TMDb lookup and the watch-service sync on that call, for faster results while typing. Off by default; nothing changes unless a skin opts in.
+
 v7.5.139
 - Fixed: an error in the log when a video stopped right as it was starting.
 

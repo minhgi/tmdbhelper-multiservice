@@ -117,6 +117,11 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         return boolean(self.params.get('cacheonly', False))
 
     @cached_property
+    def is_fastsearch(self):
+        """7.5.140: opt-in for skins that search as you type (Bingie): skip work a search row does not need. Absent = unchanged."""
+        return self.params.get('info') == 'search' and boolean(self.params.get('fastsearch', False))
+
+    @cached_property
     def is_detailed(self):
         return boolean(self.params.get('detailed', False)) or self.params.get('info') == 'details'
 
@@ -489,6 +494,11 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
 
     def get_tmdb_id(self):
 
+        if self.is_fastsearch:
+            # 7.5.140: ListSearch never reads params['tmdb_id'] -- skip the extra TMDb lookup on the fastsearch opt-in path.
+            self.params['tmdb_id'] = None
+            return
+
         if self.params.get('info') == 'collection' and self.params.get('tmdb_type') == 'movie':
             movie_tmdb_id = self.params.get('tmdb_id') or self.tmdb_api.get_tmdb_id(**self.params)
             self.params['tmdb_id'] = self.tmdb_api.get_collection_tmdb_id(movie_tmdb_id)
@@ -668,13 +678,16 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             eplist_built, eplist_before = time.time(), activity_snapshot()
 
         with TimerList(self.timer_lists, 'total', logging=self.log_timers):
-            if self._sync_threads_need_requests() and (get_setting('service_trakt') or get_setting('service_mdblist') or get_setting('service_simkl') or get_setting('service_wetrakr')):
-                from tmdbhelper.lib.addon.thread import preload_requests
-                preload_requests()  # the sync threads below must not make the first `import requests` at the same moment
-            self.trakt_playdata.pre_sync_start(**self.params)
-            self.mdblist_playdata.pre_sync_start(**self.params)
-            self.simkl_playdata.pre_sync_start(**self.params)
-            self.wetrakr_playdata.pre_sync_start(**self.params)
+            if not self.is_fastsearch:
+                # 7.5.140: fastsearch skips the watch-service pre-sync -- search tiles show watched marks from the
+                # last local sync instead of a fresh one; pre_sync_join (below) already tolerates a skipped start.
+                if self._sync_threads_need_requests() and (get_setting('service_trakt') or get_setting('service_mdblist') or get_setting('service_simkl') or get_setting('service_wetrakr')):
+                    from tmdbhelper.lib.addon.thread import preload_requests
+                    preload_requests()  # the sync threads below must not make the first `import requests` at the same moment
+                self.trakt_playdata.pre_sync_start(**self.params)
+                self.mdblist_playdata.pre_sync_start(**self.params)
+                self.simkl_playdata.pre_sync_start(**self.params)
+                self.wetrakr_playdata.pre_sync_start(**self.params)
             with TimerList(self.timer_lists, 'get_list', logging=self.log_timers):
                 items = self.get_items(**self.params)
             if not items:

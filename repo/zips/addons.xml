@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.139" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.140" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -30,6 +30,9 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.140
+- New: skins that search as you type can add "&amp;fastsearch=true" to a search path to skip an unused TMDb lookup and the watch-service sync on that call, for faster results while typing. Off by default; nothing changes unless a skin opts in.
+
 v7.5.139
 - Fixed: an error in the log when a video stopped right as it was starting.
 
