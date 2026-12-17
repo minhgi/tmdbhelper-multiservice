@@ -986,6 +986,127 @@ def eplist_neighbours(paramstring, seasons_total=None):
     return ['&'.join(f'season={n}' if i == token else i for i in parts) for n in wanted]
 
 
+# ---- Search list cache (7.5.141): a Bingie type-as-you-go search (`fastsearch=true`), the fully built listing
+# (marks, resume bars and context menu already baked in) kept so repeating or backspacing a query skips the TMDb
+# call, the watch-service marks and the menu build entirely. Not in the widget index (cacheable_info excludes
+# 'search'): the warmer never rebuilds these on its own; a stale hit is revalidated inline (container._revalidate_search).
+SEARCH_FRESH = 600  # a cache this young is served with no revalidation
+SEARCH_LATEST = 'TMDbHelper.Search.Latest'  # token of the newest search request: a revalidation gives up if it is no longer this
+SEARCH_REVALIDATE_WAIT = 1.0
+
+
+def search_enabled():
+    return rowcache_enabled()
+
+
+def search_key(paramstring):
+    """The same search, however its query text was cased or its parameters ordered, shares one key."""
+    from urllib.parse import parse_qsl, quote_plus
+    clean = []
+    for part in strip_reload(paramstring).split('&'):
+        if not part:
+            continue
+        if part.startswith('query='):
+            try:
+                value = parse_qsl(part, keep_blank_values=True)[0][1]
+            except (IndexError, ValueError):
+                value = part[6:]
+            part = 'query=' + quote_plus(value.strip().lower())
+        clean.append(part)
+    clean = '&'.join(sorted(clean))
+    return 'se_' + _get_cache_key(clean, row=True, salt=_get_settings_salt(True) + '|search')
+
+
+def note_search_request(paramstring):
+    """Called for every fastsearch list the skin asks for. Returns the token a revalidation checks."""
+    import time
+    token = f'{time.time()}|{paramstring}'
+    xbmcgui.Window(10000).setProperty(SEARCH_LATEST, token)
+    return token
+
+
+def search_still_latest(token, wait=0.0):
+    """False once another search was asked for, a video plays or Kodi shuts down; waits up to `wait` seconds first."""
+    import time
+    import xbmc
+    home = xbmcgui.Window(10000)
+    monitor = xbmc.Monitor()
+    end = time.time() + wait
+    while True:
+        if home.getProperty(SEARCH_LATEST) != token or xbmc.Player().isPlayingVideo():
+            return False
+        if time.time() >= end:
+            return not monitor.abortRequested()
+        if monitor.waitForAbort(0.1):
+            return False
+
+
+def _search_state(data):
+    """'fresh' (serve), 'stale' (serve now; the caller revalidates) or None (miss). `built` is the build START time."""
+    import time
+    built = data.get('built') or 0
+    if built <= get_hard_invalidated():  # a change the user made: never served stale
+        return None
+    age = time.time() - built
+    if built > get_last_invalidated() and age < SEARCH_FRESH:
+        return 'fresh'
+    if age < SWR_MAX_AGE:
+        return 'stale'
+    return None
+
+
+def load_search_cache(paramstring, handle):
+    """Show the saved search list. Returns 'fresh' or 'stale' (shown either way), or None (nothing was added: build as usual)."""
+    from json import loads as json_loads
+    key = search_key(paramstring)
+    try:
+        with open(_get_cache_path(key), 'r', encoding='utf-8') as f:
+            data = json_loads(f.read())
+        if not data.get('items'):
+            return None
+        state = _search_state(data)
+        if not state:
+            return None
+        from xbmcplugin import addDirectoryItems, setPluginCategory, setContent, setProperty, endOfDirectory
+        kodi_items = _cached_listitems(data)
+        for k, v in (data.get('params') or {}).items():
+            setProperty(handle, k, v)
+        addDirectoryItems(handle, kodi_items)
+        setPluginCategory(handle, data.get('plugin_category', ''))
+        setContent(handle, data.get('container_content', ''))
+        endOfDirectory(handle, updateListing=False, cacheToDisc=True)  # search rows: _keep_saved_copy() keeps them
+        kodi_log(f"SearchCache: {'HIT' if state == 'fresh' else 'STALE'} {key} ({len(kodi_items)} items)", 2)
+        return state
+    except Exception:
+        return None
+
+
+def save_search_cache(paramstring, items, built, container):
+    """built: time.time() from before the build started."""
+    from json import dumps as json_dumps
+    if not items or container.container_update or container.container_refresh:
+        return
+    if _kodi_closing():
+        kodi_log(f'WidgetCache: search list not saved, Kodi is closing ({len(items)} items built)', 1)
+        return
+    try:
+        cached_items = _serialize_items(items)
+        if not cached_items:
+            return
+        data = {
+            'items': cached_items,
+            'plugin_category': container.plugin_category,
+            'container_content': container.container_content,
+            'params': container.property_params,
+            'built': built,
+        }
+        key = search_key(paramstring)
+        _write_atomic(_get_cache_path(key), json_dumps(data))
+        kodi_log(f'SearchCache: SAVED {key} ({len(cached_items)} items)', 2)
+    except Exception as exc:
+        kodi_log(f'WidgetCache: failed to save search list: {exc}', 1)
+
+
 def clear_cache():
     """Clear all cached widget files. Called from settings/maintenance."""
     cache_dir = _get_cache_dir()

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.140"
+version="7.5.141"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.141
+- New: a repeated or retyped "fastsearch=true" search is now served from a short-lived cache (the same cache behind widgets), so retyping or going back to an earlier query is instant instead of asking TMDb and the watch services again.
+
 v7.5.140
 - New: skins that search as you type can add "&amp;fastsearch=true" to a search path to skip an unused TMDb lookup and the watch-service sync on that call, for faster results while typing. Off by default; nothing changes unless a skin opts in.
 

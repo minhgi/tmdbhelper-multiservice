@@ -113,6 +113,15 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         return self.params.get('info') in EPLIST_INFOS and eplist_enabled()
 
     @cached_property
+    def is_search_cache(self):
+        """A Bingie fastsearch request opened for real (not a background revalidation build): saved for a short
+        time (widget_cache, "Search list cache")."""
+        if self.handle == -1:
+            return False
+        from tmdbhelper.lib.items.widget_cache import search_enabled
+        return self.is_fastsearch and search_enabled()
+
+    @cached_property
     def is_cacheonly(self):
         return boolean(self.params.get('cacheonly', False))
 
@@ -565,6 +574,22 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         except Exception as exc:
             kodi_log(f'EpList: pre-warm failed: {exc}', 1)
 
+    def _revalidate_search(self, token):
+        """A stale search list was just served: rebuild it in the background and save it, unless another search
+        was asked for meanwhile."""
+        try:
+            from tmdbhelper.lib.items.widget_cache import search_still_latest, save_search_cache, SEARCH_REVALIDATE_WAIT
+            if not search_still_latest(token, SEARCH_REVALIDATE_WAIT):
+                return
+            import time
+            from tmdbhelper.lib.monitor.widget_warmer import WidgetWarmer
+            built = time.time()
+            items, container = WidgetWarmer._build(self.paramstring)
+            if items:
+                save_search_cache(self.paramstring, items, built, container)
+        except Exception as exc:
+            kodi_log(f'SearchCache: revalidate failed: {exc}', 1)
+
     def _stale_kodi_marks(self, items):
         """Items whose own Kodi resume point is to be reset because no watch service holds one (GitHub issue #13, 7.0.110)."""
         try:
@@ -677,6 +702,19 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 return
             eplist_built, eplist_before = time.time(), activity_snapshot()
 
+        search_cache = self.is_search_cache and not items_only and build_items
+        if search_cache:
+            import time
+            from tmdbhelper.lib.items.widget_cache import note_search_request, load_search_cache
+            search_token = note_search_request(self.paramstring)
+            search_state = load_search_cache(self.paramstring, self.handle)
+            if search_state == 'fresh':
+                return
+            if search_state == 'stale':
+                self._revalidate_search(search_token)
+                return
+            search_built = time.time()
+
         with TimerList(self.timer_lists, 'total', logging=self.log_timers):
             if not self.is_fastsearch:
                 # 7.5.140: fastsearch skips the watch-service pre-sync -- search tiles show watched marks from the
@@ -729,6 +767,10 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 if not self.is_widget:
                     self._warm_next_page(items)
             self.finish_container()
+        if search_cache:
+            # Lazy write: the list is already on screen; save it now instead of before add_items as widgets do.
+            from tmdbhelper.lib.items.widget_cache import save_search_cache
+            save_search_cache(self.paramstring, items, search_built, self)
         if self.log_timers:
             from tmdbhelper.lib.addon.logger import log_timer_report
             log_timer_report(self.timer_lists, self.paramstring)
