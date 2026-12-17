@@ -303,6 +303,16 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
+                <setting id="search_prewarm" type="boolean" label="32854" help="32855">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="search_predict" type="boolean" label="32856" help="32857">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
             </group>
             <group id="2" label="32368">
                 <setting id="calendar_flatten" type="boolean" label="32404" help="32622">

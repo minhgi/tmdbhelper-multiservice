@@ -29,6 +29,8 @@ class WidgetWarmer(SafeThread):
         self._seed_attempts = {}
         self._warmed_next = []
         self._calendar_warmed = 0
+        self._search_attempts = {}
+        self._recent_text = None
 
     @property
     def _should_stop(self):
@@ -202,6 +204,12 @@ class WidgetWarmer(SafeThread):
         except Exception as exc:
             from tmdbhelper.lib.addon.logger import kodi_log
             kodi_log(f'WidgetWarmer: skin rows not published: {exc}', 1)
+        try:
+            from tmdbhelper.lib.items.widget_cache import persist_recent_searches
+            self._recent_text = persist_recent_searches(self._recent_text)  # small write, only when changed; runs even while paused
+        except Exception as exc:
+            from tmdbhelper.lib.addon.logger import kodi_log
+            kodi_log(f'WidgetWarmer: recent searches not persisted: {exc}', 1)
         if self._paused():
             self._seeding = False
             return
@@ -214,7 +222,67 @@ class WidgetWarmer(SafeThread):
         if self._warm_widgets():
             self._seeding = False
         elif not self._should_stop:
-            self._seed_widgets()
+            if self._warm_search():
+                self._seeding = True
+            else:
+                self._seed_widgets()
+
+    def _warm_search(self):
+        """Rebuild one recent search whose cache needs warming, while idle and well clear of active typing.
+        Returns True if it built (or tried to build) one this tick, else False."""
+        try:
+            from tmdbhelper.lib.items.widget_cache import (
+                search_prewarm_enabled, recent_searches, search_needs_warm, search_key, save_search_cache,
+                get_last_invalidated, SEARCH_LATEST, SEARCH_PREWARM_AFTER_TYPING)
+            if not search_prewarm_enabled():
+                return False
+            from tmdbhelper.lib.addon.plugin import get_condvisibility
+            if not get_condvisibility(f'System.IdleTime({WARMER_SEED_IDLE})'):
+                return False
+            import time
+            import xbmcgui
+            prop = xbmcgui.Window(10000).getProperty(SEARCH_LATEST)
+            if prop:
+                try:
+                    age = time.time() - float(prop.split('|', 1)[0])
+                except ValueError:
+                    age = float('inf')  # malformed value: never block prewarm or crash the tick
+                if age < SEARCH_PREWARM_AFTER_TYPING:
+                    return False
+            last = get_last_invalidated()
+            if last and time.time() - last < WARMER_QUIET_TIME:
+                return False
+            for _type, e in recent_searches():
+                ps = e.get('ps', '')
+                key = search_key(ps)
+                if self._search_attempts.get(key, 0) >= WARMER_MAX_ATTEMPTS or self._backoff.get(key, 0) > time.time():
+                    continue
+                if not search_needs_warm(ps):
+                    continue
+                self._search_attempts[key] = self._search_attempts.get(key, 0) + 1
+                built = time.time()
+                try:
+                    items, container = self._build(ps)
+                except Exception as exc:
+                    from tmdbhelper.lib.addon.logger import kodi_log
+                    kodi_log(f'WidgetWarmer: search warm failed for {key}: {exc}', 1)
+                    self._backoff[key] = time.time() + WARMER_BACKOFF_FAILED
+                    return True
+                if get_last_invalidated() != last or self._should_stop:
+                    return True  # not saved: something changed mid-build
+                if not items:
+                    self._backoff[key] = time.time() + WARMER_BACKOFF_FAILED
+                    return True
+                save_search_cache(ps, items, built, container, origin='prewarm')
+                from tmdbhelper.lib.addon.logger import kodi_log
+                kodi_log(f'WidgetWarmer: prewarmed search {key} ({time.time() - built:.1f} s)', 2)
+                return True
+            self._search_attempts = {}
+            return False
+        except Exception as exc:
+            from tmdbhelper.lib.addon.logger import kodi_log
+            kodi_log(f'WidgetWarmer: search warm error: {exc}', 1)
+            return False
 
     def run(self):
         from tmdbhelper.lib.addon.logger import kodi_log
@@ -226,6 +294,11 @@ class WidgetWarmer(SafeThread):
                 publish_skin_rows()  # first run: the plugin calls need it to know which lists are skin rows (later runs reuse the file)
         except Exception as exc:
             kodi_log(f'WidgetWarmer error: {exc}', 1)
+        try:
+            from tmdbhelper.lib.items.widget_cache import preload_recent_searches
+            self._recent_text = preload_recent_searches()
+        except Exception as exc:
+            kodi_log(f'WidgetWarmer error: {exc}', 1)
         self.monitor.waitForAbort(WARMER_START_DELAY)
         while not self._should_stop:
             try:
@@ -233,3 +306,8 @@ class WidgetWarmer(SafeThread):
             except Exception as exc:
                 kodi_log(f'WidgetWarmer error: {exc}', 1)
             self.monitor.waitForAbort(WARMER_PAUSE if (self._built or self._seeding) and not self._should_stop else WARMER_POLL_TIME)
+        try:
+            from tmdbhelper.lib.items.widget_cache import persist_recent_searches
+            persist_recent_searches(self._recent_text)  # a search settled since the last tick must not be lost on Quit
+        except Exception:
+            pass

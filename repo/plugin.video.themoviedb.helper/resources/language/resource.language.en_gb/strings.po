@@ -4268,3 +4268,19 @@ msgstr ""
 msgctxt "#32853"
 msgid "Shows a row at the top of a list that changes several titles at once: Restore Dropped Shows or Movies (Trakt, MDBList, WeTrakr), Restore Shows on Hold (WeTrakr) and Drop Shows from Watchlist (Trakt). Turn off to hide all of them. A single title can still be changed from its own menu."
 msgstr ""
+
+msgctxt "#32854"
+msgid "Keep recent searches ready"
+msgstr ""
+
+msgctxt "#32855"
+msgid "While Kodi is idle, rebuild the results of your last few searches as you type them in skins that search as you type (Bingie), so searching again is instant. Your last 3 searches per type are kept on this device, removed by Clear cache. Needs Rebuild widgets in the background and Cache the rows of the skin."
+msgstr ""
+
+msgctxt "#32856"
+msgid "Search ahead from recent searches"
+msgstr ""
+
+msgctxt "#32857"
+msgid "When you pause while typing a search, build the results of an earlier search that starts with what you typed. Uses extra processor time while you type; leave off on a slow device."
+msgstr ""

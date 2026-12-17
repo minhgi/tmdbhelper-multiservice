@@ -993,10 +993,42 @@ def eplist_neighbours(paramstring, seasons_total=None):
 SEARCH_FRESH = 600  # a cache this young is served with no revalidation
 SEARCH_LATEST = 'TMDbHelper.Search.Latest'  # token of the newest search request: a revalidation gives up if it is no longer this
 SEARCH_REVALIDATE_WAIT = 1.0
+SEARCH_RECENT = 'TMDbHelper.Search.Recent.'  # + type: JSON list of recent settled queries for that search type
+SEARCH_RECENT_MAX = 3  # kept per search type
+SEARCH_RECENT_AGE = 48 * 3600  # a recent entry older than this is dropped
+SEARCH_RECENT_FILE = 'search_recent.dat'  # NOT .json: the 24h prune in cronjob.py and clear_cache() only match .json
+SEARCH_RECENT_CONFIRM_WAIT = 3.0  # a typed query must stay the latest request this long before it is recorded as settled
+SEARCH_PREDICT_WAIT = 1.5
+SEARCH_PREWARM_AFTER_TYPING = 120  # seconds since the last search request before prewarm may build
 
 
 def search_enabled():
     return rowcache_enabled()
+
+
+def search_prewarm_enabled():
+    try:
+        from tmdbhelper.lib.addon.plugin import get_setting
+        return bool(get_setting('search_prewarm') and prewarm_enabled() and search_enabled())
+    except Exception:
+        return False
+
+
+def search_predict_enabled():
+    try:
+        from tmdbhelper.lib.addon.plugin import get_setting
+        return bool(get_setting('search_predict') and search_enabled())
+    except Exception:
+        return False
+
+
+def _search_parts(paramstring):
+    """(type, query, paramstring without reload=) for the recent-search / prediction helpers."""
+    from urllib.parse import parse_qsl
+    ps = strip_reload(paramstring)
+    parts = dict(parse_qsl(ps, keep_blank_values=True))
+    q = (parts.get('query') or '').strip().lower()
+    return parts.get('type', ''), q, ps
 
 
 def search_key(paramstring):
@@ -1023,6 +1055,147 @@ def note_search_request(paramstring):
     token = f'{time.time()}|{paramstring}'
     xbmcgui.Window(10000).setProperty(SEARCH_LATEST, token)
     return token
+
+
+def note_recent_search(paramstring, token):
+    """Called for every fastsearch list the skin asks for, right after note_search_request. Cheap: no property
+    read/write, no wait - just packages what confirm_recent_search needs once this query is confirmed settled."""
+    type_, q, ps = _search_parts(paramstring)
+    return token, type_, q, ps
+
+
+def confirm_recent_search(settled):
+    """Actually records a query as a recent search - but only once it has stayed the latest request for
+    SEARCH_RECENT_CONFIRM_WAIT, so a transient mid-typing or mid-backspace prefix the user moved past is never
+    recorded (GitHub issue #13-style staleness, same shape as _predict_search's own wait)."""
+    if not settled:
+        return
+    token, type_, q, ps = settled
+    if len(q) < 2:
+        return
+    if not (search_prewarm_enabled() or search_predict_enabled()):
+        return
+    if not search_still_latest(token, SEARCH_RECENT_CONFIRM_WAIT):
+        return
+    try:
+        from json import loads as json_loads, dumps as json_dumps
+        home = xbmcgui.Window(10000)
+        prop = SEARCH_RECENT + type_
+        try:
+            entries = json_loads(home.getProperty(prop) or '[]')
+        except Exception:
+            entries = []
+        import time
+        now = time.time()
+        entry = {'q': q, 'ps': ps, 't': now}
+        if entries and (q.startswith(entries[0].get('q', '')) or entries[0].get('q', '').startswith(q)):
+            entries[0] = entry
+        else:
+            entries = [entry] + [e for e in entries if e.get('q') != q]
+        entries = [e for e in entries if now - e.get('t', 0) < SEARCH_RECENT_AGE][:SEARCH_RECENT_MAX]
+        home.setProperty(prop, json_dumps(entries))
+    except Exception as exc:
+        kodi_log(f'WidgetCache: failed to record recent search: {exc}', 1)
+
+
+def recent_searches():
+    """(type, entry) for every unexpired recent search in movie/tv/collection/person, newest first per type."""
+    import time
+    home = xbmcgui.Window(10000)
+    now = time.time()
+    out = []
+    for type_ in ('movie', 'tv', 'collection', 'person'):
+        try:
+            from json import loads as json_loads
+            entries = json_loads(home.getProperty(SEARCH_RECENT + type_) or '[]')
+        except Exception:
+            entries = []
+        for e in entries:
+            if now - e.get('t', 0) < SEARCH_RECENT_AGE:
+                out.append((type_, e))
+    return out
+
+
+def _recent_searches_path():
+    return os.path.join(_get_cache_dir(), SEARCH_RECENT_FILE)
+
+
+def persist_recent_searches(last_text):
+    """Service-thread only: write the 4 recent-search properties to disk, but only when they changed since the
+    last call (single writer, no per-keystroke I/O). Returns the text now on disk (pass it back in next time)."""
+    from json import dumps as json_dumps
+    home = xbmcgui.Window(10000)
+    data = {}
+    for type_ in ('movie', 'tv', 'collection', 'person'):
+        val = home.getProperty(SEARCH_RECENT + type_)
+        if val:
+            data[type_] = val
+    text = json_dumps(data, sort_keys=True)
+    if text == last_text:
+        return last_text
+    try:
+        _write_atomic(_recent_searches_path(), text)
+    except Exception as exc:
+        kodi_log(f'WidgetCache: failed to persist recent searches: {exc}', 1)
+        return last_text
+    return text
+
+
+def preload_recent_searches():
+    """Service-thread only, at startup: load search_recent.dat into the window properties (only where a property
+    is still empty, so a mid-run reload never clobbers anything already set this session). Returns the raw text
+    read, to seed persist_recent_searches's change check."""
+    path = _recent_searches_path()
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            text = f.read()
+        from json import loads as json_loads
+        data = json_loads(text)
+    except Exception:
+        return None
+    import time
+    home = xbmcgui.Window(10000)
+    now = time.time()
+    for type_, val in data.items():
+        prop = SEARCH_RECENT + type_
+        if home.getProperty(prop):
+            continue
+        try:
+            entries = [e for e in json_loads(val) if now - e.get('t', 0) < SEARCH_RECENT_AGE]
+        except Exception:
+            continue
+        if entries:
+            from json import dumps as json_dumps
+            home.setProperty(prop, json_dumps(entries))
+    return text
+
+
+def search_needs_warm(paramstring):
+    """True if this search's cache is absent, unreadable, empty or a miss (per _search_state) - i.e. worth a
+    background rebuild. False for an already fresh or stale (SWR-served) entry: those don't need warming."""
+    from json import loads as json_loads
+    key = search_key(paramstring)
+    try:
+        with open(_get_cache_path(key), 'r', encoding='utf-8') as f:
+            data = json_loads(f.read())
+        if not data.get('items'):
+            return True
+        return _search_state(data) is None
+    except Exception:
+        return True
+
+
+def predict_search(paramstring):
+    """A recent, different, still-needs-warming query that the current (settled) query is a prefix of - or None."""
+    type_, q, _ps = _search_parts(paramstring)
+    if len(q) < 2:
+        return None
+    for t, e in recent_searches():
+        if t != type_ or e.get('q') == q or not e.get('q', '').startswith(q):
+            continue
+        if search_needs_warm(e.get('ps', '')):
+            return e.get('ps')
+    return None
 
 
 def search_still_latest(token, wait=0.0):
@@ -1075,14 +1248,17 @@ def load_search_cache(paramstring, handle):
         setPluginCategory(handle, data.get('plugin_category', ''))
         setContent(handle, data.get('container_content', ''))
         endOfDirectory(handle, updateListing=False, cacheToDisc=True)  # search rows: _keep_saved_copy() keeps them
-        kodi_log(f"SearchCache: {'HIT' if state == 'fresh' else 'STALE'} {key} ({len(kodi_items)} items)", 2)
+        origin = data.get('origin')
+        tag = f' ({origin})' if origin else ''
+        kodi_log(f"SearchCache: {'HIT' if state == 'fresh' else 'STALE'}{tag} {key} ({len(kodi_items)} items)", 2)
         return state
     except Exception:
         return None
 
 
-def save_search_cache(paramstring, items, built, container):
-    """built: time.time() from before the build started."""
+def save_search_cache(paramstring, items, built, container, origin=None):
+    """built: time.time() from before the build started. origin: 'prewarm'/'predict' when not a normal live
+    plugin-call save, logged so a live test can tell which path produced the cache entry."""
     from json import dumps as json_dumps
     if not items or container.container_update or container.container_refresh:
         return
@@ -1100,9 +1276,12 @@ def save_search_cache(paramstring, items, built, container):
             'params': container.property_params,
             'built': built,
         }
+        if origin:
+            data['origin'] = origin
         key = search_key(paramstring)
         _write_atomic(_get_cache_path(key), json_dumps(data))
-        kodi_log(f'SearchCache: SAVED {key} ({len(cached_items)} items)', 2)
+        tag = f' ({origin})' if origin else ''
+        kodi_log(f'SearchCache: SAVED{tag} {key} ({len(cached_items)} items)', 2)
     except Exception as exc:
         kodi_log(f'WidgetCache: failed to save search list: {exc}', 1)
 
@@ -1114,6 +1293,12 @@ def clear_cache():
         for f in os.listdir(cache_dir):
             if f.endswith('.json'):
                 os.remove(os.path.join(cache_dir, f))
+        recent_path = _recent_searches_path()
+        if os.path.isfile(recent_path):
+            os.remove(recent_path)
+        home = xbmcgui.Window(10000)
+        for type_ in ('movie', 'tv', 'collection', 'person'):
+            home.clearProperty(SEARCH_RECENT + type_)
         kodi_log('WidgetCache: Cleared all cached widgets', 2)
     except Exception as exc:
         kodi_log(f'WidgetCache: Failed to clear: {exc}', 1)

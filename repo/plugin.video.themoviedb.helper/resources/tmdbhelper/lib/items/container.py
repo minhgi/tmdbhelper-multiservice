@@ -590,6 +590,44 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         except Exception as exc:
             kodi_log(f'SearchCache: revalidate failed: {exc}', 1)
 
+    def _settle_search(self, settled):
+        """Called once the skin already has this search's results on screen (fresh HIT, or just after the lazy
+        save) - everything here runs in the background of an already-returned plugin process, never delaying
+        what the user sees. Confirms the query as a recent search (only if the user has moved on, i.e. stopped
+        typing/backspacing further), then predicts one likely next search."""
+        if not settled:
+            return
+        try:
+            from tmdbhelper.lib.items.widget_cache import confirm_recent_search
+            confirm_recent_search(settled)
+        except Exception as exc:
+            kodi_log(f'SearchCache: recent-search record failed: {exc}', 1)
+        token = settled[0]
+        self._predict_search(token)
+
+    def _predict_search(self, token):
+        """A settled search just confirmed/served: if prediction is on and a recent, different, still-cold query
+        shares this one's prefix, build and cache it too - bounded to one build, and abandoned if a newer search
+        request arrives meanwhile (search_still_latest, same guard _revalidate_search uses)."""
+        try:
+            from tmdbhelper.lib.items.widget_cache import (
+                search_predict_enabled, predict_search, search_still_latest, save_search_cache, SEARCH_PREDICT_WAIT)
+            if not search_predict_enabled():
+                return
+            target = predict_search(self.paramstring)
+            if not target:
+                return
+            if not search_still_latest(token, SEARCH_PREDICT_WAIT):
+                return
+            import time
+            from tmdbhelper.lib.monitor.widget_warmer import WidgetWarmer
+            built = time.time()
+            items, container = WidgetWarmer._build(target)
+            if items and search_still_latest(token):
+                save_search_cache(target, items, built, container, origin='predict')
+        except Exception as exc:
+            kodi_log(f'SearchCache: predict failed: {exc}', 1)
+
     def _stale_kodi_marks(self, items):
         """Items whose own Kodi resume point is to be reset because no watch service holds one (GitHub issue #13, 7.0.110)."""
         try:
@@ -705,10 +743,12 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         search_cache = self.is_search_cache and not items_only and build_items
         if search_cache:
             import time
-            from tmdbhelper.lib.items.widget_cache import note_search_request, load_search_cache
+            from tmdbhelper.lib.items.widget_cache import note_search_request, note_recent_search, load_search_cache
             search_token = note_search_request(self.paramstring)
+            search_settled = note_recent_search(self.paramstring, search_token)
             search_state = load_search_cache(self.paramstring, self.handle)
             if search_state == 'fresh':
+                self._settle_search(search_settled)
                 return
             if search_state == 'stale':
                 self._revalidate_search(search_token)
@@ -771,6 +811,7 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             # Lazy write: the list is already on screen; save it now instead of before add_items as widgets do.
             from tmdbhelper.lib.items.widget_cache import save_search_cache
             save_search_cache(self.paramstring, items, search_built, self)
+            self._settle_search(search_settled)
         if self.log_timers:
             from tmdbhelper.lib.addon.logger import log_timer_report
             log_timer_report(self.timer_lists, self.paramstring)
