@@ -921,6 +921,14 @@ A full reconciliation (Trakt, MDBList, Simkl and, since 7.5.30, WeTrakr) that ca
 | Collection | ✅ | — | — |
 | Progress (resume) | Trakt→MDBList | Trakt→Simkl | both ways, for points Trakt does not hold (Log only by default) |
 
+| Action | WeTrakr |
+|---|---|
+| Watched / Unwatched | both ways |
+| Rating | both ways (season ratings stay on WeTrakr only); off by default, each direction its own setting |
+| Watchlist | both ways (removal doesn't reach Simkl) |
+| Collection | into WeTrakr only |
+| Progress (resume) | Trakt → WeTrakr only; off by default |
+
 Use **Tools → Sync Tools → Force a sync** to run it now. **Clear last sync time** forgets when each service was last synced but keeps the "data is complete" markers, so the next sync only re-checks. **Rebuild Database** removes all synced data and rebuilds it from scratch. Before 7.0.19, Force a sync stopped at 60% and marked Trakt as failed, because Trakt now answers its watched-episodes list without the show each episode belongs to; that step is now skipped (episodes are stored by the show sync) and the rest of the Trakt sync runs.
 
 ### Removals and resume points (7.0.31–7.0.32)

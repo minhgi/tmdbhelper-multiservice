@@ -120,6 +120,14 @@ WeTrakr has its own sync settings (watched marks, watchlist and collection, resu
 | Collection | ✅ | — | — |
 | Progress (resume) | Trakt→MDBList | Trakt→Simkl | ✅ only what Trakt does not hold |
 
+| Action | WeTrakr |
+|--------|---|
+| Watched / Unwatched | both ways |
+| Rating | both ways (season ratings stay on WeTrakr only); off by default, each direction its own setting |
+| Watchlist | both ways (removal doesn't reach Simkl) |
+| Collection | into WeTrakr only |
+| Progress (resume) | Trakt → WeTrakr only; off by default |
+
 ### Daily Request Limits
 - One notice with the time a limited service works again, and nothing is sent to it while it is paused
 - *Save changes while a service is paused* (off by default) keeps changes on this device and sends them later
