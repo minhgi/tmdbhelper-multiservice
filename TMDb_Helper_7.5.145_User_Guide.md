@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.133 — Complete Features & Functions Guide
+# TMDb Helper 7.5.145 — Complete Features & Functions Guide
 
-**Version:** 7.5.133 (Enhanced Fork — Personal Build)
+**Version:** 7.5.145 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.133_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.145_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.133. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.145. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -1040,6 +1040,13 @@ Settings are visible at the **Standard** level. Defaults below are the shipped d
 | Next episodes checks calendar | off | More accurate, slower |
 | Calendars: Right goes to the scrollbar | off | Right moves to the scrollbar of a long calendar page (section 6) |
 | TV calendars: landscape artwork and episode thumbnails | off | Show rows use landscape artwork and episode rows their own thumbnail (section 6) |
+
+### Search
+
+| Setting | Default | What it does |
+|---|---|---|
+| Keep recent searches ready | on | Rebuilds your last few searches (per type) in the background while Kodi is idle, so searching them again or backspacing back to one is instant; cleared by Clear Cache. Only takes effect on a skin's search that opts in to instant results (this fork's own skin does) (7.5.140–7.5.142) |
+| Search ahead from recent searches | off | Builds an earlier recent search ahead of time if what you are typing now matches its start; uses extra processor time while typing, so leave it off on a slow device (7.5.142) |
 
 ### Library
 
