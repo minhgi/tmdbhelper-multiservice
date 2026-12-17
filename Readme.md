@@ -31,7 +31,7 @@ This fork replaces the stock add-on (same add-on id, `plugin.video.themoviedb.he
 
 **Manual install:** download `repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-<version>.zip` and use **Install from zip file**. Install `script.module.jurialmunkey` and `script.module.infotagger` the same way from `repo/zips/` if they are missing.
 
-**Guides:** [`TMDb_Helper_7.5.145_Install_Instructions.md`](TMDb_Helper_7.5.145_Install_Instructions.md) (full step-by-step install, players, accounts) and [`TMDb_Helper_7.5.145_User_Guide.md`](TMDb_Helper_7.5.145_User_Guide.md) (menus, calendars, players, sync, settings; also as [`.docx`](TMDb_Helper_7.5.133_User_Guide.docx), not yet updated past 7.5.133).
+**Guides:** [`TMDb_Helper_7.5.145_Install_Instructions.md`](TMDb_Helper_7.5.145_Install_Instructions.md) (full step-by-step install, players, accounts) and [`TMDb_Helper_7.5.145_User_Guide.md`](TMDb_Helper_7.5.145_User_Guide.md) (menus, calendars, players, sync, settings; also as [`.docx`](TMDb_Helper_7.5.145_User_Guide.docx)).
 
 The full per-version list of changes is in [`changelog.txt`](repo/plugin.video.themoviedb.helper/changelog.txt); Kodi also shows it on the add-on information screen and under **Tools → Changelog**.
 
