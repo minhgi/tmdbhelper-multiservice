@@ -576,10 +576,14 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
 
     def _revalidate_search(self, token):
         """A stale search list was just served: rebuild it in the background and save it, unless another search
-        was asked for meanwhile."""
+        was asked for meanwhile. Query-only check (not token's exact-type match): the skin fires one fastsearch
+        request per search type for the same typed word a few ms apart, and an exact-type wait would make every
+        type but the last-to-register look "superseded" by its own sibling (same race `confirm_recent_search`
+        had, fixed the same way)."""
         try:
-            from tmdbhelper.lib.items.widget_cache import search_still_latest, save_search_cache, SEARCH_REVALIDATE_WAIT
-            if not search_still_latest(token, SEARCH_REVALIDATE_WAIT):
+            from tmdbhelper.lib.items.widget_cache import _search_parts, _query_still_latest, save_search_cache, SEARCH_REVALIDATE_WAIT
+            q = _search_parts(self.paramstring)[1]
+            if not _query_still_latest(q, SEARCH_REVALIDATE_WAIT):
                 return
             import time
             from tmdbhelper.lib.monitor.widget_warmer import WidgetWarmer
@@ -608,22 +612,25 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
     def _predict_search(self, token):
         """A settled search just confirmed/served: if prediction is on and a recent, different, still-cold query
         shares this one's prefix, build and cache it too - bounded to one build, and abandoned if a newer search
-        request arrives meanwhile (search_still_latest, same guard _revalidate_search uses)."""
+        request arrives meanwhile. Query-only check (not token's exact-type match), same reason and same fix as
+        _revalidate_search above."""
         try:
             from tmdbhelper.lib.items.widget_cache import (
-                search_predict_enabled, predict_search, search_still_latest, save_search_cache, SEARCH_PREDICT_WAIT)
+                search_predict_enabled, predict_search, _search_parts, _query_still_latest, save_search_cache,
+                SEARCH_PREDICT_WAIT)
             if not search_predict_enabled():
                 return
             target = predict_search(self.paramstring)
             if not target:
                 return
-            if not search_still_latest(token, SEARCH_PREDICT_WAIT):
+            q = _search_parts(self.paramstring)[1]
+            if not _query_still_latest(q, SEARCH_PREDICT_WAIT):
                 return
             import time
             from tmdbhelper.lib.monitor.widget_warmer import WidgetWarmer
             built = time.time()
             items, container = WidgetWarmer._build(target)
-            if items and search_still_latest(token):
+            if items and _query_still_latest(q):
                 save_search_cache(target, items, built, container, origin='predict')
         except Exception as exc:
             kodi_log(f'SearchCache: predict failed: {exc}', 1)
