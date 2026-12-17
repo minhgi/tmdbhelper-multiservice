@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.142 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.143 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -160,6 +160,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 | 7.5.139 | No more error in the log when a video stops right as it is starting |
 | 7.5.141 | A repeated or retyped search is now served from a short-lived cache, so retyping or going back to an earlier query is instant |
 | 7.5.142 | "Keep recent searches ready" (default on) rebuilds your recent searches in the background so revisiting them is instant; "Search ahead from recent searches" (off by default) predicts an earlier one as you type |
+| 7.5.143 | Fixed: "Keep recent searches ready" only ever kept the last search type typed for the same word (Movies or TV Shows, never both) - both are now kept |
 | 7.5.137 - 7.5.138 | Season artwork you choose shows in the TV calendar landscape view (#20); changing "MPAA rating prefix" applies to saved titles and widgets, and it is empty by default on new installations (#19) |
 | 7.5.136 | The WeTrakr sign-in renews itself before it expires, with or without Account Manager; a "bad request" reply to a renewal no longer signs you out |
 | 7.5.135 | Newest resume point is kept when Trakt, MDBList or Simkl lists two; WeTrakr unmarking an unmarked title no longer reports a failure; the rating box is titled Change rating when the title is already rated |

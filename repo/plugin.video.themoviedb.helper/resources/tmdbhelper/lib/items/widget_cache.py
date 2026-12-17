@@ -1075,7 +1075,12 @@ def confirm_recent_search(settled):
         return
     if not (search_prewarm_enabled() or search_predict_enabled()):
         return
-    if not search_still_latest(token, SEARCH_RECENT_CONFIRM_WAIT):
+    # Query-only check, not search_still_latest's exact-token match: the skin fires one fastsearch request per
+    # search type (movie/tv/...) for the same typed word a few ms apart, each overwriting SEARCH_LATEST with its
+    # own type-specific token - an exact-token wait would make every type but the last-to-register bail out as
+    # "superseded" even though the user never typed anything else. Comparing query text alone lets every type
+    # of the same settled word confirm independently.
+    if not _query_still_latest(q, SEARCH_RECENT_CONFIRM_WAIT):
         return
     try:
         from json import loads as json_loads, dumps as json_dumps
@@ -1207,6 +1212,35 @@ def search_still_latest(token, wait=0.0):
     end = time.time() + wait
     while True:
         if home.getProperty(SEARCH_LATEST) != token or xbmc.Player().isPlayingVideo():
+            return False
+        if time.time() >= end:
+            return not monitor.abortRequested()
+        if monitor.waitForAbort(0.1):
+            return False
+
+
+def _search_latest_query():
+    """The query text of the current SEARCH_LATEST token, or None if empty/malformed - never raises (same
+    defensive shape as the SEARCH_LATEST read in _warm_search)."""
+    try:
+        raw = xbmcgui.Window(10000).getProperty(SEARCH_LATEST)
+        if not raw or '|' not in raw:
+            return None
+        _, ps = raw.split('|', 1)
+        return _search_parts(ps)[1]
+    except Exception:
+        return None
+
+
+def _query_still_latest(q, wait=0.0):
+    """Like search_still_latest, but compares only the query text, ignoring type - so a different search type
+    firing for the SAME settled query does not make this one bail out as superseded."""
+    import time
+    import xbmc
+    monitor = xbmc.Monitor()
+    end = time.time() + wait
+    while True:
+        if _search_latest_query() != q or xbmc.Player().isPlayingVideo():
             return False
         if time.time() >= end:
             return not monitor.abortRequested()

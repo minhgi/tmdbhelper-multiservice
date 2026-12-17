@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.142" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.143" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -30,6 +30,9 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.143
+- Fixed: 7.5.142's "Keep recent searches ready" only ever kept the last search type you happened to type a movie-and-TV search for (e.g. only "Movies" or only "TV Shows", never both) for the same typed word, because the two near-simultaneous requests the skin sends raced each other. Both are now kept.
+
 v7.5.142
 - New: with "Keep recent searches ready" on (default), your last few "fastsearch=true" searches per type are rebuilt in the background while Kodi is idle, so searching them again (or backspacing back to one) is instant without waiting for TMDb or the watch services, even right after starting Kodi. Removed by Clear cache.
 - New: "Search ahead from recent searches" (off by default) builds an earlier recent search ahead of time if what you are typing now matches its start. Uses extra processor time while typing; leave off on a slow device.
