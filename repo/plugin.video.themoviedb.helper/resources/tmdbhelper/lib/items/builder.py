@@ -44,7 +44,7 @@ def get_artwork_blacklist(poster, fanart):
 
 
 CACHE_DAYS = 10000
-BACKFILL_BLACKLIST = ['poster']
+BACKFILL_BLACKLIST = []  # GitHub #20: a season/episode poster now backfills from the show, same as fanart/clearlogo already did
 
 # TheTVDB art follows the same artwork quality setting as TMDb. TVDB only has the full image (fanart 1920 px, logo 800 px)
 # and a thumbnail, so the thumbnail is used when it is at least TVDB_THUMB_MIN_SHARE of the TMDb size for the chosen quality

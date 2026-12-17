@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.144" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.145" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -30,6 +30,9 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.145
+- Fixed: a TV season or show poster that TMDb has no artwork for now shows the show's poster instead of staying blank, in calendars and regular season lists (GitHub #20).
+
 v7.5.144
 - Fixed: the same movie/TV request-race fixed in 7.5.143 for "keep recent searches ready" could also make the background re-check (a stale search quietly refreshing) or the prediction build (typing something that matches an older search) stop partway for no reason, if you had both a movie and a TV search for the same word in flight together.
 
