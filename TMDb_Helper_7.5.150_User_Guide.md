@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.145 — Complete Features & Functions Guide
+# TMDb Helper 7.5.150 — Complete Features & Functions Guide
 
-**Version:** 7.5.145 (Enhanced Fork — Personal Build)
+**Version:** 7.5.150 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.145_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.150_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.145. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.150. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -1154,7 +1154,7 @@ Calendar windows are opened with `RunPlugin(...)`, not as a folder, because the 
 
 ### Dependency note
 
-If a Kodi build resolves TMDb Helper's modules from another repository, the newest version found wins. `script.module.jurialmunkey` 0.2.36 and `script.module.infotagger` 0.0.8 are the versions this repository carries; the add-on asks for 0.2.36 and 0.0.5 or newer.
+If a Kodi build resolves TMDb Helper's modules from another repository, the newest version found wins. `script.module.jurialmunkey` 0.2.41.1 and `script.module.infotagger` 0.0.8 are the versions this repository carries; the add-on asks for 0.2.41 and 0.0.5 or newer.
 
 ### Reporting a problem
 

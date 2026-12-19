@@ -31,7 +31,7 @@ This fork replaces the stock add-on (same add-on id, `plugin.video.themoviedb.he
 
 **Manual install:** download `repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-<version>.zip` and use **Install from zip file**. Install `script.module.jurialmunkey` and `script.module.infotagger` the same way from `repo/zips/` if they are missing.
 
-**Guides:** [`TMDb_Helper_7.5.145_Install_Instructions.md`](TMDb_Helper_7.5.145_Install_Instructions.md) (full step-by-step install, players, accounts) and [`TMDb_Helper_7.5.145_User_Guide.md`](TMDb_Helper_7.5.145_User_Guide.md) (menus, calendars, players, sync, settings; also as [`.docx`](TMDb_Helper_7.5.145_User_Guide.docx)).
+**Guides:** [`TMDb_Helper_7.5.150_Install_Instructions.md`](TMDb_Helper_7.5.150_Install_Instructions.md) (full step-by-step install, players, accounts) and [`TMDb_Helper_7.5.150_User_Guide.md`](TMDb_Helper_7.5.150_User_Guide.md) (menus, calendars, players, sync, settings; also as [`.docx`](TMDb_Helper_7.5.150_User_Guide.docx)).
 
 The full per-version list of changes is in [`changelog.txt`](repo/plugin.video.themoviedb.helper/changelog.txt); Kodi also shows it on the add-on information screen and under **Tools → Changelog**.
 
@@ -163,6 +163,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.146 - 7.5.150 | The jurialmunkey module is now 0.2.41.1 (request logs mask tokens again and the cache cleanup works); a TMDb ID that is not a number is treated as missing; Trakt calendar times use the right daylight-saving offset; container skins such as Bingie get late artwork and ratings as a fresh item; faster blur and crop images; Kodi library items no longer carry Kodi's file-type icon |
 | 7.5.145 | Fixed: a TV season or show poster with no TMDb art of its own now shows the show's poster instead of staying blank, in calendars and lists (#20) |
 | 7.5.140–7.5.144 | Skins that search as you type can opt a search into a short-lived cache: repeated, recent and predicted searches are served instantly instead of asking TMDb and the watch services again |
 | 7.5.139 | No more error in the log when a video stops right as it is starting |
