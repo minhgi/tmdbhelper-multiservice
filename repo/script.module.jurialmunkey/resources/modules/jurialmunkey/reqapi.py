@@ -1,3 +1,5 @@
+import re
+
 from xbmc import getCondVisibility, Monitor
 from xbmcgui import Dialog
 
@@ -12,6 +14,14 @@ get_localized = KODIPLUGIN.get_localized
 
 CACHE_SHORT, CACHE_MEDIUM, CACHE_LONG, CACHE_EXTENDED = 1, 7, 14, 90
 
+BEARER_TOKEN = re.compile(r"""(\bBearer\s+)[^\s'",;}\]&]+""", re.IGNORECASE)
+TOKEN_FIELD = re.compile(
+    r"""(\b(?:(?:access|refresh|request)_)?token["']?\s*[:=]\s*)"""
+    r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:Bearer\s+)?[^\s&;,'"}\]]+)""",
+    re.IGNORECASE,
+)
+
+# Fork addition (0.2.41.1): wider masking of api keys, secrets, passwords and cookies in request logs, on top of upstream's token masking above
 REDACT_KEYS = ('authorization', 'api-key', 'api_key', 'apikey', 'token', 'secret', 'password', 'cookie', 'code')
 REDACT_TEXT = r'(?i)((?:access_token|refresh_token|client_secret|device_code|password|api_key|apikey|client_key)["\']?\s*[=:]\s*["\']?)[^&"\'\s,}]+'
 
@@ -24,9 +34,8 @@ def redact_for_log(data):
     if isinstance(data, (list, tuple)):
         return type(data)(redact_for_log(i) for i in data)
     if isinstance(data, (str, bytes)):
-        from re import sub
         text = data.decode('utf-8', 'replace') if isinstance(data, bytes) else data
-        return sub(REDACT_TEXT, r'\1<redacted>', text)
+        return re.sub(REDACT_TEXT, r'\1<redacted>', text)
     return data
 
 
@@ -165,8 +174,21 @@ class RequestAPI(object):
         from jurialmunkey.logger import Logger
         Logger('[script.module.jurialmunkey]\n').kodi_log(msg, level)
 
+    @staticmethod
+    def redact_log_tokens(message):
+        message = TOKEN_FIELD.sub(r'\1[redacted]', message)
+        return BEARER_TOKEN.sub(r'\1[redacted]', message)
+
+    def stripped_kodi_log(self, msg, level=0):
+        if isinstance(msg, str):
+            msg = [msg]
+        msg = [redact_for_log(self.redact_log_tokens(line)) for line in msg]
+        for k, v in self.req_strip:
+            msg = [i.replace(k, v) for i in msg]
+        return self.kodi_log(msg, level)
+
     def do_error_notification(self, log_msg, note_head, note_body, notification=True):
-        self.kodi_log(log_msg, 1)
+        self.stripped_kodi_log(log_msg, 1)
         if not self._error_notification or not notification:
             return
         Dialog().notification(note_head, note_body)
@@ -224,7 +246,7 @@ class RequestAPI(object):
         If two timeouts occur in x3 the timeout limit then set connection error
         e.g. if timeout limit is 10s then two timeouts within 30s trigger connection error
         """
-        self.kodi_log(f'ConnectionTimeOut: {err}', 1)
+        self.stripped_kodi_log(f'ConnectionTimeOut: {err}', 1)
         self.req_timeout_err = self.req_timeout_err or get_property(self.req_timeout_err_prop, is_type=float) or 0
         if get_timestamp(self.req_timeout_err):
             self.connection_error(err, msg_affix='timeout')
@@ -251,7 +273,7 @@ class RequestAPI(object):
         except self.requests.exceptions.Timeout as errt:
             self.timeout_error(errt)
         except Exception as err:
-            self.kodi_log(f'RequestError: {err}', 1)
+            self.stripped_kodi_log(f'RequestError: {err}', 1)
 
     def get_api_request(self, request=None, postdata=None, headers=None, method=None):
         """
@@ -288,7 +310,7 @@ class RequestAPI(object):
             # 401 == OAuth / API key required
             if response.status_code > 400:
                 log_level = 2 if response.status_code == 404 else 1
-                self.kodi_log([
+                self.stripped_kodi_log([
                     f'HTTP Error Code: {response.status_code}',
                     f'\nRequest: {redact_for_log(request.replace(self.req_api_key, "")) if request else None}',
                     f'\nPostdata: {redact_for_log(postdata)}' if postdata else '',

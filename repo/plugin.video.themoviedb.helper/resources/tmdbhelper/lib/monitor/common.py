@@ -151,6 +151,15 @@ class CommonMonitorDetails(CommonContainerAPIs):
         multi_i = self.tmdb_api.get_tmdb_multisearch(query=query, media_type=media_type) or {}
         return (multi_i.get('id'), multi_i.get('media_type'),)
 
+    @staticmethod
+    def valid_tmdb_id(value):
+        """ TMDb IDs are integers: other add-ons or skins can set a blank or text value (e.g. whitespace) that must count as missing.
+        Returns the ID as a string (callers use it as a string), or None. (upstream 7bc8e38) """
+        try:
+            return f'{int(value)}'
+        except (ValueError, TypeError):
+            return None
+
     @kodi_try_except('lib.monitor.common get_tmdb_id_parent')
     def get_tmdb_id_parent(self, tmdb_id, trakt_type, season_episode_check=None):
         return self.trakt_api.get_id(tmdb_id, 'tmdb', trakt_type, output_type='tmdb', output_trakt_type='show', season_episode_check=season_episode_check)

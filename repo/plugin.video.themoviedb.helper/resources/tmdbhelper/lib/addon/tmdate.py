@@ -150,25 +150,24 @@ def convert_timestamp(time_str, time_fmt="%Y-%m-%dT%H:%M:%S", time_lim=19, utc_c
     if not time_str:
         return
     time_str = time_str[:time_lim] if time_lim else time_str
-    utc_offset = 0
-    if utc_convert:
-        utc_offset = -time.timezone // 3600
-        utc_offset += 1 if time.localtime().tm_isdst > 0 else 0
     try:
         time_obj = datetime.datetime.strptime(time_str, time_fmt)
-        time_obj = time_obj + datetime.timedelta(hours=utc_offset)
-        return time_obj
     except TypeError:
         try:
             time_obj = datetime.datetime(*(time.strptime(time_str, time_fmt)[0:6]))
-            time_obj = time_obj + datetime.timedelta(hours=utc_offset)
-            return time_obj
         except Exception as exc:
             kodi_log(exc, 1)
             return
     except Exception as exc:
         kodi_log(exc, 1)
         return
+    if utc_convert:
+        # Convert with the date's own DST (upstream b45b430); the old whole-hour offset used today's DST flag for every date
+        try:
+            time_obj = time_obj.replace(tzinfo=datetime.timezone.utc).astimezone().replace(tzinfo=None)
+        except (OverflowError, OSError, ValueError):  # Windows cannot convert some pre-1970 dates: fall back to the old whole-hour offset
+            time_obj = time_obj + datetime.timedelta(hours=-time.timezone // 3600 + (1 if time.localtime().tm_isdst > 0 else 0))
+    return time_obj
 
 
 def age_difference(birthday, deathday=None):

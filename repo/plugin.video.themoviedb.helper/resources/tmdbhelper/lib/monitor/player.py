@@ -1563,13 +1563,15 @@ class PlayerItem():
             return self._tmdb_id
 
     def get_tmdb_id_parent(self):
-        if self.dbtype != 'episode':
-            return self.meta.get('UniqueID.tmdb')
+        valid_id = self._parent.valid_tmdb_id  # Other add-ons can set a non-integer value: that counts as missing
 
-        tmdb_id = self.meta.get('UniqueID.tvshow.tmdb')
+        if self.dbtype != 'episode':
+            return valid_id(self.meta.get('UniqueID.tmdb'))
+
+        tmdb_id = valid_id(self.meta.get('UniqueID.tvshow.tmdb'))
 
         return tmdb_id or self._parent.get_tmdb_id_parent(
-            tmdb_id=self.meta.get('UniqueID.tmdb'),
+            tmdb_id=valid_id(self.meta.get('UniqueID.tmdb')),
             trakt_type='episode',
             season_episode_check=(
                 self.season,

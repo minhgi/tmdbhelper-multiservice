@@ -80,16 +80,18 @@ class ListItemDetails(ImageManipulations):
 
     @property
     def tmdb_id(self):
+        valid_id = self._parent.valid_tmdb_id  # Other add-ons can set a non-integer value: that counts as missing
+
         if self._dbtype in ['movies', 'tvshows']:
-            return self.get_infolabel('UniqueId(tmdb)')
+            return valid_id(self.get_infolabel('UniqueId(tmdb)'))
 
         if self._dbtype == 'seasons':
             # TODO: Trakt lookup of TMDb ID for season similar to episodes
-            return self.get_infolabel('UniqueId(tvshow.tmdb)')
+            return valid_id(self.get_infolabel('UniqueId(tvshow.tmdb)'))
 
         if self._dbtype == 'episodes':
-            return self.get_infolabel('UniqueId(tvshow.tmdb)') or self._parent.get_tmdb_id_parent(
-                tmdb_id=self.get_infolabel('UniqueId(tmdb)'),
+            return valid_id(self.get_infolabel('UniqueId(tvshow.tmdb)')) or self._parent.get_tmdb_id_parent(
+                tmdb_id=valid_id(self.get_infolabel('UniqueId(tmdb)')),
                 trakt_type='episode',
                 season_episode_check=(self._season, self._episode,))
 

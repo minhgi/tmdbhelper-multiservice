@@ -1,11 +1,11 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.145" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.146" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
   <import addon="script.module.pil" version="1.1.7" />
   <import addon="script.module.addon.signals" version="0.0.6" />
-  <import addon="script.module.jurialmunkey" version="0.2.36" />
+  <import addon="script.module.jurialmunkey" version="0.2.41" />
   <import addon="script.module.infotagger" version="0.0.5" />
   <import addon="script.module.beautifulsoup4" version="4.9.3" />
 </requires>
@@ -30,6 +30,12 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.146
+- Fixed: the add-on's cache cleanup needs the jurialmunkey common module 0.2.37 or later; with the older bundled 0.2.36 every cleanup failed and the caches never shrank. The add-on now requires module 0.2.41 (the repository carries 0.2.41.1).
+- Fixed: a TMDb ID that another add-on or the skin sets to something that is not a number (for example a blank space) is now treated as missing in the item monitor and the player monitor.
+- Fixed: Trakt calendar and date-range times converted from UTC to local time now use the date's own daylight-saving offset, not today's; an episode in the other half of the year no longer shows an hour out.
+- Module 0.2.41.1 (jurialmunkey common, from upstream 0.2.41): parameters containing more than one = no longer fail; a waiting lock stops when Kodi aborts; each thread owns and closes its cache connection; timeout and request-error log lines now mask tokens and API keys.
+
 v7.5.145
 - Fixed: a TV season or show poster that TMDb has no artwork for now shows the show's poster instead of staying blank, in calendars and regular season lists (GitHub #20).
 
@@ -1337,7 +1343,7 @@ v6.0.27
     </assets>
   </extension>
 
-</addon><addon id="script.module.jurialmunkey" name="jurialmunkey common" provider-name="jurialmunkey" version="0.2.36">
+</addon><addon id="script.module.jurialmunkey" name="jurialmunkey common" provider-name="jurialmunkey" version="0.2.41.1">
   <requires>
     <import addon="xbmc.python" version="3.0.1" />
     <import addon="script.module.requests" version="2.9.1" />
@@ -1345,9 +1351,14 @@ v6.0.27
   </requires>
   <extension point="xbmc.python.module" library="resources/modules" />
   <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Common code for jurialmunkey add-ons</summary>
     <description lang="en_GB">Common code required by TMDbHelper and other related jurialmunkey add-ons</description>
-    <description lang="zh_CN">TMDb 助手及其他相关 jurialmunkey 插件所需的通用代码</description>
     <license>GPL-3.0-or-later</license>
+    <news>- Redact bearer tokens and authentication tokens from request error logs
+- Give each thread its own SimpleCache connection and close it explicitly
+- Isolate cache state and repair empty databases
+- Fix parameter parsing when values contain more than one '='
+- Fork: also mask api keys, secrets, passwords and cookies in request logs</news>
     <website>https://github.com/jurialmunkey/script.module.jurialmunkey</website>
     <assets>
       <icon>icon.png</icon>
