@@ -7,6 +7,7 @@ from tmdbhelper.lib.api.contains import CommonContainerAPIs
 from tmdbhelper.lib.addon.thread import SafeThread
 from jurialmunkey.window import WindowPropertySetter
 from jurialmunkey.parser import try_int
+from threading import RLock
 import xbmcvfs
 import json
 import sqlite3
@@ -303,16 +304,31 @@ class CommonMonitorFunctions(WindowPropertySetter, CommonMonitorDetails):
         self.property_prefix = 'ListItem'
         super().__init__()
 
+    # Last value this class wrote to each Home window property (full key -> value), shared by every instance (ListItem and Player prefixes
+    # differ, so keys never clash). set_property() skips a write that would not change the property; clear_property() forgets the key.
+    # Only these two methods write these keys. Checked 2026-12-19: images.py / script image_functions write only *.BlurImage, *.CropImage, *.DesaturateImage, *.Colors (+ .Original/.Main/.Comp...), none of them in SETMAIN_ARTWORK, SETPROP_RATINGS or the item property sets; no skin or script.skinvariables sets or clears TMDbHelper.ListItem.* / TMDbHelper.Player.*.
+    _written_props = {}
+    _written_props_lock = RLock()
+
     def clear_property(self, key):
         key = f'{self.property_prefix}.{key}'
-        self.get_property(key, clear_property=True)
+        with self._written_props_lock:
+            self.remove_property(key)  # Clear without first reading the value (jurialmunkey module 0.2.40+)
+            self._written_props.pop(key, None)
 
     def set_property(self, key, value):
         key = f'{self.property_prefix}.{key}'
         if value is None:
-            self.get_property(key, clear_property=True)
+            with self._written_props_lock:
+                self.remove_property(key)
+                self._written_props.pop(key, None)
             return
-        self.get_property(key, set_property=f'{value}')
+        value = f'{value}'
+        with self._written_props_lock:
+            if self._written_props.get(key) == value:
+                return  # Unchanged: skip the window write
+            self._written_props[key] = value
+            self.get_property(key, set_property=value)
 
     @kodi_try_except('lib.monitor.common set_iter_properties')
     def set_iter_properties(self, dictionary: dict, keys: set, property_object=None):

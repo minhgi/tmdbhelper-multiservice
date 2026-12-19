@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.146"
+version="7.5.147"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.147
+- Improved: the item monitor no longer rewrites a Home-window property whose value did not change when you move to the next item or start the next play, and clears properties without first reading them. This covers the TMDbHelper.ListItem.* properties of skins that read window properties and the TMDbHelper.Player.* properties.
+
 v7.5.146
 - Fixed: the add-on's cache cleanup needs the jurialmunkey common module 0.2.37 or later; with the older bundled 0.2.36 every cleanup failed and the caches never shrank. The add-on now requires module 0.2.41 (the repository carries 0.2.41.1).
 - Fixed: a TMDb ID that another add-on or the skin sets to something that is not a number (for example a blank space) is now treated as missing in the item monitor and the player monitor.
