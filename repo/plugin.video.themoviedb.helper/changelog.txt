@@ -1,3 +1,6 @@
+v7.5.150
+- Fixed: items taken from the Kodi library no longer carry Kodi's own file-type icon (such as DefaultVideo.png); TMDb Helper chooses the icon itself, from the poster, as it does for every other item (upstream 9154b1f).
+
 v7.5.149
 - Improved: blur, crop, desaturate and colour images are made faster (blur works on a reduced-size copy, images are opened through Kodi's image cache and saved at a lighter PNG level, upstream 894ef15, d9d8071, 38eb2ef and e7f8693, written for this fork). The blurred image can be up to 2 px different in height; crop and desaturate pictures are pixel-identical but their files are about 1.4-2x larger.
 
