@@ -4,13 +4,13 @@ import xbmcvfs
 import colorsys
 import hashlib
 import random
-from xbmc import getCacheThumbName, skinHasImage, Monitor
+from xbmc import skinHasImage, Monitor
 from tmdbhelper.lib.addon.plugin import get_infolabel, get_setting, get_condvisibility, ADDONDATA
 from jurialmunkey.window import WindowPropertySetter
 from jurialmunkey.parser import try_int, try_float
 from tmdbhelper.lib.files.futils import make_path
 from tmdbhelper.lib.addon.thread import SafeThread
-import urllib.request as urllib
+from urllib.parse import quote
 from tmdbhelper.lib.addon.logger import kodi_log
 
 CROPIMAGE_SOURCE = "Art(artist.clearlogo)|Art(tvshow.clearlogo)|Art(clearlogo)"
@@ -49,78 +49,49 @@ def _imageopen(image):
     return Image.open(io.BytesIO(image_bytes))
 
 
-def _closeimage(image, targetfile=None):
-    image.close()
-    if not targetfile:
-        return
-    xbmcvfs.delete(targetfile)
+def _get_wrapped_image(image):
+    """ Wrap source in image:// so that opening it caches the source in Kodi's texture cache """
+    if image.startswith('image://'):
+        return image
+    return f'image://{quote(image, safe="")}/'
 
 
-def _openimage(image, targetpath, filename):
-    """ Open image helper with thanks to sualfred """
-    # some paths require unquoting to get a valid cached thumb hash
-    cached_image_path = urllib.unquote(image.replace('image://', ''))
-    if cached_image_path.endswith('/'):
-        cached_image_path = cached_image_path[:-1]
-
-    cached_files = []
-    for path in [getCacheThumbName(cached_image_path), getCacheThumbName(image)]:
-        cached_files.append(os.path.join('special://profile/Thumbnails/', path[0], path[:-4] + '.jpg'))
-        cached_files.append(os.path.join('special://profile/Thumbnails/', path[0], path[:-4] + '.png'))
-        cached_files.append(os.path.join('special://profile/Thumbnails/Video/', path[0], path))
-
-    _monitor = Monitor()
-    for i in range(1, 3):
-        if _monitor.abortRequested():
-            break
+def _openimage(image):
+    """ Open skin images directly and all other images via Kodi's texture cache (cached there first if needed) """
+    if not skinHasImage(image):
         try:
-            ''' Try to get cached image at first
-            '''
-            for cache in cached_files:
-                if xbmcvfs.exists(cache):
-                    try:
-                        img = _imageopen(xbmcvfs.translatePath(cache))
-                        return (img, None)
+            return _imageopen(_get_wrapped_image(image))
+        except Exception:
+            # Kodi's texture cache sometimes returns nothing PIL can read for a source (seen live with TMDb logos): read the source itself
+            if image.startswith('image://'):
+                raise
+            return _imageopen(image)
+    if not image.startswith('special://skin'):
+        image = os.path.join('special://skin/media/', image)
+    return _imageopen(xbmcvfs.translatePath(image))  # In case image is packed in textures.xbt this raises and the caller logs it
 
-                    except Exception as error:
-                        kodi_log('Image error: Could not open cached image --> %s' % error, 2)
 
-            ''' Skin images will be tried to be accessed directly. For all other ones
-                the source will be copied to the addon_data folder to get access.
-            '''
-            if skinHasImage(image):
-                if not image.startswith('special://skin'):
-                    image = os.path.join('special://skin/media/', image)
-
-                try:  # in case image is packed in textures.xbt
-                    img = _imageopen(xbmcvfs.translatePath(image))
-                    return (img, None)
-
-                except Exception:
-                    return ('', None)
-
-            else:
-                targetfile = os.path.join(targetpath, f'temp_{filename}')  # Use temp file to avoid Kodi writing early
-                if not xbmcvfs.exists(targetfile):
-                    xbmcvfs.copy(image, targetfile)
-
-                img = _imageopen(targetfile)
-                return (img, targetfile)
-
-        except Exception as error:
-            kodi_log('Image error: Could not get image for %s (try %d) -> %s' % (image, i, error), 2)
-            _monitor.waitForAbort(0.1)
-
-    return ('', None)
+def _get_crop_bbox(img):
+    """ Get bounding box of visible area for cropping """
+    if 'A' in img.getbands():
+        # Visible area is wherever alpha is non-zero
+        return img.getchannel('A').getbbox()
+    try:
+        # Errors with single channel L conversion to RGBa so catch exceptions
+        return img.convert('RGBa').getbbox()
+    except Exception:
+        # If we get a conversion error just try getting bounding box with current channel
+        # We'll probably be okay with single channel texture since Kodi now handles these better
+        return img.getbbox()
 
 
 def _saveimage(image, targetfile):
-    """ Save image object to disk
+    """ Save image object to disk as PNG with low compression for faster encoding
     Uses flush() and os.fsync() to ensure file is written to disk before continuing
     Used to prevent Kodi from attempting to cache the image before writing is complete
     """
     with xbmcvfs.File(targetfile, 'wb') as f:
-        image.save(f, 'PNG')
+        image.save(f, 'PNG', compress_level=1)
         # f.flush()
         # os.fsync(f)
 
@@ -130,6 +101,8 @@ class ImageFunctions(SafeThread, WindowPropertySetter):
     blur_size = try_int(get_infolabel('Skin.String(TMDbHelper.Blur.Size)')) or 480
     crop_size = (800, 310)
     radius = try_int(get_infolabel('Skin.String(TMDbHelper.Blur.Radius)')) or 40
+    blur_scale = max(1, min(4, radius // 10))  # Heavy blurs are processed at reduced size then scaled back up
+    blur_work_size = blur_size // blur_scale
 
     def __init__(self, method=None, artwork=None, is_thread=True, prefix='ListItem'):
         if is_thread:
@@ -183,18 +156,11 @@ class ImageFunctions(SafeThread, WindowPropertySetter):
         destination = os.path.join(self.save_path, filename)
         try:
             if not xbmcvfs.exists(destination):  # Used to do os.utime(destination, None) on existing here
-                img, targetfile = _openimage(source, self.save_path, filename)
-                try:
-                    # Errors with single channel L conversion to RGBa so catch exceptions
-                    img_rgba = img.convert('RGBa')
-                    img = img.crop(img_rgba.getbbox())
-                except Exception:
-                    # If we get a conversion error just try getting bounding box with current channel
-                    # We'll probably be okay with single channel texture since Kodi now handles these better
-                    img = img.crop(img.getbbox())
+                img = _openimage(source)
+                img = img.crop(_get_crop_bbox(img))
                 img.thumbnail(self.crop_size)
                 _saveimage(img, destination)
-                _closeimage(img, targetfile)
+                img.close()
 
             return destination
 
@@ -208,12 +174,14 @@ class ImageFunctions(SafeThread, WindowPropertySetter):
         destination = os.path.join(self.save_path, filename)
         try:
             if not xbmcvfs.exists(destination):  # os.utime(destination, None)
-                img, targetfile = _openimage(source, self.save_path, filename)
-                img.thumbnail((self.blur_size, self.blur_size))
+                img = _openimage(source)
+                img.draft(None, (self.blur_work_size, self.blur_work_size))  # JPEG sources decode directly at reduced scale
+                img.thumbnail((self.blur_work_size, self.blur_work_size))
                 img = img.convert('RGB')
-                img = img.filter(ImageFilter.GaussianBlur(self.radius))
+                img = img.filter(ImageFilter.GaussianBlur(self.radius / self.blur_scale))
+                img = img.resize((img.width * self.blur_scale, img.height * self.blur_scale), Image.BILINEAR)
                 _saveimage(img, destination)
-                _closeimage(img, targetfile)
+                img.close()
 
             return destination
 
@@ -226,10 +194,10 @@ class ImageFunctions(SafeThread, WindowPropertySetter):
         destination = os.path.join(self.save_path, filename)
         try:
             if not xbmcvfs.exists(destination):  # os.utime(destination, None)
-                img, targetfile = _openimage(source, self.save_path, filename)
+                img = _openimage(source)
                 img = img.convert('LA')
                 _saveimage(img, destination)
-                _closeimage(img, targetfile)
+                img.close()
 
             return destination
 
@@ -307,13 +275,12 @@ class ImageFunctions(SafeThread, WindowPropertySetter):
     def colors(self, source):
         filename = f'{md5hash(source)}.png'
         destination = self.save_path + filename
-        targetfile = None
 
         try:
             if xbmcvfs.exists(destination):  # os.utime(destination, None)
                 img = _imageopen(xbmcvfs.translatePath(destination))
             else:
-                img, targetfile = _openimage(source, self.save_path, filename)
+                img = _openimage(source)
                 img.thumbnail((128, 128))
                 img = img.convert('RGB')
                 _saveimage(img, destination)
@@ -345,7 +312,7 @@ class ImageFunctions(SafeThread, WindowPropertySetter):
                     compcolor_propname, compcolor_propvalu, compcolor_hex, compcolor_propchek])
                 thread_compcolor.start()
 
-            _closeimage(img, targetfile)
+            img.close()
             return maincolor_hex
 
         except Exception as exc:

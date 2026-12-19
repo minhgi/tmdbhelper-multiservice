@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.148" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.149" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -30,6 +30,9 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.149
+- Improved: blur, crop, desaturate and colour images are made faster (blur works on a reduced-size copy, images are opened through Kodi's image cache and saved at a lighter PNG level, upstream 894ef15, d9d8071, 38eb2ef and e7f8693, written for this fork). The blurred image can be up to 2 px different in height; crop and desaturate pictures are pixel-identical but their files are about 1.4-2x larger.
+
 v7.5.148
 - Fixed: for skins that show the item details through a container (such as Bingie), the ratings and artwork that arrive after the item was added are no longer set on the item Kodi is already drawing: a new item with them is built and added in its place (upstream 4699319).
 - Improved: the skin settings the item monitor needs are read together in one call per item instead of one call for each.
