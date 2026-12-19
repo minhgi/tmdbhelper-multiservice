@@ -6,9 +6,11 @@ from tmdbhelper.lib.monitor.common import CommonMonitorFunctions, SETMAIN_ARTWOR
 from tmdbhelper.lib.monitor.itemdetails import ListItemDetails
 from tmdbhelper.lib.monitor.readahead import ListItemReadAhead, READAHEAD_CHANGED, READAHEAD_COMPLETED
 from tmdbhelper.lib.monitor.baseitem import BaseItemSkinDefaults
+from tmdbhelper.lib.monitor.skinsettings import SkinSettings
 from tmdbhelper.lib.items.listitem import ListItem
 from tmdbhelper.lib.files.bcache import BasicCache
 from tmdbhelper.lib.addon.thread import SafeThread
+from threading import Lock
 
 CV_USE_LISTITEM = (
     "!Skin.HasSetting(TMDbHelper.ForceWidgetContainer) + "
@@ -116,6 +118,8 @@ class ListItemMonitorFunctions(CommonMonitorFunctions, ListItemInfoGetter):
         self._ignored_labels = ['..', get_localized(33078).lower(), get_localized(209).lower()]
         self._listcontainer = None
         self._last_listitem = None
+        self._skin_settings = None  # Skin settings read once for the item being finalised
+        self._container_lock = Lock()  # Only taken around adding an item to the container; never held while waiting on anything else
         self._readahead = None
         self._readahead_thread = None
         self._item = None
@@ -201,6 +205,36 @@ class ListItemMonitorFunctions(CommonMonitorFunctions, ListItemInfoGetter):
     # ACTIONS
     # =======
 
+    def add_listcontainer_item(self, listitem, window_id=None, container_id=None):
+        """ Adds listitem to the hidden container and makes it the last item. Held together under one lock so that a worker
+        that is re-adding an earlier item can never come after a later item has been added. """
+        with self._container_lock:
+            self.add_item_listcontainer(listitem, window_id, container_id)
+            self._last_listitem = listitem
+
+    def update_listcontainer_item(self, item, listitem, artwork=None, ratings=None, window_id=None, container_id=None):
+        """ Kodi's render thread reads an item that was added to the container without a lock, so artwork and ratings that
+        arrive later are not set on the added item: a new item is built with them and added in its place.
+        The item is built outside the lock (building is slow). Does nothing when a later item (or the blank exit item) has
+        taken the place of listitem. window_id and container_id are those of the first add. Returns the new item. """
+        if not artwork and not ratings:
+            return
+        if self._last_listitem is not listitem:
+            return
+        new_listitem = item.get_builtitem(extra_art=artwork, extra_properties=ratings)
+        with self._container_lock:
+            if self._last_listitem is not listitem:
+                return
+            self.add_item_listcontainer(new_listitem, window_id, container_id)
+            self._last_listitem = new_listitem
+        return new_listitem
+
+    def clear_listcontainer(self):
+        """ Adds the blank item, and stops the last item's artwork and ratings from adding it back """
+        with self._container_lock:
+            self.add_item_listcontainer(ListItem().get_listitem())
+            self._last_listitem = None
+
     def on_finalise_listcontainer(self, process_artwork=True, process_ratings=True):
         """ Constructs ListItem adds to hidden container
         process_artwork=True: Optional bool to process artwork
@@ -209,14 +243,15 @@ class ListItemMonitorFunctions(CommonMonitorFunctions, ListItemInfoGetter):
         """
         _item = self._item
         _item.get_additional_properties(self.baseitem_properties)
-        _listitem = self._last_listitem = _item.get_builtitem()
+        _listitem = _item.get_builtitem()
         _pre_item = self._pre_item
         _detailed = {'artwork': None, 'ratings': None}
 
         if _pre_item != self.cur_item:
             return
 
-        self.add_item_listcontainer(_listitem)
+        _window_id, _container_id = self._cur_window, self._listcontainer  # The re-add goes to the list of this first add
+        self.add_listcontainer_item(_listitem, _window_id, _container_id)
 
         def _process_artwork():
             _artwork = _item.get_builtartwork()
@@ -249,8 +284,11 @@ class ListItemMonitorFunctions(CommonMonitorFunctions, ListItemInfoGetter):
 
             self._parent.images_monitor._pre_item = _pre_item
 
-            _listitem.setArt(_detailed['artwork'] or {}) if process_artwork else None
-            _listitem.setProperties(_detailed['ratings'] or {}) if process_ratings else None
+            self.update_listcontainer_item(
+                _item, _listitem,
+                artwork=_detailed['artwork'] if process_artwork else None,
+                ratings=_detailed['ratings'] if process_ratings else None,
+                window_id=_window_id, container_id=_container_id)
 
         if process_artwork or process_ratings:
             t = SafeThread(target=_process_artwork_ratings)
@@ -324,9 +362,10 @@ class ListItemMonitorFunctions(CommonMonitorFunctions, ListItemInfoGetter):
 
     def on_finalise(self):
         func = self.on_finalise_listcontainer if self._listcontainer else self.on_finalise_winproperties
+        skin_settings = self._skin_settings or SkinSettings()
         func(
-            process_artwork=get_condvisibility("!Skin.HasSetting(TMDbHelper.DisableArtwork)"),
-            process_ratings=get_condvisibility("!Skin.HasSetting(TMDbHelper.DisableRatings)"))
+            process_artwork=not skin_settings.is_enabled('DisableArtwork'),
+            process_ratings=not skin_settings.is_enabled('DisableRatings'))
         self.get_property('IsUpdating', clear_property=True)
 
     def on_readahead(self):
@@ -392,6 +431,9 @@ class ListItemMonitorFunctions(CommonMonitorFunctions, ListItemInfoGetter):
         if (self.get_infolabel('Label') or '').lower().split(' (', 1)[0] in self._ignored_labels:
             return self.on_exit()
 
+        # Read the skin settings once for this item
+        self._skin_settings = SkinSettings()
+
         # Set a property for skins to check if item details are updating
         self.get_property('IsUpdating', 'True')
 
@@ -409,7 +451,7 @@ class ListItemMonitorFunctions(CommonMonitorFunctions, ListItemInfoGetter):
         self.set_property('monitor.episode', self._item._episode or None)
 
         # Get library stats for person
-        if get_condvisibility("!Skin.HasSetting(TMDbHelper.DisablePersonStats)"):
+        if not self._skin_settings.is_enabled('DisablePersonStats'):
             self._item.get_person_stats()
 
         # Finish up setting our details to the container/window
@@ -435,7 +477,7 @@ class ListItemMonitorFunctions(CommonMonitorFunctions, ListItemInfoGetter):
     def on_exit(self, is_done=True):
 
         if self._listcontainer:
-            self.add_item_listcontainer(ListItem().get_listitem())
+            self.clear_listcontainer()
 
         self.clear_properties()
 

@@ -1,3 +1,7 @@
+v7.5.148
+- Fixed: for skins that show the item details through a container (such as Bingie), the ratings and artwork that arrive after the item was added are no longer set on the item Kodi is already drawing: a new item with them is built and added in its place (upstream 4699319).
+- Improved: the skin settings the item monitor needs are read together in one call per item instead of one call for each.
+
 v7.5.147
 - Improved: the item monitor no longer rewrites a Home-window property whose value did not change when you move to the next item or start the next play, and clears properties without first reading them. This covers the TMDbHelper.ListItem.* properties of skins that read window properties and the TMDbHelper.Player.* properties.
 

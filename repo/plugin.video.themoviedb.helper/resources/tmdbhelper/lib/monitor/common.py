@@ -327,8 +327,8 @@ class CommonMonitorFunctions(WindowPropertySetter, CommonMonitorDetails):
         with self._written_props_lock:
             if self._written_props.get(key) == value:
                 return  # Unchanged: skip the window write
-            self._written_props[key] = value
             self.get_property(key, set_property=value)
+            self._written_props[key] = value  # Only after the write returned
 
     @kodi_try_except('lib.monitor.common set_iter_properties')
     def set_iter_properties(self, dictionary: dict, keys: set, property_object=None):

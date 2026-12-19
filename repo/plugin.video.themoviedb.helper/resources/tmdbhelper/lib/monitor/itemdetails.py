@@ -210,7 +210,8 @@ class ListItemDetails(ImageManipulations):
             return {}
         return self._parent.ib.get_item_artwork(self._itemdetails.artwork, is_season=True if self._season else False) or {}
 
-    def get_builtitem(self):
+    def get_builtitem(self, extra_art=None, extra_properties=None):
+        """ Builds a new ListItem from the item details. extra_art / extra_properties: optional dicts merged in (art that was processed later, ratings) """
         if not self._itemdetails:
             return ListItem().get_listitem()
 
@@ -235,6 +236,10 @@ class ListItemDetails(ImageManipulations):
 
         li = ListItem(**self._itemdetails.listitem)
         li.art = self.get_builtartwork()
+        if extra_art:
+            li.art.update(extra_art)
+        if extra_properties:
+            li.infoproperties = {**li.infoproperties, **extra_properties}  # New dict: li.infoproperties is the cached item details' own dict
         set_time_properties(li)
         set_date_properties(li)
 
