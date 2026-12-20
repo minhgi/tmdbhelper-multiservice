@@ -188,12 +188,32 @@ class PlayerMethods():
             priority = player.get('priority', PLAYERS_PRIORITY) + 100  # Increase priority baseline by 100 to prevent other players displaying above providers
         return (False, priority)
 
+    def get_default_player_plugin(self):
+        """ Add-on id of the default player (settings default_player_movies / default_player_episodes) """
+        default = re.sub(r'\s+(?:play|search)_(?:movie|episode)$', '', getattr(self, 'default_player', '') or '')
+        if not default:
+            return ''
+        player = self.players.get(default)
+        if player:
+            return player.get('plugin') or ''
+        for player in self.players.values():  # The setting can also name a plugin, provider or player name instead of a file
+            if default in (player.get('plugin'), player.get('provider'), player.get('name')):
+                return player.get('plugin') or ''
+        return ''
+
     def get_prioritised_players(self):
+        """ Order: provider players first (as before), then the default player's add-on (its own players in priority order), then every other player alphabetically by name """
+        default_plugin = self.get_default_player_plugin()
+        bbcode = re.compile(r'\[/?(?:color|b|i|u)[^\]]*\]', re.I)
 
         def _set_priority(item):
-            _, player = item
+            file, player = item
             player['is_provider'], player['priority'] = self.get_player_priority(player)
-            return player['priority'], player.get('plugin', '\uFFFF').lower()
+            if player['is_provider']:
+                return (0, player['priority'], '', file)
+            if default_plugin and player.get('plugin') == default_plugin:
+                return (1, player['priority'], '', file)
+            return (2, 0, bbcode.sub('', player.get('name') or '').lower(), file)
 
         self._players_prioritised = sorted(self.players.items(), key=_set_priority)
         return self._players_prioritised

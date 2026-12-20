@@ -1,3 +1,6 @@
+v7.5.152
+- Changed: the Play with list is now ordered with the default player's add-on first (its own players keep their priority order), then every other player alphabetically by name. Players that match one of the item's streaming providers still come first.
+
 v7.5.151
 - Fixed: leaving Settings from the main menu no longer reloads the menu with a busy circle, and a quick Back no longer drops into Kodi's Videos library (GitHub issue #21). The Settings row now opens the dialog as an action instead of as a list.
 - Changed: Back to a TV show list or a season list is quick again: Kodi keeps a page it was slow to build and shows it at once on Back, and if something was watched or marked meanwhile the list refreshes once by itself, so the watched counts and episodes left stay right (GitHub issue #22, #15). A season list you revisit that the add-on answers from its own cache is built quickly, so Kodi does not keep it and Back still runs the add-on once, answered from that cache.
