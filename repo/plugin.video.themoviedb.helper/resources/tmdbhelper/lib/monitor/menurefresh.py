@@ -20,6 +20,7 @@ class MenuStaleMonitor(SafeThread):
         self.exit = False
         self.monitor = parent.update_monitor
         self._last = None  # (path, stamp, current) already refreshed: asked at most once, so a page that keeps its stamp can never loop
+        self._seen_path = None  # 7.5.151: the page whose WatchStamp was last looked at (a page is looked at once, when it arrives on screen)
 
     @property
     def _should_stop(self):
@@ -66,12 +67,32 @@ class MenuStaleMonitor(SafeThread):
         kodi_log(f'MenuStaleMonitor: {path} was built under other menu switches than the current ones, refreshing it', 2)
         xbmc.executebuiltin('Container.Refresh')
 
+    def _tick_watched(self):
+        """ 7.5.151 (GitHub issues #15 / #22): a TV show / season list that Kodi kept for Back is refreshed once when the watch data changed
+        after it was built. Looked at only when a page ARRIVES on screen: a page that stays (the Container.Refresh after a stop) is never refreshed twice. """
+        if not xbmc.getCondVisibility('Window.IsMedia') or xbmc.getCondVisibility('Container.IsUpdating | Window.IsActive(busydialog) | Window.IsActive(busydialognocancel)'):
+            return
+        path = xbmc.getInfoLabel('Container.FolderPath')
+        if path == self._seen_path:
+            return
+        self._seen_path = path  # set before the refresh: the refreshed page (same path) is not looked at again, so it can never loop
+        if not path.startswith(PLUGIN_ROOT):
+            return
+        from tmdbhelper.lib.items.widget_cache import WATCH_STAMP_PROPERTY, watch_changed_since
+        stamp = xbmc.getInfoLabel(f'Container.Property({WATCH_STAMP_PROPERTY})')
+        if not stamp or not watch_changed_since(stamp):
+            return
+        from tmdbhelper.lib.addon.logger import kodi_log
+        kodi_log(f'WatchStamp: {path} was built before the last watch data change, refreshing it', 2)
+        xbmc.executebuiltin('Container.Refresh')
+
     def run(self):
         from tmdbhelper.lib.addon.logger import kodi_log
         while not self._should_stop:
             try:
                 self._redirect()
                 self._tick()
+                self._tick_watched()
             except Exception as exc:
                 kodi_log(f'MenuStaleMonitor error: {exc}', 1)
             self.monitor.waitForAbort(MENU_POLL_TIME)

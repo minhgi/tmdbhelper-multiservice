@@ -80,6 +80,7 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         self.sort_methods = []  # List of kwargs dictionaries [{'sortMethod': SORT_METHOD_UNSORTED}]
         self.sort_by_dbid = False
         self.row_build = None  # True: built by the service for the skin-row cache (always a single page)
+        self._built_at = 0  # 7.5.151: time the build of this list started (the WatchStamp of a list Kodi keeps for Back)
 
         # KodiDB
         self.kodi_db = None
@@ -478,20 +479,31 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         setContent(self.handle, self.container_content)  # Container.Content
         for i in self.sort_methods:
             addSortMethod(self.handle, **i)
+        self._stamp_watched()
         endOfDirectory(self.handle, updateListing=self.update_listing, cacheToDisc=self._keep_saved_copy())
 
     def _keep_saved_copy(self):
-        """ TV show and season lists carry watched counts. With a saved copy Kodi shows the old list on Back and never calls the add-on, so the
-        episodes-left number stayed as it was after watching (GitHub issue #15). Widgets and skin rows keep their own caching. """
-        if not self.cache_to_disc or self.container_content not in ('tvshows', 'seasons'):
-            return self.cache_to_disc
-        # Running these again on Back would open the keyboard or a picker again (search and the like), or pick other titles
+        """ 7.5.151 (GitHub issue #22): TV show and season lists are kept by Kodi again, so Back is instant like a movie list (no add-on run, no
+        busy circle). Their watched counts are kept right by the WatchStamp check instead (_stamp_watched, monitor/menurefresh.py): a kept list is
+        refreshed once on Back when something was watched or marked after it was built (GitHub issue #15). Widgets and skin rows keep their own caching. """
+        return self.cache_to_disc
+
+    def _stamp_watched(self):
+        """ 7.5.151: a TV show / season list that Kodi keeps for Back carries its build time (Container.Property(WatchStamp)). The service refreshes
+        it once on Back if the watch data changed since. Never for a list that Back must not run again: search, because-you-watched, random
+        (the keyboard would open again or other titles would be picked), a widget, a skin row or a list that ends in a Container.Update / Refresh. """
+        if self.handle == -1 or not self._built_at or self.container_content not in ('tvshows', 'seasons'):
+            return
+        if self.is_widget or self.is_skin_row or self.container_update or self.container_refresh:
+            return
         info = str(self.params.get('info') or '')
-        if self.container_update or 'search' in info or 'because' in info or info.startswith('random'):
-            return True
+        if 'search' in info or 'because' in info or info.startswith('random'):
+            return
         if 'random' in (self.params.get('sort_how'), self.params.get('sort_by'), self.params.get('page')):
-            return True
-        return self.handle == -1 or self.is_widget or self.is_skin_row
+            return
+        from xbmcplugin import setProperty
+        from tmdbhelper.lib.items.widget_cache import WATCH_STAMP_PROPERTY
+        setProperty(self.handle, WATCH_STAMP_PROPERTY, f'{self._built_at:.3f}')
 
     def missing_tmdb_type(self):
         """True when this list cannot be built because its path has no type and get_items requires one."""
@@ -669,16 +681,14 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             return ''
 
     def _notify_empty_popup(self):
-        """The pop-up of an empty skin row. While a watch service is paused it is a limit pop-up: at most NOTICE_CAP of them (api_limit)."""
+        """7.5.151 (GitHub issue #23): the plain "Nothing here yet" pop-up is gone. An empty list that comes up while a watch service is paused still
+        gets the limit pop-up (it says which service is paused and until when, since the list may only be unreadable): at most NOTICE_CAP of them (api_limit)."""
         note = self._paused_services_note()
-        message = f'{get_localized(32720)}{note}'
-        if note:
-            from tmdbhelper.lib.addon import api_limit
-            service = next((i for i in api_limit.NAMES if api_limit.blocked_until(i)), None)
-            api_limit._notify('TMDb Helper', message, service=service, until=api_limit.blocked_until(service) if service else 0)
+        if not note:
             return
-        from xbmcgui import Dialog
-        Dialog().notification('TMDb Helper', message)
+        from tmdbhelper.lib.addon import api_limit
+        service = next((i for i in api_limit.NAMES if api_limit.blocked_until(i)), None)
+        api_limit._notify('TMDb Helper', f'{get_localized(32720)}{note}', service=service, until=api_limit.blocked_until(service) if service else 0)
 
     def _finish_empty_row(self):
         """A list opened by hand that came up empty: one "Nothing here yet" row (it names a paused watch service) and a finished directory,
@@ -761,6 +771,14 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 self._revalidate_search(search_token)
                 return
             search_built = time.time()
+
+        if items_only or not build_items:
+            self._built_at = 0
+        elif eplist:
+            self._built_at = eplist_built
+        else:
+            import time
+            self._built_at = time.time()
 
         with TimerList(self.timer_lists, 'total', logging=self.log_timers):
             if not self.is_fastsearch:

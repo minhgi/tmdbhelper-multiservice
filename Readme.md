@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.150 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.151 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -31,7 +31,7 @@ This fork replaces the stock add-on (same add-on id, `plugin.video.themoviedb.he
 
 **Manual install:** download `repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-<version>.zip` and use **Install from zip file**. Install `script.module.jurialmunkey` and `script.module.infotagger` the same way from `repo/zips/` if they are missing.
 
-**Guides:** [`TMDb_Helper_7.5.150_Install_Instructions.md`](TMDb_Helper_7.5.150_Install_Instructions.md) (full step-by-step install, players, accounts) and [`TMDb_Helper_7.5.150_User_Guide.md`](TMDb_Helper_7.5.150_User_Guide.md) (menus, calendars, players, sync, settings; also as [`.docx`](TMDb_Helper_7.5.150_User_Guide.docx)).
+**Guides:** [`TMDb_Helper_7.5.151_Install_Instructions.md`](TMDb_Helper_7.5.151_Install_Instructions.md) (full step-by-step install, players, accounts) and [`TMDb_Helper_7.5.151_User_Guide.md`](TMDb_Helper_7.5.151_User_Guide.md) (menus, calendars, players, sync, settings; also as [`.docx`](TMDb_Helper_7.5.150_User_Guide.docx)).
 
 The full per-version list of changes is in [`changelog.txt`](repo/plugin.video.themoviedb.helper/changelog.txt); Kodi also shows it on the add-on information screen and under **Tools → Changelog**.
 
@@ -45,7 +45,7 @@ The full per-version list of changes is in [`changelog.txt`](repo/plugin.video.t
 - The service rebuilds, in the background, the widget lists you opened in the last 24 hours (not while a video plays), and prefetches the next page of a list you are reading. Setting: **Widgets → Rebuild widgets in the background** (on by default)
 - Lists open about twice as fast: the synced Trakt, MDBList and Simkl data is checked once per list instead of once per item
 - Hub widget badges update in real time — no navigation required
-- A list with nothing in it shows a "Nothing here yet" notice instead of silently returning to the menu
+- An account list opened by hand with nothing in it shows a "Nothing here yet" row instead of silently returning to the menu (no pop-up since 7.5.151)
 
 ### MDBList Service
 - **Auth:** OAuth2 device-code flow with a QR code; the API key alone also counts as connected
@@ -163,6 +163,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.151 | Leaving Settings no longer reloads the menu (#21); Back to a TV show or season list is quick again and refreshes once if you watched something meanwhile (#22); the "Nothing here yet" pop-up for empty lists is gone (#23) |
 | 7.5.146 - 7.5.150 | The jurialmunkey module is now 0.2.41.1 (request logs mask tokens again and the cache cleanup works); a TMDb ID that is not a number is treated as missing; Trakt calendar times use the right daylight-saving offset; container skins such as Bingie get late artwork and ratings as a fresh item; faster blur and crop images; Kodi library items no longer carry Kodi's file-type icon |
 | 7.5.145 | Fixed: a TV season or show poster with no TMDb art of its own now shows the show's poster instead of staying blank, in calendars and lists (#20) |
 | 7.5.140–7.5.144 | Skins that search as you type can opt a search into a short-lived cache: repeated, recent and predicted searches are served instantly instead of asking TMDb and the watch services again |

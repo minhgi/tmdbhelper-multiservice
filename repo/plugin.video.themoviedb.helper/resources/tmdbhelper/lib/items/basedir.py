@@ -1504,6 +1504,7 @@ def _get_basedir_main_rows():
         {
             'label': u'Settings',
             'types': [None],
+            'is_folder': False,  # 7.5.151 (GitHub issue #21): an action row, so Kodi never asks for a list that the settings dialog cannot finish
             'params': {'info': 'dir_settings'},
             'path': PLUGINPATH,
             'art': {

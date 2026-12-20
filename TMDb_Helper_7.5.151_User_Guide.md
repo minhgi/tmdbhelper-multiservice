@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.150 — Complete Features & Functions Guide
+# TMDb Helper 7.5.151 — Complete Features & Functions Guide
 
-**Version:** 7.5.150 (Enhanced Fork — Personal Build)
+**Version:** 7.5.151 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.150_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.151_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.150. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.151. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -87,7 +87,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 ### Widgets and notifications (6.0.149–6.0.157)
 
 - **Background widget rebuild:** the service rebuilds, in the background, the widgets you opened in the last 24 hours (not while a video plays) and prefetches the next page of a list you are reading.
-- A **"Nothing here yet"** notice replaces silently returning to the menu when a list is empty.
+- A **"Nothing here yet"** row replaces silently returning to the menu when an account list opened by hand is empty; no pop-up is shown for an empty list (removed in 7.5.151).
 - Cross-Service Sync shows a progress notification; progress bars are suppressed during playback.
 - **Trakt User Lists:** browse any Trakt username's public lists.
 
@@ -492,7 +492,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **Faster season switching (7.5.115).** Episode lists are kept for a short time and the neighbouring seasons are prepared in advance.
 - **Next episode from another add-on (7.5.118).** An episode another add-on plays on its own after one TMDb Helper started is no longer reported as the one TMDb Helper started.
 - **Bulk rows, quick Back, MDBList key (7.5.121).** The switch under Settings -> Navigation now hides every bulk row, including *Drop Shows from Watchlist* and *Restore Shows on Hold*. The quick Back setting is gone (menu pages are not saved since 7.5.129). The MDBList API key is under Settings -> API Keys and works for ratings with MDBList off.
-- **Episodes left after Back (7.5.123).** TV show and season lists are read again when you go Back, so the episodes-left number is current. Search results, random lists and home-screen rows are not changed by this.
+- **Episodes left after Back (7.5.123).** TV show and season lists are read again when you go Back, so the episodes-left number is current. Search results, random lists and home-screen rows are not changed by this. Since 7.5.151 Kodi keeps these pages again and a changed watch state refreshes them once (see below).
 - **Menus are built again (7.5.125).** Kodi no longer saves the add-on's menu pages, so switching a service no longer shows the old menu before the new one. If Kodi reopens on a page of a service you have since switched off, TMDb Helper opens its main menu.
 - **Cross-Service Sync waits while Kodi is busy (7.5.126).** A sync run (at startup, timed or after a change) waits while Kodi is busy starting a video (scraping, choosing a source, resolving, buffering, the moment after a stop, the last 5 minutes of a video, and Seren's background searches), for at most 15 minutes. It still runs during normal playback, and a run already going pauses briefly between its steps while a video is being started. The startup run now waits 60 seconds instead of 10. A change found while a video was playing, or just after another run, is no longer forgotten when *Run when something changes* is on.
 - **One refresh after a switch (7.5.127).** The menu on screen is refreshed once when you change a service or menu switch; an extra check that could refresh it again is no longer used. If Kodi reopens on a page of a service you have since switched off, TMDb Helper still opens its main menu.
@@ -503,6 +503,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **Season list no longer waits for the cache after a long video (7.5.131).** Going back to a show's season list right after watching an episode used to load from the add-on's own cache and could show stale progress; it now does one rebuild after the watch is synced, then returns to the normal cache behaviour.
 - **Cache cleanup left for the background service (7.5.130).** The add-on's cache databases clean themselves every few hours. That cleanup no longer runs inside the list you are opening: it is left for the background service, which does it a few minutes later when Kodi is idle. This removes a delay of 10 to 15 seconds seen on a Shield on the first list opened after a long video, for example the season list you land on when you press Back after watching.
 - **The MDBList sign-in renews itself (7.5.114).** A sign-in made in TMDb Helper is renewed a few days before it expires, and when MDBList refuses it. Authorize once more to start this. Logging out no longer revokes a sign-in that Account Manager shares with other add-ons.
+- **Quick Back to TV lists, Settings exit, no empty-list pop-up (7.5.151).** Kodi keeps a TV show or season list that was slow to build, so Back shows it at once; if something was watched or marked after the page was built, it refreshes once when you come back, so the episodes-left numbers stay right. A season list the add-on answers from its own cache is built quickly, so Kodi does not keep it and Back still runs the add-on once. The *Nothing here yet* pop-up for an empty list is gone (the row on an empty account list stays, and a pop-up that names a paused service stays). Leaving Settings from the main menu no longer reloads the menu.
 
 ## 3. First-Time Setup
 

@@ -556,7 +556,7 @@ def strip_reload(paramstring):
 def is_random_list(paramstring):
     """A list that picks anew on every build (the Randomised menu's random_* routes, or a list sorted / paged at random):
     never saved, served or rebuilt by the widget cache, so each widget / row request picks again (GitHub issue #19).
-    The same test as container._keep_saved_copy."""
+    The same test as container._stamp_watched (7.5.151)."""
     parts = dict(i.split('=', 1) for i in (paramstring or '').split('&') if '=' in i)
     if parts.get('info', '').startswith('random'):
         return True
@@ -699,6 +699,19 @@ def _home_float(name):
         return float(xbmcgui.Window(10000).getProperty(name) or 0)
     except (ValueError, TypeError):
         return 0.0
+
+
+WATCH_STAMP_PROPERTY = 'WatchStamp'  # 7.5.151: Container.Property(WatchStamp) = build start of a TV show / season list that Kodi keeps for Back
+
+
+def watch_changed_since(stamp):
+    """ True when watch data may have changed after `stamp` (a WatchStamp): a sync or a mark (LastInvalidated), a change of the user
+    (HardInvalidated) or a dropped episode / season list (a stop, Kodi's own database, the bridge). """
+    try:
+        built = float(stamp)
+    except (TypeError, ValueError):
+        return False
+    return built < max(get_last_invalidated(), get_hard_invalidated(), _home_float(EPLIST_DROPPED), _home_float(SEASONS_DROPPED))
 
 
 # ---- 7.5.131: the season list of a show (info=seasons) is saved the same way, with a "stop window".
@@ -886,8 +899,10 @@ def load_eplist_cache(paramstring, handle):
     setContent(handle, data.get('container_content', ''))
     for i in data.get('sort_methods') or []:
         addSortMethod(handle, **i)
-    # a tvshows / seasons list is never kept by Kodi: going back must run the add-on again (GitHub issue #15, container._keep_saved_copy)
-    keep = data.get('cache_to_disc', True) and data.get('container_content') not in ('tvshows', 'seasons')
+    # 7.5.151 (GitHub issue #22): kept by Kodi like any list; a TV show / season list carries its build time (WatchStamp, container._stamp_watched)
+    keep = data.get('cache_to_disc', True)
+    if data.get('container_content') in ('tvshows', 'seasons') and data.get('built'):
+        setProperty(handle, WATCH_STAMP_PROPERTY, f'{float(data["built"]):.3f}')
     endOfDirectory(handle, updateListing=False, cacheToDisc=keep)
     if data.get('_stale'):
         import time
