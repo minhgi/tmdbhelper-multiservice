@@ -681,9 +681,18 @@ def seed_needs_warm(paramstring, row):
 
 
 # ---- Episode list cache (7.5.115): the season episode lists a user moves between (Bingie's Seasons view, a show's season folders).
-# Short lived: a change made in the add-on or in Kodi's video database, a settings change, a playback stop or a new "last
-# activities" answer of a watch service drops it (drop_eplists and _eplist_valid). Not in the widget index, so the service never rebuilds these on its own.
-EPLIST_MAX_AGE = 600  # the same time each service's "last activities" answer is reused for
+# 7.5.153 (GitHub issue #22): kept on disk across Kodi restarts until something forces a change: a change made in the add-on or in Kodi's video database
+# (drop_eplists, also written to the floor file so a restart still knows), a settings change (the key), a new add-on version, the end of the list's life
+# (`_eplist_life`: an ended show 14 days; a show still airing until its next air date, at most 7 days; otherwise the day it was built), or a changed
+# "last activities" answer of a watch service (compared by content, `_activity_fp`). A saved list is shown only after that check, so it is never less
+# right than a fresh build. Not in the widget index, so the service never rebuilds these on its own. Expired files are removed once every 24 hours
+# (`run_eplist_cleanup`, cronjob); the cronjob's age-based widget cache cleanup skips `ep_*.json`.
+EPLIST_SAME_DAY_MAX_AGE = 24 * 3600  # no longer life can be given (no next air date known): the day it was built, at most 24 h
+EPLIST_AIRING_MAX_AGE = 7 * 24 * 3600  # a show still airing: until its next air date, but no longer than this
+EPLIST_ENDED_MAX_AGE = 14 * 24 * 3600  # an ended show whose episodes all aired; also the hard ceiling for any saved value
+EPLIST_CLEANUP_FILE = 'eplist_cleanup.dat'  # its modification time = last cleanup run (not .json: the cleanups only touch *.json)
+EPLIST_CLEANUP_EVERY = 24 * 3600
+EPLIST_FLOOR_FILE = 'eplist_floor.dat'  # time of the last drop_eplists / hard reload: no list saved before it is shown, also after a restart (not .json: the cleanups only touch *.json)
 EPLIST_SINCE = 'TMDbHelper.EpList.Since'  # first episode list request of this Kodi session: older files are not used
 EPLIST_DROPPED = 'TMDbHelper.EpList.Dropped'  # no list built before this time is shown (drop_eplists)
 EPLIST_LATEST = 'TMDbHelper.EpList.Latest'  # token of the newest episode list request: an older pre-warm gives up
@@ -735,6 +744,7 @@ def drop_eplists(keep_seasons=False):
     home.setProperty(EPLIST_DROPPED, now)
     if not keep_seasons:
         home.setProperty(SEASONS_DROPPED, now)
+    persist_eplist_floor()  # 7.5.153: a list saved before this moment is not shown after a restart either
 
 
 def stop_window_open():
@@ -821,6 +831,169 @@ def activity_snapshot():
     return [get_property(name) or '' for name in _ACTIVITY_PROPS]
 
 
+# fields of a "last activities" answer that change on every fetch without any data having moved (seen live 2026-12-20: Trakt and Simkl answered
+# identically after a restart; MDBList sent a new server_time, WeTrakr a new journal_visible_until)
+_ACTIVITY_FP_SKIP = ('expiry', 'server_time', 'journal_visible_until')
+
+
+def _fp_clean(obj):
+    if isinstance(obj, dict):
+        return {k: _fp_clean(v) for k, v in obj.items() if k not in _ACTIVITY_FP_SKIP}
+    if isinstance(obj, list):
+        return [_fp_clean(v) for v in obj]
+    return obj
+
+
+def _activity_fp(value):
+    """What a service's "last activities" answer says about the data, without the fields that change on every fetch. '' for no answer."""
+    from json import loads as json_loads, dumps as json_dumps
+    try:
+        return hashlib.md5(json_dumps(_fp_clean(json_loads(value)), sort_keys=True).encode('utf-8')).hexdigest()[:16] if value else ''
+    except Exception:
+        return ''
+
+
+def activity_fps():
+    return [_activity_fp(i) for i in activity_snapshot()]
+
+
+def activities_need_refresh(data):
+    """True when a service this list was built with has no current answer here (a new Kodi session, or the answer expired): the services must be
+    asked again (the same calls a build makes first) before the saved list can be compared with them."""
+    from jurialmunkey.window import get_property
+    for saved, name in zip(data.get('activity_fp') or [], _ACTIVITY_PROPS):
+        if not saved:
+            continue
+        now = get_property(name) or ''
+        if not now or _activity_expired(now):
+            return True
+    return False
+
+
+_ADDON_VERSION = []
+
+
+def _addon_version():
+    if not _ADDON_VERSION:
+        import xbmcaddon
+        _ADDON_VERSION.append(xbmcaddon.Addon().getAddonInfo('version'))
+    return _ADDON_VERSION[0]
+
+
+def _eplist_day():
+    import time
+    return time.strftime('%Y-%m-%d')
+
+
+def _floor_path():
+    return os.path.join(_get_cache_dir(), EPLIST_FLOOR_FILE)
+
+
+def persist_eplist_floor():
+    """Something a saved list shows may have changed: no list saved before now is shown, also after a restart (the Home properties are gone by then)."""
+    import time
+    from json import dumps as json_dumps
+    try:
+        _write_atomic(_floor_path(), json_dumps({'t': time.time()}))
+    except Exception as exc:
+        kodi_log(f'EpList: floor not written: {exc}', 1)
+
+
+def _eplist_floor():
+    from json import loads as json_loads
+    try:
+        with open(_floor_path(), 'r', encoding='utf-8') as f:
+            return float(json_loads(f.read()).get('t') or 0)
+    except Exception:
+        return 0.0
+
+
+def _eplist_stable(cached_items):
+    """True when the list cannot change by a day passing: the show has ended and every item has an air date in the past."""
+    try:
+        today = _eplist_day()
+        for i in cached_items:
+            labels = i.get('infolabels') or {}
+            if labels.get('status') not in ('Ended', 'Canceled'):
+                return False
+            premiered = str(labels.get('premiered') or '')[:10]
+            if not premiered or premiered >= today:
+                return False
+        return bool(cached_items)
+    except Exception:
+        return False
+
+
+def _eplist_next_air(cached_items, day):
+    """The earliest date after `day` (YYYY-MM-DD) when something in the list changes by itself: the next episode of the show (next_aired.original, carried by
+    every item) or an item that has not aired yet. '' when none is known."""
+    found = []
+    try:
+        for i in cached_items:
+            for value in ((i.get('infoproperties') or {}).get('next_aired.original'), (i.get('infolabels') or {}).get('premiered')):
+                value = str(value or '')[:10]
+                if len(value) == 10 and value[4] == '-' and value[7] == '-' and value > day:
+                    found.append(value)
+    except Exception:
+        return ''
+    return min(found) if found else ''
+
+
+def _eplist_life(cached_items, day):
+    """(max age in seconds, last-day-exclusive 'until' date or '') of a list built on `day`."""
+    if _eplist_stable(cached_items):
+        return EPLIST_ENDED_MAX_AGE, ''
+    until = _eplist_next_air(cached_items, day)
+    if until:
+        return EPLIST_AIRING_MAX_AGE, until
+    return EPLIST_SAME_DAY_MAX_AGE, ''
+
+
+def _eplist_day_ok(data, today):
+    """The list built on another day may still be shown when it cannot change by days passing (stable) or its next air date has not come."""
+    if data.get('day') == today or data.get('stable'):
+        return True
+    until = str(data.get('until') or '')
+    return bool(until) and today < until
+
+
+def _eplist_expired(data):
+    """'' while a saved list is within its life, else the reason: version, format (saved by an older version), age or day."""
+    import time
+    if data.get('v') != _addon_version():
+        return 'version'
+    if not isinstance(data.get('activity_fp'), list):
+        return 'format'
+    try:
+        max_age = min(float(data.get('max_age') or EPLIST_SAME_DAY_MAX_AGE), EPLIST_ENDED_MAX_AGE)
+    except (TypeError, ValueError):
+        max_age = EPLIST_SAME_DAY_MAX_AGE
+    if time.time() - (data.get('built') or 0) >= max_age:
+        return 'age'
+    if not _eplist_day_ok(data, _eplist_day()):
+        return 'day'
+    return ''
+
+
+def _eplist_refresh_days(cached_items):
+    """The day counts a list carries (next_aired.days_until_aired, last_aired.days_from_aired) were right on the day it was built: count again from the air date."""
+    from tmdbhelper.lib.addon.tmdate import get_datetime_today
+    import datetime
+    today = get_datetime_today().date()
+    for i in cached_items:
+        props = i.get('infoproperties')
+        if not props:
+            continue
+        for name in ('next_aired', 'last_aired'):
+            try:
+                days = (datetime.date.fromisoformat(str(props.get(f'{name}.original') or '')[:10]) - today).days
+            except ValueError:
+                continue
+            props.pop(f'{name}.days_from_aired', None)
+            props.pop(f'{name}.days_until_aired', None)
+            props[f'{name}.days_from_aired' if days < 0 else f'{name}.days_until_aired'] = str(abs(days))
+
+
 def _activity_expired(value):
     from json import loads as json_loads
     from tmdbhelper.lib.addon.tmdate import get_timestamp
@@ -829,6 +1002,11 @@ def _activity_expired(value):
         return not get_timestamp(data.get('expiry') or 0)
     except Exception:
         return True
+
+
+def _eplist_miss(reason):
+    kodi_log(f'EpList: MISS {reason}', 2)
+    return False
 
 
 def _eplist_valid(data):
@@ -842,36 +1020,60 @@ def _eplist_valid(data):
         if not since or built < since or built <= max(get_hard_invalidated(), _home_float(SEASONS_DROPPED)):
             return False
         return 'stale'
-    if not since or built < since or time.time() - built >= EPLIST_MAX_AGE:
+    if not since:
         return False
+    expired = _eplist_expired(data)  # version, format (saved by an older version), age, day: the list's own life
+    if expired:
+        return _eplist_miss(expired)
+    saved = data.get('activity_fp')
+    now = activity_fps()
+    if len(saved) != len(now):
+        return _eplist_miss('format')
+    for index, (before, after) in enumerate(zip(saved, now)):
+        if before != after:
+            return _eplist_miss(f'activities:{_ACTIVITY_PROPS[index]}')  # a service was asked again since (or is not signed in any more): its data may have moved
+    if built < since:  # saved in an earlier Kodi session: the Home properties of that session are gone, the floor file holds what they held
+        if built <= _eplist_floor():
+            return _eplist_miss('floor')
+        if built <= get_hard_invalidated():
+            return _eplist_miss('user-change')
+        return True  # LastInvalidated is not asked: it is set at every start (a sync of nothing), not by a change of data
     if seasons and built < _home_float(STOP_AT) and _home_float(RELOADED) < _home_float(STOP_AT):
-        return False  # the window ended without a reload: a list from before the video is never shown
+        return _eplist_miss('stop-window')  # the window ended without a reload: a list from before the video is never shown
     # `built` is when the build STARTED, so a change made while it ran also drops it
     dropped = _home_float(SEASONS_DROPPED) if seasons else _home_float(EPLIST_DROPPED)
     if built <= max(get_last_invalidated(), get_hard_invalidated(), dropped):
-        return False
-    saved = data.get('activities') or []
-    now = activity_snapshot()
-    if len(saved) != len(now):
-        return False
-    for before, after, was_expired in zip(saved, now, data.get('activities_expired') or []):
-        if before != after:
-            return False  # a service was asked again since: its data may have moved
-        if after and not was_expired and _activity_expired(after):
-            return False  # a normal build would ask the service now
+        return _eplist_miss('invalidated')
     return True
+
+
+def _read_eplist_raw(paramstring):
+    """The saved list as it is on disk (not checked), else None."""
+    from json import loads as json_loads
+    try:
+        with open(_get_cache_path(eplist_key(paramstring)), 'r', encoding='utf-8') as f:
+            return json_loads(f.read())
+    except Exception:
+        return None
+
+
+def eplist_needs_presync(paramstring):
+    """True when a saved list exists whose services have no current answer here: ask them first (container.get_directory)."""
+    data = _read_eplist_raw(paramstring)
+    return bool(data and data.get('items') and isinstance(data.get('activity_fp'), list) and activities_need_refresh(data))
 
 
 def _read_eplist(paramstring):
     """The saved list if it may be shown, else None."""
-    from json import loads as json_loads
     try:
-        with open(_get_cache_path(eplist_key(paramstring)), 'r', encoding='utf-8') as f:
-            data = json_loads(f.read())
+        data = _read_eplist_raw(paramstring)
+        if not data:
+            return None
         valid = _eplist_valid(data) if data.get('items') else False
         if not valid:
             return None
         data['_stale'] = valid == 'stale'
+        data['_prior'] = (data.get('built') or 0) < _home_float(EPLIST_SINCE)
         return data
     except Exception:
         return None
@@ -881,13 +1083,16 @@ def eplist_fresh(paramstring):
     return _read_eplist(paramstring) is not None
 
 
-def load_eplist_cache(paramstring, handle):
-    """Show the saved episode list. Returns the saved data, or None (nothing was added: build as usual)."""
+def load_eplist_cache(paramstring, handle, validated=None):
+    """Show the saved episode list. Returns the saved data, or None (nothing was added: build as usual).
+    validated: when the list was checked against the services (a list saved in an earlier session carries this as its WatchStamp, not its old build time)."""
     data = _read_eplist(paramstring)
     if data is None:
         return None
     from xbmcplugin import addDirectoryItems, setPluginCategory, setContent, setProperty, addSortMethod, endOfDirectory
     try:
+        if data.get('day') != _eplist_day():
+            _eplist_refresh_days(data['items'])  # built on an earlier day: the 'x days ago / in x days' values are counted again
         kodi_items = _cached_listitems(data, trim=False, path_infolabel=True)  # a full list view, not a skin row: nothing trimmed
     except Exception as exc:
         kodi_log(f'EpList: saved list not usable: {exc}', 1)
@@ -902,14 +1107,15 @@ def load_eplist_cache(paramstring, handle):
     # 7.5.151 (GitHub issue #22): kept by Kodi like any list; a TV show / season list carries its build time (WatchStamp, container._stamp_watched)
     keep = data.get('cache_to_disc', True)
     if data.get('container_content') in ('tvshows', 'seasons') and data.get('built'):
-        setProperty(handle, WATCH_STAMP_PROPERTY, f'{float(data["built"]):.3f}')
+        stamp = validated if (data.get('_prior') and validated) else data['built']  # an old stamp would make every first look after a start refresh once
+        setProperty(handle, WATCH_STAMP_PROPERTY, f'{float(stamp):.3f}')
     endOfDirectory(handle, updateListing=False, cacheToDisc=keep)
     if data.get('_stale'):
         import time
         xbmcgui.Window(10000).setProperty(STALE_SERVED, str(time.time()))
         kodi_log(f'EpList: HIT (stop window, built before the video) {eplist_key(paramstring)} ({len(kodi_items)} items)', 2)
     else:
-        kodi_log(f'EpList: HIT {eplist_key(paramstring)} ({len(kodi_items)} items)', 2)
+        kodi_log(f'EpList: HIT {eplist_key(paramstring)} ({len(kodi_items)} items{", saved in an earlier session" if data.get("_prior") else ""})', 2)
     return data
 
 
@@ -925,9 +1131,11 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
         cached_items = _serialize_items(items)
         if not cached_items:
             return
-        activities = activity_snapshot()
-        if any(old and old != new and not _activity_expired(old) for old, new in zip(before or [], activities)):
-            return  # a service answered anew while the list was built: it may hold the older answer
+        fps = activity_fps()
+        if any(old and _activity_fp(old) != new for old, new in zip(before or [], fps)):
+            return  # a service's data moved while the list was built: it may hold the older answer
+        today = _eplist_day()
+        max_age, until = _eplist_life(cached_items, today)
         data = {
             'items': cached_items,
             'plugin_category': container.plugin_category,
@@ -938,13 +1146,70 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
             'info': (getattr(container, 'params', None) or {}).get('info'),
             'built': built,
             'seasons_total': seasons_total,
-            'activities': activities,
-            'activities_expired': [bool(i) and _activity_expired(i) for i in activities],
+            'activity_fp': fps,
+            'day': today,
+            'v': _addon_version(),
+            'stable': _eplist_stable(cached_items),
+            'max_age': max_age,
+            'until': until,
         }
         _write_atomic(_get_cache_path(eplist_key(paramstring)), json_dumps(data))
         kodi_log(f'EpList: SAVED {eplist_key(paramstring)} ({len(cached_items)} items)', 2)
     except Exception as exc:
         kodi_log(f'EpList: failed to save: {exc}', 1)
+
+
+def cleanup_eplists(abort=None):
+    """Delete the saved season / episode lists whose life is over (`_eplist_expired`), and any that cannot be read. Returns how many were removed.
+    abort: a callable that returns True when Kodi is closing."""
+    from json import loads as json_loads
+    removed = 0
+    try:
+        cache_dir = _get_cache_dir()
+        names = os.listdir(cache_dir)
+    except OSError:
+        return 0
+    for fname in names:
+        if abort and abort():
+            break
+        if not (fname.startswith('ep_') and fname.endswith('.json')):
+            continue
+        path = os.path.join(cache_dir, fname)
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json_loads(f.read())
+            reason = _eplist_expired(data) if isinstance(data, dict) and data.get('items') else 'empty'
+        except Exception:
+            reason = 'unreadable'
+        if not reason:
+            continue
+        try:
+            os.remove(path)
+            removed += 1
+        except OSError:
+            pass
+    if removed:
+        kodi_log(f'EpList: cleanup removed {removed} expired list(s)', 2)
+    return removed
+
+
+def run_eplist_cleanup(abort=None):
+    """Once every EPLIST_CLEANUP_EVERY (the time of the last run is the file's modification time, so it holds across restarts). Returns the number removed, or None when not due."""
+    import time
+    marker = os.path.join(_get_cache_dir(), EPLIST_CLEANUP_FILE)
+    try:
+        if time.time() - os.path.getmtime(marker) < EPLIST_CLEANUP_EVERY:
+            return None
+    except OSError:
+        pass
+    removed = cleanup_eplists(abort)
+    if abort and abort():
+        return removed  # cut short: not marked, so the next start continues
+    try:
+        _write_atomic(marker, str(time.time()))
+    except Exception as exc:
+        kodi_log(f'EpList: cleanup marker not written: {exc}', 1)
+    return removed
 
 
 def open_seasons_paramstring():

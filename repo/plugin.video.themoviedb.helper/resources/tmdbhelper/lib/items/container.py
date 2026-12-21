@@ -558,6 +558,26 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         except Exception:
             pass
 
+    def _eplist_presync(self):
+        """The same calls a build makes first (the watch services' sync threads), so the saved list can be compared with their current answers."""
+        import time
+        started = time.time()
+        try:
+            if self._sync_threads_need_requests() and (get_setting('service_trakt') or get_setting('service_mdblist') or get_setting('service_simkl') or get_setting('service_wetrakr')):
+                from tmdbhelper.lib.addon.thread import preload_requests
+                preload_requests()
+            self.trakt_playdata.pre_sync_start(**self.params)
+            self.mdblist_playdata.pre_sync_start(**self.params)
+            self.simkl_playdata.pre_sync_start(**self.params)
+            self.wetrakr_playdata.pre_sync_start(**self.params)
+            self.trakt_playdata.pre_sync_join()
+            self.mdblist_playdata.pre_sync_join()
+            self.simkl_playdata.pre_sync_join()
+            self.wetrakr_playdata.pre_sync_join()
+            kodi_log(f'EpList: services asked before the saved list is checked ({time.time() - started:.2f} s)', 2)
+        except Exception as exc:
+            kodi_log(f'EpList: services not asked: {exc}', 1)
+
     def _eplist_seasons_total(self):
         try:
             return self.ib.parent_tv['listitem']['infolabels']['season']
@@ -748,9 +768,12 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         eplist = self.is_eplist_cache and not items_only and build_items
         if eplist:
             import time
-            from tmdbhelper.lib.items.widget_cache import note_eplist_request, load_eplist_cache, activity_snapshot
+            from tmdbhelper.lib.items.widget_cache import note_eplist_request, load_eplist_cache, eplist_needs_presync, activity_snapshot
             eplist_token = note_eplist_request(self.paramstring)
-            cached = load_eplist_cache(self.paramstring, self.handle)
+            validated = time.time()
+            if eplist_needs_presync(self.paramstring):
+                self._eplist_presync()  # 7.5.153: a list saved earlier is checked against the services first, which need a current answer
+            cached = load_eplist_cache(self.paramstring, self.handle, validated)
             if cached:
                 if self.params.get('info') == 'episodes':
                     self._prewarm_neighbours(eplist_token, cached.get('seasons_total'))

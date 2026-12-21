@@ -1,3 +1,6 @@
+v7.5.153
+- Changed: the season and episode lists you opened before now stay saved, also after Kodi is restarted, instead of being built again after 10 minutes (for example More Episodes from the info dialog): up to 14 days for a show that has ended, and for a show still airing until its next episode's air date (at most 7 days). A saved list is checked against your watch services before it is shown and is built again when anything changed: a mark, a sync, a setting or a new add-on version. Lists past their time are removed once a day (GitHub #22).
+
 v7.5.152
 - Changed: the Play with list is now ordered with the default player's add-on first (its own players keep their priority order), then every other player alphabetically by name. Players that match one of the item's streaming providers still come first.
 

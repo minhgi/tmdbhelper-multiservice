@@ -163,6 +163,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.153 | Season and episode lists you opened before (for example More Episodes from the info dialog) now stay saved also after Kodi is restarted: up to 14 days for a show that has ended, and until the next episode's air date (at most 7 days) for a show still airing. A saved list is checked against your watch services before it is shown and is built again when anything changed (#22) |
 | 7.5.151 | Leaving Settings no longer reloads the menu (#21); Back to a TV show or season list is quick again and refreshes once if you watched something meanwhile (#22); the "Nothing here yet" pop-up for empty lists is gone (#23) |
 | 7.5.146 - 7.5.150 | The jurialmunkey module is now 0.2.41.1 (request logs mask tokens again and the cache cleanup works); a TMDb ID that is not a number is treated as missing; Trakt calendar times use the right daylight-saving offset; container skins such as Bingie get late artwork and ratings as a fresh item; faster blur and crop images; Kodi library items no longer carry Kodi's file-type icon |
 | 7.5.145 | Fixed: a TV season or show poster with no TMDb art of its own now shows the show's poster instead of staying blank, in calendars and lists (#20) |
