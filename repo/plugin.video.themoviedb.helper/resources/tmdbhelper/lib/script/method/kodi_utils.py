@@ -50,8 +50,9 @@ def reload_widgets(soft=False, invalidate=True, bridge=True):
         if not soft:
             home.setProperty('TMDbHelper.Widgets.HardInvalidated', str(time.time()))
             try:
-                from tmdbhelper.lib.items.widget_cache import persist_eplist_floor
+                from tmdbhelper.lib.items.widget_cache import persist_eplist_floor, persist_search_floor
                 persist_eplist_floor()  # 7.5.153: saved episode lists from before this are not shown after a restart either
+                persist_search_floor()  # 7.5.154: nor are saved search lists
             except Exception:
                 pass
     _reload_bingie_hub_widgets(timestamp)

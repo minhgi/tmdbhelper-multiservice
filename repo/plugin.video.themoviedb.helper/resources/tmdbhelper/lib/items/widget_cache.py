@@ -683,13 +683,13 @@ def seed_needs_warm(paramstring, row):
 # ---- Episode list cache (7.5.115): the season episode lists a user moves between (Bingie's Seasons view, a show's season folders).
 # 7.5.153 (GitHub issue #22): kept on disk across Kodi restarts until something forces a change: a change made in the add-on or in Kodi's video database
 # (drop_eplists, also written to the floor file so a restart still knows), a settings change (the key), a new add-on version, the end of the list's life
-# (`_eplist_life`: an ended show 14 days; a show still airing until its next air date, at most 7 days; otherwise the day it was built), or a changed
+# (`_eplist_life`: an ended show 30 days; a show still airing until its next air date, at most 14 days; otherwise the day it was built), or a changed
 # "last activities" answer of a watch service (compared by content, `_activity_fp`). A saved list is shown only after that check, so it is never less
 # right than a fresh build. Not in the widget index, so the service never rebuilds these on its own. Expired files are removed once every 24 hours
 # (`run_eplist_cleanup`, cronjob); the cronjob's age-based widget cache cleanup skips `ep_*.json`.
 EPLIST_SAME_DAY_MAX_AGE = 24 * 3600  # no longer life can be given (no next air date known): the day it was built, at most 24 h
-EPLIST_AIRING_MAX_AGE = 7 * 24 * 3600  # a show still airing: until its next air date, but no longer than this
-EPLIST_ENDED_MAX_AGE = 14 * 24 * 3600  # an ended show whose episodes all aired; also the hard ceiling for any saved value
+EPLIST_AIRING_MAX_AGE = 14 * 24 * 3600  # a show still airing: until its next air date, but no longer than this
+EPLIST_ENDED_MAX_AGE = 30 * 24 * 3600  # an ended show whose episodes all aired; also the hard ceiling for any saved value
 EPLIST_CLEANUP_FILE = 'eplist_cleanup.dat'  # its modification time = last cleanup run (not .json: the cleanups only touch *.json)
 EPLIST_CLEANUP_EVERY = 24 * 3600
 EPLIST_FLOOR_FILE = 'eplist_floor.dat'  # time of the last drop_eplists / hard reload: no list saved before it is shown, also after a restart (not .json: the cleanups only touch *.json)
@@ -1160,7 +1160,8 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
 
 
 def cleanup_eplists(abort=None):
-    """Delete the saved season / episode lists whose life is over (`_eplist_expired`), and any that cannot be read. Returns how many were removed.
+    """Delete the saved season / episode lists (`ep_*`, `_eplist_expired`) and search lists (`se_*`, `_search_expired`) whose life is over, and any that cannot be read.
+    Returns how many were removed.
     abort: a callable that returns True when Kodi is closing."""
     from json import loads as json_loads
     removed = 0
@@ -1172,13 +1173,14 @@ def cleanup_eplists(abort=None):
     for fname in names:
         if abort and abort():
             break
-        if not (fname.startswith('ep_') and fname.endswith('.json')):
+        if not (fname.endswith('.json') and fname.startswith(('ep_', 'se_'))):
             continue
         path = os.path.join(cache_dir, fname)
         try:
             with open(path, 'r', encoding='utf-8') as f:
                 data = json_loads(f.read())
-            reason = _eplist_expired(data) if isinstance(data, dict) and data.get('items') else 'empty'
+            expired = _search_expired if fname.startswith('se_') else _eplist_expired
+            reason = expired(data) if isinstance(data, dict) and data.get('items') else 'empty'
         except Exception:
             reason = 'unreadable'
         if not reason:
@@ -1189,7 +1191,7 @@ def cleanup_eplists(abort=None):
         except OSError:
             pass
     if removed:
-        kodi_log(f'EpList: cleanup removed {removed} expired list(s)', 2)
+        kodi_log(f'EpList: cleanup removed {removed} expired list(s) (season / episode / search)', 2)
     return removed
 
 
@@ -1270,16 +1272,24 @@ def eplist_neighbours(paramstring, seasons_total=None):
 # (marks, resume bars and context menu already baked in) kept so repeating or backspacing a query skips the TMDb
 # call, the watch-service marks and the menu build entirely. Not in the widget index (cacheable_info excludes
 # 'search'): the warmer never rebuilds these on its own; a stale hit is revalidated inline (container._revalidate_search).
+# 7.5.154: a saved list lives SEARCH_MAX_AGE (30 days), also after a Kodi restart; one that holds a title not released yet lives until that date, at most
+# SEARCH_FUTURE_MAX_AGE. No TMDb lookups decide this (a search result carries no show status). A list built before the last change the user made (the
+# search floor file `search_floor.dat`, written where HardInvalidated is set and so kept across a restart) or by another add-on version is never shown; a list older than SEARCH_FRESH,
+# or one a sync came after, is shown at once and built again in the background (the stale path, as before). Expired files are removed by the
+# daily cleanup (`cleanup_eplists`); the cronjob's 24 h age cleanup skips `se_*.json`.
 SEARCH_FRESH = 600  # a cache this young is served with no revalidation
 SEARCH_LATEST = 'TMDbHelper.Search.Latest'  # token of the newest search request: a revalidation gives up if it is no longer this
 SEARCH_REVALIDATE_WAIT = 1.0
 SEARCH_RECENT = 'TMDbHelper.Search.Recent.'  # + type: JSON list of recent settled queries for that search type
 SEARCH_RECENT_MAX = 3  # kept per search type
-SEARCH_RECENT_AGE = 48 * 3600  # a recent entry older than this is dropped
+SEARCH_RECENT_AGE = 30 * 24 * 3600  # a recent entry older than this is dropped (7.5.154: 30 days, was 48 h; kept across a restart in search_recent.dat)
 SEARCH_RECENT_FILE = 'search_recent.dat'  # NOT .json: the 24h prune in cronjob.py and clear_cache() only match .json
 SEARCH_RECENT_CONFIRM_WAIT = 3.0  # a typed query must stay the latest request this long before it is recorded as settled
 SEARCH_PREDICT_WAIT = 1.5
 SEARCH_PREWARM_AFTER_TYPING = 120  # seconds since the last search request before prewarm may build
+SEARCH_MAX_AGE = 30 * 24 * 3600  # 7.5.154: how long a saved search list is kept (the ceiling for any saved value)
+SEARCH_FUTURE_MAX_AGE = 14 * 24 * 3600  # a list that holds a title not released yet: until its date, but no longer than this
+SEARCH_FLOOR_FILE = 'search_floor.dat'  # time of the last hard reload (HardInvalidated): no search list built before it is shown, also after a restart (not .json: clear_cache and the age cleanup leave it)
 
 
 def search_enabled():
@@ -1528,18 +1538,60 @@ def _query_still_latest(q, wait=0.0):
             return False
 
 
+def persist_search_floor():
+    """Write the time of a hard reload (a change the user made) to disk, so HardInvalidated also holds for the saved search lists after a restart.
+    Not the episode lists' floor: that one also moves on a video stop, a library note and a sync, which would end every saved search list too often."""
+    import time
+    from json import dumps as json_dumps
+    try:
+        _write_atomic(os.path.join(_get_cache_dir(), SEARCH_FLOOR_FILE), json_dumps({'t': time.time()}))
+    except Exception as exc:
+        kodi_log(f'SearchCache: floor not written: {exc}', 1)
+
+
+def _search_floor():
+    from json import loads as json_loads
+    try:
+        with open(os.path.join(_get_cache_dir(), SEARCH_FLOOR_FILE), 'r', encoding='utf-8') as f:
+            return float(json_loads(f.read()).get('t') or 0)
+    except Exception:
+        return 0.0
+
+
+def _search_life(cached_items, day):
+    """(max age in seconds, 'until' date or '') of a search list built on `day`: a title not released yet (a date after `day` in the list) ends it early."""
+    until = _eplist_next_air(cached_items, day)
+    return (SEARCH_FUTURE_MAX_AGE, until) if until else (SEARCH_MAX_AGE, '')
+
+
+def _search_expired(data):
+    """'' while a saved search list is within its life, else the reason: version, age or day (a title in it reached its release date)."""
+    import time
+    if data.get('v') != _addon_version():
+        return 'version'
+    try:
+        max_age = min(float(data.get('max_age') or SEARCH_MAX_AGE), SEARCH_MAX_AGE)
+    except (TypeError, ValueError):
+        max_age = SEARCH_MAX_AGE
+    if time.time() - (data.get('built') or 0) >= max_age:
+        return 'age'
+    until = str(data.get('until') or '')
+    if until and _eplist_day() >= until:
+        return 'day'
+    return ''
+
+
 def _search_state(data):
     """'fresh' (serve), 'stale' (serve now; the caller revalidates) or None (miss). `built` is the build START time."""
     import time
     built = data.get('built') or 0
-    if built <= get_hard_invalidated():  # a change the user made: never served stale
+    if _search_expired(data):
         return None
-    age = time.time() - built
-    if built > get_last_invalidated() and age < SEARCH_FRESH:
+    if built <= get_hard_invalidated() or built <= _search_floor():  # a change the user made (the search floor file holds it across a restart): never served
+        return None
+    if built > get_last_invalidated() and time.time() - built < SEARCH_FRESH:
         return 'fresh'
-    if age < SWR_MAX_AGE:
-        return 'stale'
-    return None
+    return 'stale'
 
 
 def load_search_cache(paramstring, handle):
@@ -1583,12 +1635,16 @@ def save_search_cache(paramstring, items, built, container, origin=None):
         cached_items = _serialize_items(items)
         if not cached_items:
             return
+        max_age, until = _search_life(cached_items, _eplist_day())
         data = {
             'items': cached_items,
             'plugin_category': container.plugin_category,
             'container_content': container.container_content,
             'params': container.property_params,
             'built': built,
+            'v': _addon_version(),
+            'max_age': max_age,
+            'until': until,
         }
         if origin:
             data['origin'] = origin

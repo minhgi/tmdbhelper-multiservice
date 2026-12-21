@@ -47,7 +47,7 @@ class CronJobMonitor(SafeThread):
             self._do_check_widget_freshness,  # after the reset above: it reads Trakt's activities fresh and leaves them for the next sync
             self._do_trakt_token_refresh_check,
             self._do_wetrakr_renew_check,
-            self._do_cleanup_widget_cache,   # Item 5: delete widget_cache/*.json older than 24h (not the saved season / episode lists: ep_*.json)
+            self._do_cleanup_widget_cache,   # Item 5: delete widget_cache/*.json older than 24h (not the saved season / episode / search lists: ep_*.json, se_*.json)
             self._do_cleanup_eplists,        # 7.5.153: once every 24 h, delete the saved season / episode lists whose life is over
             self._do_cleanup_image_cache,    # Item 4: prune blur_v2/crop_v2/desaturate_v2 dirs
             self._do_cleanup_simplecache,    # cache databases whose cleanup a list build left for the service (files/scache.py)
@@ -145,7 +145,7 @@ class CronJobMonitor(SafeThread):
             for fname in os.listdir(cache_dir):
                 if self.update_monitor.abortRequested():
                     return
-                if not fname.endswith('.json') or fname.startswith('ep_'):  # ep_*.json: their own life and cleanup (widget_cache.cleanup_eplists)
+                if not fname.endswith('.json') or fname.startswith(('ep_', 'se_')):  # ep_* season / episode lists, se_* search lists: their own life and cleanup (widget_cache.cleanup_eplists)
                     continue
                 fpath = os.path.join(cache_dir, fname)
                 try:
@@ -161,8 +161,8 @@ class CronJobMonitor(SafeThread):
             pass
 
     def _do_cleanup_eplists(self):
-        """Once every 24 hours: delete the saved season / episode lists that are past their life (an ended show 14 days, a show still airing until its
-        next air date or 7 days, an older add-on version). The poll runs every few minutes; the due time is kept in a file, so it holds across restarts."""
+        """Once every 24 hours: delete the saved season / episode lists that are past their life (an ended show 30 days, a show still airing until its
+        next air date or 14 days, an older add-on version) and the saved search lists (30 days; a title not released yet: until its date, at most 14 days). The poll runs every few minutes; the due time is kept in a file, so it holds across restarts."""
         from tmdbhelper.lib.items.widget_cache import run_eplist_cleanup
         run_eplist_cleanup(abort=self.update_monitor.abortRequested)
 

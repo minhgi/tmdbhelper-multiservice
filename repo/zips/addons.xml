@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.153" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.154" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -30,6 +30,9 @@
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.154
+- Changed: the season and episode lists you opened before now stay saved for up to 30 days for a show that has ended, and for a show still airing until its next episode's air date (at most 14 days); before it was 14 and 7 days. The search-as-you-type results you opened before now stay saved for up to 30 days, also after Kodi is restarted (before: a few hours, and gone after 24 hours). The keywords you searched for are remembered for 30 days as well, also after a restart. A search list with a title that is not released yet is kept until that title's date, at most 14 days. A saved list is shown at once and built again in the background when something changed since it was saved. Lists past their time are removed once a day.
+
 v7.5.153
 - Changed: the season and episode lists you opened before now stay saved, also after Kodi is restarted, instead of being built again after 10 minutes (for example More Episodes from the info dialog): up to 14 days for a show that has ended, and for a show still airing until its next episode's air date (at most 7 days). A saved list is checked against your watch services before it is shown and is built again when anything changed: a mark, a sync, a setting or a new add-on version. Lists past their time are removed once a day (GitHub #22).
 
