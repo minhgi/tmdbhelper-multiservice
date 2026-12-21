@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.154 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.157 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -31,7 +31,7 @@ This fork replaces the stock add-on (same add-on id, `plugin.video.themoviedb.he
 
 **Manual install:** download `repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-<version>.zip` and use **Install from zip file**. Install `script.module.jurialmunkey` and `script.module.infotagger` the same way from `repo/zips/` if they are missing.
 
-**Guides:** [`TMDb_Helper_7.5.151_Install_Instructions.md`](TMDb_Helper_7.5.151_Install_Instructions.md) (full step-by-step install, players, accounts) and [`TMDb_Helper_7.5.151_User_Guide.md`](TMDb_Helper_7.5.151_User_Guide.md) (menus, calendars, players, sync, settings; also as [`.docx`](TMDb_Helper_7.5.150_User_Guide.docx)).
+**Guides:** [`TMDb_Helper_7.5.157_Install_Instructions.md`](TMDb_Helper_7.5.157_Install_Instructions.md) (full step-by-step install, players, accounts) and [`TMDb_Helper_7.5.157_User_Guide.md`](TMDb_Helper_7.5.157_User_Guide.md) (menus, calendars, players, sync, settings; also as [`.docx`](TMDb_Helper_7.5.150_User_Guide.docx)).
 
 The full per-version list of changes is in [`changelog.txt`](repo/plugin.video.themoviedb.helper/changelog.txt); Kodi also shows it on the add-on information screen and under **Tools → Changelog**.
 
@@ -110,6 +110,8 @@ The Trakt, MDBList and Simkl menus each have:
 - Shows a progress notification while it runs (follows the sync-notification setting; not shown during playback)
 - **Playback from other add-ons (optional, off by default):** Settings → Accounts → Playback started by other add-ons sends movies and episodes played by add-ons such as Elementum or Seren to MDBList and Simkl (and to Trakt with Include Trakt); a service the playing add-on reports itself is skipped
 
+- **Also kept in step (optional, Log only by default):** ratings, Dropped and On Hold, favorites (Trakt and WeTrakr), custom lists with the same name, resume points into Trakt, and Reset resume position; only changes made after the first run are copied
+
 WeTrakr has its own sync settings (watched marks, watchlist and collection, resume points, ratings, menu actions).
 
 | Action | Trakt↔MDBList | Trakt↔Simkl | MDBList↔Simkl |
@@ -130,7 +132,7 @@ WeTrakr has its own sync settings (watched marks, watchlist and collection, resu
 
 ### Daily Request Limits
 - One notice with the time a limited service works again, and nothing is sent to it while it is paused
-- *Save changes while a service is paused* (off by default) keeps changes on this device and sends them later
+- *Save changes while a service is paused* (on by default since 7.5.157) keeps changes on this device and sends them later
 
 ### Other Enhancements
 - **Fast awards lookup:** awards data stored in SQLite for fast, low-memory lookups
@@ -163,6 +165,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.155 - 7.5.157 | Cross-Service Sync can also copy ratings, Dropped and On Hold, favorites (Trakt and WeTrakr), custom lists with the same name, resume points into Trakt and Reset resume position (each its own setting, Log only by default); Save changes while a service is paused is now on by default |
 | 7.5.153 - 7.5.154 | Season and episode lists you opened before (for example More Episodes from the info dialog) now stay saved also after Kodi is restarted: up to 30 days for a show that has ended, and until the next episode's air date (at most 14 days) for a show still airing. A saved list is checked against your watch services before it is shown and is built again when anything changed (#22). Search-as-you-type results and the keywords you searched for are kept up to 30 days too, also after a restart |
 | 7.5.151 | Leaving Settings no longer reloads the menu (#21); Back to a TV show or season list is quick again and refreshes once if you watched something meanwhile (#22); the "Nothing here yet" pop-up for empty lists is gone (#23) |
 | 7.5.146 - 7.5.150 | The jurialmunkey module is now 0.2.41.1 (request logs mask tokens again and the cache cleanup works); a TMDb ID that is not a number is treated as missing; Trakt calendar times use the right daylight-saving offset; container skins such as Bingie get late artwork and ratings as a fresh item; faster blur and crop images; Kodi library items no longer carry Kodi's file-type icon |

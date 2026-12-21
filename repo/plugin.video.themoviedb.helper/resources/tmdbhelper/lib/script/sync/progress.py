@@ -37,6 +37,14 @@ class ItemProgress(ItemSync, ItemProgressAttributes):
             return
         return self
 
+    def sync(self):
+        if self.is_successful_sync:
+            from tmdbhelper.lib.monitor import resume_cleared
+            resume_cleared.note(self.tmdb_type, self.tmdb_id, self.season, self.episode)
+            from tmdbhelper.lib.script.sync.cross_sync import mirror_clear_progress
+            mirror_clear_progress('trakt', self.tmdb_type, self.tmdb_id, self.season, self.episode)
+        super().sync()
+
     def get_sync_response(self):
         """ Called after user selects choice """
         with BusyDialog():

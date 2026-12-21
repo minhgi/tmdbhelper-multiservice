@@ -699,6 +699,11 @@ class ItemMDbListClearProgress(ItemMDbListSyncBase):
 
     def sync(self):
         _ = self.sync_response
+        if self.is_successful_sync:
+            from tmdbhelper.lib.monitor import resume_cleared
+            resume_cleared.note(self.tmdb_type, self.tmdb_id, self.season, self.episode)
+            from tmdbhelper.lib.script.sync.cross_sync import mirror_clear_progress
+            mirror_clear_progress('mdblist', self.tmdb_type, self.tmdb_id, self.season, self.episode)
         self.update_progress_in_db()
         self.display_dialog()
         self.refresh_containers()

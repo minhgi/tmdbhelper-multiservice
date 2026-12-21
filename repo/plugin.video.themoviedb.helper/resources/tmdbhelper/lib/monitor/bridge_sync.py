@@ -63,6 +63,8 @@ import re
 import threading
 
 from tmdbhelper.lib.addon.logger import kodi_log
+from tmdbhelper.lib.monitor import resume_cleared
+from tmdbhelper.lib.monitor.bridge_extra import BridgeExtra
 from tmdbhelper.lib.addon.plugin import ADDONDATA, get_current_setting as get_setting
 
 _LAST_RUN_PROP = 'TMDbHelper.BridgeSync.LastRun'
@@ -255,7 +257,7 @@ def run_due():
     return (time.time() - last) >= (minutes * 60)
 
 
-class BridgeSync:
+class BridgeSync(BridgeExtra):
 
     def __init__(self, trakt_api, mdblist_api, simkl_api=None, wetrakr_api=None):
         self.trakt = trakt_api
@@ -295,6 +297,7 @@ class BridgeSync:
         self._anime_keys = set()   # Simkl anime episodes taken into this run's Simkl view (mode 2): only ever sources, never removal sources or Simkl targets
         self._run_started = ''     # UTC ISO time this run started
         self._removed = {}         # {service: items the bridge removed this run}, for the finishing notification
+        self._wrote = set()        # other writes this run ('resume', 'wetrakr', ...), with _pushed / _removed: what the widgets refresh for
         self._trakt_progress_failed = False   # set by _trakt_progress_rows / _sync_progress; read by _mirror_resume
         self._trakt_authorized = None         # Trakt's authorization, read once per run (see _trakt_ok)
 
@@ -362,6 +365,41 @@ class BridgeSync:
         from jurialmunkey.window import get_property
         get_property(_LAST_RUN_PROP, set_property=str(time.time()))
 
+    def _refresh_after_writes(self):
+        """After a run that wrote something: the saved copies of the written services are re-checked and widget rows are rebuilt.
+        A soft reload, so it does not ask for another bridge run. A quiet run changes nothing."""
+        written = {k for d in (self._pushed, self._removed) for k, v in d.items() if v} | self._wrote
+        if not written:
+            return
+        try:
+            import xbmc
+            if xbmc.Monitor().abortRequested():
+                return
+            if 'resume' in written:
+                written |= {'mdblist', 'simkl'}
+            for target in sorted(written):
+                try:
+                    if target == 'trakt' and self._trakt_ok:
+                        self.trakt.trakt_syncdata.reset_lastactivities()
+                    elif target == 'mdblist' and self._mdb_ok:
+                        self.mdb.mdblist_syncdata.reset_lastactivities()
+                    elif target == 'simkl' and self._simkl_ok:
+                        self.simkl.simkl_syncdata.reset_lastactivities()
+                    elif target == 'wetrakr' and self._wetrakr_ok:
+                        self._wetrakr_client().wetrakr_syncdata.reset_lastactivities()
+                except Exception as exc:
+                    kodi_log(f'BridgeSync: {target} saved copy not reset - {type(exc).__name__}', 1)
+            if self._video_playing():
+                # no reload under a playing video (the stop reloads anyway): rows asked for from now on are rebuilt
+                import time
+                import xbmcgui
+                xbmcgui.Window(10000).setProperty('TMDbHelper.Widgets.LastInvalidated', str(time.time()))
+                return
+            from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
+            reload_widgets(soft=True)
+        except Exception as exc:
+            kodi_log(f'BridgeSync: widgets not refreshed - {type(exc).__name__}', 1)
+
     # ── Entry point ────────────────────────────────────────────────────────────
 
     def run(self, force=False):
@@ -393,6 +431,9 @@ class BridgeSync:
         self._simkl_prepared = False
         self._pushed = {}
         self._removed = {}
+        self._wrote = set()
+        self._extra_seen = {}
+        self._mdb_playback_raw = self._simkl_playback_raw = None
         self._tstamps = {}
         self._run_started = self._utc_now()
         self._paused_total = 0
@@ -406,7 +447,8 @@ class BridgeSync:
             kodi_log('BridgeSync: starting reconciliation', 1)
             steps = ((self._sync_watched_movies, 'Watched movies'), (self._sync_watched_episodes, 'Watched episodes'),
                      (self._sync_watchlist, 'Watchlist'), (self._sync_collection, 'Collection'),
-                     (self._sync_progress, 'Resume points'))
+                     (self._sync_ratings, 'Ratings'), (self._sync_status, 'Dropped and on hold'), (self._sync_favorites, 'Favorites'),
+                     (self._sync_userlists, 'Custom lists'), (self._sync_progress, 'Resume points'), (self._sync_resume_trakt, 'Resume points to Trakt'))
             for n, (fn, label) in enumerate(steps):
                 if n:   # only between two steps: each step reads and writes on its own, so nothing it read goes stale
                     ui = self._pause_if_busy(ui, label)
@@ -418,6 +460,7 @@ class BridgeSync:
             self._simkl_finish()
             self._finish_run()
             self._mark_done()
+            self._refresh_after_writes()
             kodi_log('BridgeSync: reconciliation complete', 1)
             self._ui_close(ui)
             ui = None
@@ -720,13 +763,18 @@ class BridgeSync:
                 kodi_log(f'BridgeSync: Simkl {path.split("?")[0]} read failed - skipping Simkl this cycle', 1)
                 return None
             reads[name] = data or {}
-        views = {'movies': {}, 'shows': {}, 'anime': [], 'ep_yes': {}, 'ep_real': {}, 'anime_eps': {}, 'anime_status': {}, 'anime_synth': {}, 'added': {}}
+        views = {'ratings': {}, 'movies': {}, 'shows': {}, 'anime': [], 'ep_yes': {}, 'ep_real': {}, 'anime_eps': {}, 'anime_status': {}, 'anime_synth': {}, 'added': {}}
         for bucket, name, kind in (('movies', 'movies', 'movie'), ('shows', 'yes', 'show'), ('anime', 'anime', None)):
             for item in reads[name].get(bucket) or []:
                 media = item.get('show') or item.get('movie') or item
                 tmdb_id, at = (media.get('ids') or {}).get('tmdb'), item.get('added_to_watchlist_at')
                 if tmdb_id and isinstance(at, str) and item.get('status') == 'plantowatch':
                     views['added'][f'{kind or ("movie" if item.get("anime_type") == "movie" or "movie" in item else "show")}:{tmdb_id}'] = at
+        for bucket, name, media_key, kind in (('movies', 'movies', 'movie', 'movie'), ('shows', 'yes', 'show', 'show')):   # not anime: several entries share one TMDb show
+            for item in reads[name].get(bucket) or []:
+                tmdb_id = ((item.get(media_key) or {}).get('ids') or {}).get('tmdb')
+                if tmdb_id and item.get('user_rating'):
+                    views['ratings'][f'{kind}:{tmdb_id}'] = [item.get('user_rating'), item.get('user_rated_at')]
         for item in reads['movies'].get('movies') or []:
             tmdb_id = ((item.get('movie') or {}).get('ids') or {}).get('tmdb')
             if tmdb_id:
@@ -1074,7 +1122,7 @@ class BridgeSync:
             return
         saved = self._meta.get('simkl')
         self._simkl_prev_real = set((saved or {}).get('ep_real') or ())
-        if saved and self._meta.get('simkl_activity') == stamp and 'anime_eps' in saved and 'anime_status' in saved and 'anime_synth' in saved:   # views saved before 7.0.52 lack the bulk-marked anime rows
+        if saved and self._meta.get('simkl_activity') == stamp and 'anime_eps' in saved and 'anime_status' in saved and 'anime_synth' in saved and 'ratings' in saved:   # views saved before 7.0.52 lack the bulk-marked anime rows
             self._simkl = saved
             return
         views = self._simkl_load()
@@ -3508,6 +3556,7 @@ class BridgeSync:
 
     def _mirror_confirm(self, key):
         """Called after a post answered: remember that this point was mirrored just now (only for a point _mirror_resume chose this run)."""
+        self._wrote.add('resume')
         if key in getattr(self, '_mirror_chosen', ()):
             import time
             self._meta.setdefault('resume_mirrored', {})[key] = time.time()
@@ -3566,9 +3615,13 @@ class BridgeSync:
             except (ValueError, OverflowError):
                 return now
 
+        cleared = resume_cleared.load()
+
         def due(point, have, key_str):
             progress, at = point
             if not (low <= progress <= high):
+                return False
+            if resume_cleared.is_cleared(cleared, key_str, at):
                 return False
             if have is None:
                 # The other service holds nothing. If this item was mirrored before, a point that is only the copy that arrived (stamped
@@ -3735,6 +3788,7 @@ class BridgeSync:
                 done[key] = point['at']
                 landed += 1
         if landed:
+            self._wrote.add('wetrakr')
             kodi_log(f'BridgeSync →WeTrakr: {landed} resume point(s)', 1)
         if landed < len(batch):
             kodi_log(f'BridgeSync: {len(batch) - landed} Trakt resume point(s) not taken by WeTrakr (already watched there, being played, '
@@ -3760,7 +3814,7 @@ class BridgeSync:
             # Trakt would be sent on again (and revive the item In Progress on the other services): bring it up to date first
             if not (self._trakt_refresh('movie', ('playback_progress',)) and self._trakt_refresh('show', ('playback_progress',))):
                 return
-            movie_rows, ep_rows = self._trakt_progress_rows()
+            movie_rows, ep_rows = self._resume_originals(*self._trakt_progress_rows())
         # Every point Trakt holds belongs to the Trakt pass; the resume mirror (MDBList <-> Simkl) leaves those alone (read before the filter below)
         trakt_movies = {int(r[0]) for r in movie_rows}
         trakt_eps = {(int(r[0]), int(r[2]), int(r[3])) for r in ep_rows}
@@ -3773,6 +3827,10 @@ class BridgeSync:
         if total != len(movie_rows) + len(ep_rows):
             kodi_log(f'BridgeSync: {total - len(movie_rows) - len(ep_rows)} Trakt resume point(s) not sent - the item was watched '
                      f'on MDBList or Simkl after Trakt saved it', 1)
+        cleared = resume_cleared.load()
+        if cleared:
+            movie_rows = [r for r in movie_rows if not resume_cleared.is_cleared(cleared, f'm:{int(r[0])}', r[2])]
+            ep_rows = [r for r in ep_rows if not resume_cleared.is_cleared(cleared, f'e:{int(r[0])}:{int(r[2])}:{int(r[3])}', r[4])]
 
         if wetrakr:
             try:

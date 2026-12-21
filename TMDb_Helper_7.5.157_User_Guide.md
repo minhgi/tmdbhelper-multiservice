@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.151 — Complete Features & Functions Guide
+# TMDb Helper 7.5.157 — Complete Features & Functions Guide
 
-**Version:** 7.5.151 (Enhanced Fork — Personal Build)
+**Version:** 7.5.157 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,7 +46,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.151_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.5.157_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.151. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.157. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -504,6 +504,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **Cache cleanup left for the background service (7.5.130).** The add-on's cache databases clean themselves every few hours. That cleanup no longer runs inside the list you are opening: it is left for the background service, which does it a few minutes later when Kodi is idle. This removes a delay of 10 to 15 seconds seen on a Shield on the first list opened after a long video, for example the season list you land on when you press Back after watching.
 - **The MDBList sign-in renews itself (7.5.114).** A sign-in made in TMDb Helper is renewed a few days before it expires, and when MDBList refuses it. Authorize once more to start this. Logging out no longer revokes a sign-in that Account Manager shares with other add-ons.
 - **Quick Back to TV lists, Settings exit, no empty-list pop-up (7.5.151).** Kodi keeps a TV show or season list that was slow to build, so Back shows it at once; if something was watched or marked after the page was built, it refreshes once when you come back, so the episodes-left numbers stay right. A season list the add-on answers from its own cache is built quickly, so Kodi does not keep it and Back still runs the add-on once. The *Nothing here yet* pop-up for an empty list is gone (the row on an empty account list stays, and a pop-up that names a paused service stays). Leaving Settings from the main menu no longer reloads the menu.
+- **Cross-Service Sync keeps more in step (7.5.155–7.5.157).** The background sync can now also copy ratings, Dropped and On Hold, favorites (Trakt and WeTrakr), your own custom lists that share a name, and resume points into Trakt, and it can carry Reset resume position to the other services. Each has its own setting, Log only by default, and only changes made after the first run are copied. Save changes while a service is paused is now On by default.
 
 ## 3. First-Time Setup
 
@@ -856,7 +857,7 @@ MDBList, Simkl and WeTrakr limit how many requests can be made in a day. When on
 
 **Save changes while a service is paused**
 
-This setting is Off by default. Find it in the add-on settings under Other, in the Notifications group. When it is On, changes for MDBList, Simkl and WeTrakr made during a pause are kept on this device and sent once the service answers again. Trakt changes are not saved.
+This setting is On by default since 7.5.157 (a setting you changed yourself stays as you set it). Find it in the add-on settings under Other, in the Notifications group. When it is On, changes for MDBList, Simkl and WeTrakr made during a pause are kept on this device and sent once the service answers again. Trakt changes are not saved.
 
 **What is saved**
 
@@ -918,7 +919,7 @@ A full reconciliation (Trakt, MDBList, Simkl and, since 7.5.30, WeTrakr) that ca
 |---|:---:|:---:|:---:|
 | Watched / Unwatched | ✅ | ✅ | ✅ |
 | Watchlist | ✅ | ✅ | ✅ |
-| Rating | ✅ (on-action only) | ✅ on-action; into Simkl only with *Simkl ratings* On (Log only by default) | ✅ on-action; into Simkl only with *Simkl ratings* On (Log only by default) |
+| Rating | ✅ on-action; in the background with *Sync ratings in the background* On | ✅ on-action; into Simkl only with *Simkl ratings* On (Log only by default) | ✅ on-action; into Simkl only with *Simkl ratings* On (Log only by default) |
 | Collection | ✅ | — | — |
 | Progress (resume) | Trakt→MDBList | Trakt→Simkl | both ways, for points Trakt does not hold (Log only by default) |
 
@@ -931,6 +932,17 @@ A full reconciliation (Trakt, MDBList, Simkl and, since 7.5.30, WeTrakr) that ca
 | Progress (resume) | Trakt → WeTrakr only; off by default |
 
 Use **Tools → Sync Tools → Force a sync** to run it now. **Clear last sync time** forgets when each service was last synced but keeps the "data is complete" markers, so the next sync only re-checks. **Rebuild Database** removes all synced data and rebuilds it from scratch. Before 7.0.19, Force a sync stopped at 60% and marked Trakt as failed, because Trakt now answers its watched-episodes list without the show each episode belongs to; that step is now skipped (episodes are stored by the show sync) and the rest of the Trakt sync runs.
+
+### More things kept in step (7.5.155)
+
+Six settings under Settings → Accounts → Cross-service sync, each Off, Log only (the default) or On. Each first run only records what the services already hold, so differences that exist today stay as they are.
+
+- **Sync ratings in the background.** Ratings given, changed or removed on a website or in an app are copied to the others, the newest winning. Simkl gets a rating only as the Simkl ratings setting allows.
+- **Sync Dropped and On Hold.** Dropped on all services, On Hold on Simkl and WeTrakr (shows only). A title is never removed from any history.
+- **Sync favorites (Trakt and WeTrakr).** MDBList and Simkl have no favorites here.
+- **Sync custom lists with the same name.** For your own lists with the same name on two or more of Trakt, MDBList and WeTrakr. A list is never created, renamed or deleted, and Simkl has no custom lists.
+- **Send resume points to Trakt.** Points made on MDBList, Simkl or WeTrakr, between 5 and 75 percent, for unwatched titles only. Trakt does not say that it keeps a point sent this way, so try Log only first.
+- **Copy cleared resume points.** Reset resume position in Kodi removes the point from the other services too. A point cleared on a website is not copied.
 
 ### Removals and resume points (7.0.31–7.0.32)
 

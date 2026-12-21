@@ -833,13 +833,13 @@ def mirror_rating_to_simkl(tmdb_type, tmdb_id, season, episode, rating):
     try:
         mode = _simkl_ratings_mode()
         if not mode or rating is None or tmdb_type not in ('movie', 'tv') or season is not None or episode is not None:
-            return
+            return 'skip'
         rating = int(rating)
         if not 0 <= rating <= 10:
-            return
+            return 'skip'
         simkl = _simkl_api()
         if not _simkl_is_authorized(simkl):
-            return
+            return 'skip'
         label = _rating_label(tmdb_type, tmdb_id, None, None)
         what = f'rating {rating}' if rating else 'rating removal'
         key = 'movies' if tmdb_type == 'movie' else 'shows'
@@ -847,14 +847,14 @@ def mirror_rating_to_simkl(tmdb_type, tmdb_id, season, episode, rating):
         if rating:
             if not _simkl_may_hold(simkl, tmdb_type, tmdb_id):
                 kodi_log(f'cross_sync (Simkl ratings): {what} for {label} not sent - the saved Simkl data does not have it as a watched movie or a library show', 1)
-                return
+                return 'skip'
             simkl_id, listed = _simkl_listing(simkl, tmdb_type, tmdb_id)
             if simkl_id is None:
                 kodi_log(f'cross_sync (Simkl ratings): {what} for {label} not sent - Simkl could not be asked what list it is on', 1)
-                return
+                return 'fail'
             if not (listed == 'completed' if tmdb_type == 'movie' else listed in _SIMKL_LISTS):
                 kodi_log(f'cross_sync (Simkl ratings): {what} for {label} not sent - Simkl list: {listed or "none"} (a rating would change it)', 1)
-                return
+                return 'skip'
             payload = {key: [{'ids': {'simkl': simkl_id}, 'rating': rating}]}
             path = ('sync', 'ratings')
         else:
@@ -864,11 +864,11 @@ def mirror_rating_to_simkl(tmdb_type, tmdb_id, season, episode, rating):
         if mode == 1:
             where = f' (Simkl list: {listed})' if listed else ''
             kodi_log(f'cross_sync (Simkl ratings, log only): On would send {what} for {label} to Simkl{where}', 1)
-            return
+            return 'skip'
         response = _simkl_post(simkl, payload, *path)
         if response is None or _simkl_not_found(response):
             kodi_log(f'cross_sync: Simkl did not take the {what} for {label}', 2)
-            return
+            return 'fail'
         if rating:
             try:
                 now = response.json()['added']['statuses'][0]['response']['status']
@@ -878,8 +878,89 @@ def mirror_rating_to_simkl(tmdb_type, tmdb_id, season, episode, rating):
                 kodi_log(f'cross_sync: Simkl moved {label} from {listed} to {now} when it took the rating', 2)
         kodi_log(f'cross_sync (Simkl ratings): sent {what} for {label} to Simkl', 1)
         _update_simkl_rating_db(simkl, tmdb_type, tmdb_id, rating)
+        return 'ok'
     except Exception as exc:
         kodi_log(f'cross_sync mirror_rating_to_simkl error: {type(exc).__name__}: {exc}', 2)
+
+
+# ── Clearing a resume point ──
+
+def _resume_clear_mode():
+    """cross_sync_resume_clear: 0 off, 1 log only, 2 on. Only while the sync is on."""
+    from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
+    if not get_setting('cross_sync_services'):
+        return 0
+    try:
+        mode = int(get_setting('cross_sync_resume_clear', 'int'))
+    except Exception:
+        return 1
+    return mode if 0 <= mode <= 2 else 1
+
+
+def _clear_trakt_resume(tmdb_type, tmdb_id, season, episode):
+    trakt = _trakt_api()
+    if not _trakt_is_authorized(trakt):
+        return
+    kind = 'movies' if tmdb_type == 'movie' else 'episodes'
+    rows = trakt.get_response_json('sync', 'playback', kind, limit=250)
+    for row in rows if isinstance(rows, list) else ():
+        media = row.get('movie') if tmdb_type == 'movie' else row.get('show')
+        if str(((media or {}).get('ids') or {}).get('tmdb')) != str(tmdb_id):
+            continue
+        ep = row.get('episode') or {}
+        if tmdb_type != 'movie' and (str(ep.get('season')), str(ep.get('number'))) != (str(season), str(episode)):
+            continue
+        trakt.delete_response('sync', 'playback', row.get('id'))
+    trakt.trakt_syncdata.reset_lastactivities()
+
+
+def _clear_wetrakr_resume(tmdb_type, tmdb_id, season, episode):
+    """DELETE /scrobble/playing also cancels a title being played, so it is sent only when the title has a paused row."""
+    from tmdbhelper.lib.monitor.bridge_sync import _wetrakr_setting_mode
+    api = _wetrakr_client() if _wetrakr_setting_mode() == 2 else None
+    if not api:
+        return
+    target = 'movies' if tmdb_type == 'movie' else 'episodes'
+    ok, rows = api.get_list(f'/sync/tracking/playing/{target}')
+    for row in rows if ok else ():
+        ids = row.get('ids' if tmdb_type == 'movie' else 'show_ids') or {}
+        if str(ids.get('tmdb')) != str(tmdb_id) or row.get('status') != 'paused':
+            continue
+        if tmdb_type != 'movie' and (str(row.get('season_number')), str(row.get('number'))) != (str(season), str(episode)):
+            continue
+        body = {'movie': {'ids': {'tmdb': int(tmdb_id)}}} if tmdb_type == 'movie' else {
+            'show': {'ids': {'tmdb': int(tmdb_id)}}, 'episode': {'season': int(season), 'number': int(episode)}}
+        api.user_request('DELETE', '/scrobble/playing', body=body)
+        api.wetrakr_syncdata.reset_lastactivities()
+        return
+
+
+@_drops_episode_lists
+def mirror_clear_progress(source, tmdb_type, tmdb_id, season=None, episode=None):
+    """Reset resume position used in Kodi on `source`: the same point goes from the other services. Never an Item* sync() (no echo)."""
+    mode = _resume_clear_mode()
+    if not mode or tmdb_type not in ('movie', 'tv') or (tmdb_type == 'tv' and (season is None or episode is None)):
+        return
+    if tmdb_type == 'movie':
+        season = episode = None
+    from tmdbhelper.lib.script.sync import mdblist_sync, simkl_sync
+    targets = {
+        'trakt': lambda: _clear_trakt_resume(tmdb_type, tmdb_id, season, episode),
+        'mdblist': lambda: _can_mirror_to_mdblist() and mdblist_sync.clear_resume_point(tmdb_type, tmdb_id, season, episode),
+        'simkl': lambda: _can_mirror_to_simkl() and simkl_sync.clear_resume_point(tmdb_type, tmdb_id, season, episode),
+        'wetrakr': lambda: _clear_wetrakr_resume(tmdb_type, tmdb_id, season, episode),
+    }
+    if not _can_mirror_to_trakt():
+        del targets['trakt']
+    targets.pop(source, None)
+    if mode == 1:
+        kodi_log(f'cross_sync (cleared resume points, log only): On would clear {tmdb_type} {tmdb_id} on {", ".join(sorted(targets))}', 1)
+        return
+    for name, clear in targets.items():
+        try:
+            clear()
+        except Exception as exc:
+            kodi_log(f'cross_sync: resume point not cleared on {name} - {type(exc).__name__}', 1)
 
 
 # ── WeTrakr menu actions (7.5.39) ──────────────────────────────────────────────

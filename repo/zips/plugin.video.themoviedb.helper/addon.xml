@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.154"
+version="7.5.157"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,16 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.157
+- Changed: "Save changes while a service is paused" is now on by default. A setting you changed yourself stays as you set it.
+
+v7.5.156
+[FIX] Cross-Service Sync: a resume point the sync sent to Trakt is remembered as long as Trakt holds it, so it is not taken for a new pause later.
+
+v7.5.155
+- Added: Cross-Service Sync now also copies ratings, Dropped and On Hold, favorites (Trakt and WeTrakr), your own custom lists that have the same name, resume points to Trakt, and resume points you clear in Kodi. Six new settings, each Off / Log only / On, start as Log only. The first run only records what each service has; later changes are copied. Lists are never created, renamed or deleted.
+- Fixed: after a background sync that changed something, widgets are refreshed. A resume point you cleared is no longer sent back to the other services.
+
 v7.5.154
 - Changed: the season and episode lists you opened before now stay saved for up to 30 days for a show that has ended, and for a show still airing until its next episode's air date (at most 14 days); before it was 14 and 7 days. The search-as-you-type results you opened before now stay saved for up to 30 days, also after Kodi is restarted (before: a few hours, and gone after 24 hours). The keywords you searched for are remembered for 30 days as well, also after a restart. A search list with a title that is not released yet is kept until that title's date, at most 14 days. A saved list is shown at once and built again in the background when something changed since it was saved. Lists past their time are removed once a day.
 

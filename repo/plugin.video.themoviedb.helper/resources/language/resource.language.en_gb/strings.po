@@ -3910,7 +3910,7 @@ msgid "Copy removals made elsewhere"
 msgstr ""
 
 msgctxt "#32761"
-msgid "What Cross-Service Sync does when you remove an item on the website or in an app of one service (not in Kodi, which is copied at once). Removing from watched history deletes every play of the item on the other services, so it is a separate choice. An item is only removed after it is missing on two runs in a row; if a lot of items disappear at once nothing is removed. Watchlist and collection is the default. Also watched history adds unwatching. Log only writes what would be removed to the Kodi log and removes nothing."
+msgid "What Cross-Service Sync does when you remove an item on the website or in an app of one service (not in Kodi, which is copied at once). Removing from watched history deletes every play of the item on the other services, so it is a separate choice. An item is only removed after it is missing on two runs in a row; if a lot of items disappear at once nothing is removed. Watchlist and collection is the default. Also watched history adds unwatching. Watchlist and collection also covers ratings, dropped and on hold, favorites and custom lists. Log only writes what would be removed to the Kodi log and removes nothing."
 msgstr ""
 
 msgctxt "#32762"
@@ -4283,4 +4283,52 @@ msgstr ""
 
 msgctxt "#32857"
 msgid "When you pause while typing a search, build the results of an earlier search that starts with what you typed. Uses extra processor time while you type; leave off on a slow device."
+msgstr ""
+
+msgctxt "#32858"
+msgid "Sync ratings in the background"
+msgstr ""
+
+msgctxt "#32859"
+msgid "Copies ratings you give, change or remove on a website or app of one service to the others (movies, shows and episodes). The first run only records what each service has; later changes are copied, the newest winning. Ratings that already differ stay as they are. Simkl gets a rating only as allowed by the Simkl ratings setting. Log only writes what would be sent to the Kodi log."
+msgstr ""
+
+msgctxt "#32860"
+msgid "Sync Dropped and On Hold"
+msgstr ""
+
+msgctxt "#32861"
+msgid "Copies Dropped (all services) and On Hold (Simkl and WeTrakr, shows only) between services. Trakt and MDBList can only drop shows, and Trakt only one you have watched. The first run only records what each service has; later changes are copied. A title is never removed from any history. Log only writes what would be sent to the Kodi log."
+msgstr ""
+
+msgctxt "#32862"
+msgid "Sync favorites (Trakt and WeTrakr)"
+msgstr ""
+
+msgctxt "#32863"
+msgid "Copies movies and shows added to or removed from favorites between Trakt and WeTrakr. MDBList and Simkl have no favorites here. The first run only records what each service has; later changes are copied. Log only writes what would be sent to the Kodi log."
+msgstr ""
+
+msgctxt "#32864"
+msgid "Sync custom lists with the same name"
+msgstr ""
+
+msgctxt "#32865"
+msgid "For your own lists that have the same name on two or more of Trakt, MDBList and WeTrakr, copies movies and shows added or removed after the first run. A list is never created, renamed or deleted: make one with the same name to pair it. Simkl has no custom lists. Log only writes what would be sent to the Kodi log."
+msgstr ""
+
+msgctxt "#32866"
+msgid "Send resume points to Trakt"
+msgstr ""
+
+msgctxt "#32867"
+msgid "Sends resume points made on MDBList, Simkl or WeTrakr to Trakt, only between 5 and 75 percent, only for unwatched titles and never while something plays. Points that exist on the first run are recorded, not sent. Trakt does not say that it keeps a point sent this way, so try Log only first."
+msgstr ""
+
+msgctxt "#32868"
+msgid "Copy cleared resume points"
+msgstr ""
+
+msgctxt "#32869"
+msgid "When you use Reset resume position in Kodi, the resume point is removed from the other services as well. Log only writes what would be removed to the Kodi log. Clearing a resume point on a website is not copied."
 msgstr ""

@@ -472,6 +472,10 @@ class ItemWeTrakrClearProgress(ItemWeTrakrSyncBase):
     def sync(self):
         _ = self.sync_response
         if self.outcome[0] != 'failed':
+            from tmdbhelper.lib.monitor import resume_cleared
+            resume_cleared.note(self.tmdb_type, self.tmdb_id, self.season, self.episode)
+            from tmdbhelper.lib.script.sync.cross_sync import mirror_clear_progress
+            mirror_clear_progress('wetrakr', self.tmdb_type, self.tmdb_id, self.season, self.episode)
             clear_local_resume_point(self.wetrakr_syncdata, self.local_item_id)
             self.reset_lastactivities()
         self.display_dialog()
