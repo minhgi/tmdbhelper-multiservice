@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.157"
+version="7.5.160"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,12 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.160
+- Fixed: turning any Settings > Other > Context menu switch on or off now takes effect without restarting Kodi.
+
+v7.5.159
+- Added: Settings > Other > Context menu has two new switches, Select player and Choose default player, to hide those entries from the item context menu. Both are on by default.
+
 v7.5.157
 - Changed: "Save changes while a service is paused" is now on by default. A setting you changed yourself stays as you set it.
 

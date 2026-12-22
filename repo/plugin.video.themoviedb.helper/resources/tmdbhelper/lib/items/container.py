@@ -2,6 +2,7 @@ from tmdbhelper.lib.files.ftools import cached_property
 from jurialmunkey.parser import try_int, boolean
 from tmdbhelper.lib.addon.consts import NO_UNAIRED_LABEL, NO_UNAIRED_CHECK, REMOVE_EPISODE_COUNT
 from tmdbhelper.lib.addon.plugin import get_setting, executebuiltin, get_localized, get_condvisibility
+from tmdbhelper.lib.items.context import menu_switch
 from tmdbhelper.lib.api.contains import CommonContainerAPIs
 from tmdbhelper.lib.addon.logger import TimerList, kodi_log
 from tmdbhelper.lib.items.season_layout_display import SeasonLayoutDisplay
@@ -143,7 +144,11 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
 
     @cached_property
     def context_additions_make_node(self):
-        return get_setting('contextmenu_make_node') if not self.is_widget else False
+        return menu_switch('contextmenu_make_node', self.menu_switches) if not self.is_widget else False
+
+    @cached_property
+    def menu_switches(self):
+        return {}  # filled by the first item that needs a context-menu switch (see ListItem._menu_switch)
 
     @cached_property
     def hide_watched(self):
@@ -358,6 +363,7 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             elif self.hide_source and li.is_folder and li.infolabels.get('mediatype') == 'season' and not li.infoproperties.get('specialseason'):
                 li.params['hidewatched'] = self.hide_source  # a season's episode list inherits it
 
+            li.menu_switches = self.menu_switches
             li.set_context_menu(additions=self.context_additions)  # Set the context menu items
             li.set_uids_to_info()  # Add unique ids to properties so accessible in skins
             li.set_thumb_to_art(self.thumb_override == 2) if self.thumb_override else None  # Special override for calendars to prevent thumb spoilers

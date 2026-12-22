@@ -4332,3 +4332,11 @@ msgstr ""
 msgctxt "#32869"
 msgid "When you use Reset resume position in Kodi, the resume point is removed from the other services as well. Log only writes what would be removed to the Kodi log. Clearing a resume point on a website is not copied."
 msgstr ""
+
+msgctxt "#32870"
+msgid "Shows the Select player entry in the item context menu."
+msgstr ""
+
+msgctxt "#32871"
+msgid "Shows the Choose default player entry in the item context menu."
+msgstr ""

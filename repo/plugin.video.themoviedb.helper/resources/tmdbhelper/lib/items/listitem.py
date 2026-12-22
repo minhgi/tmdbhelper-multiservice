@@ -157,6 +157,12 @@ class _ListItem(object):
         if self.params.get('info') == 'search' and not self.params.get('query'):
             self.params['reload'] = 'forced'
 
+    menu_switches = None  # a list build hands every item one dict, so each switch is read once per list
+
+    def _menu_switch(self, setting):
+        from tmdbhelper.lib.items.context import menu_switch
+        return menu_switch(setting, self.menu_switches)
+
     def set_params_reroute(self, is_fanarttv=False, extended=None, is_cacheonly=False):
         if global_setting['is_skinshortcuts'] and self.path.startswith(PLUGINPATH):
             self._set_params_reroute_skinshortcuts()
@@ -304,6 +310,8 @@ class _Video(_ListItem):
         else:
             self.params['info'] = 'related'
         self.is_folder = False
+        if not self._menu_switch('contextmenu_select_player'):
+            return
         self.context_menu.insert(0, (
             '$ADDON[plugin.video.themoviedb.helper 32322]',
             f'RunPlugin({self.get_url()}&ignore_default=true)',))
@@ -312,6 +320,8 @@ class _Video(_ListItem):
         self._set_params_reroute_default()
 
     def _set_contextmenu_choosedefault(self, tmdb_type, tmdb_id, season=None, episode=None):
+        if not self._menu_switch('contextmenu_choose_default_player'):
+            return
         name = self.infolabels.get('tvshowtitle') or self.infolabels.get('title') or self.label
         path = f'set_chosenplayer={name},tmdb_type={tmdb_type},tmdb_id={tmdb_id}'
 

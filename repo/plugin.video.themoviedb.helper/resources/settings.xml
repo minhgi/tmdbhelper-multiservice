@@ -1839,6 +1839,16 @@
                 </setting>
             </group>
             <group id="3" label="10106">
+                <setting id="contextmenu_select_player" type="boolean" label="32322" help="32870">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="contextmenu_choose_default_player" type="boolean" label="32476" help="32871">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
                 <setting id="contextmenu_related_lists" type="boolean" label="32235" help="32690">
                     <level>0</level>
                     <default>true</default>

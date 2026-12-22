@@ -6,13 +6,15 @@ import xbmc
 # are NOT in the cache key: a widget built before a service was switched kept its marks (and the skin its rows) until
 # Rebuild Database, and a restart served the same cache again (it is reused for 6 h). Listing them here makes a change
 # invalidate the widget caches once, so the next build follows the new setting.
+from tmdbhelper.lib.items.context import CONTEXT_MENU_SWITCHES
+
 WIDGET_SETTINGS = (
     'fanarttv_enfallback', 'fanarttv_secondpref', 'fanarttv_lookup', 'widget_fanarttv_lookup',
     'service_fanarttv_lookup', 'tvdb_artwork', 'force_english_plot_fallback',
     'service_trakt', 'service_mdblist', 'service_simkl',
     'trakt_watchedindicators', 'mdblist_watchedindicators', 'simkl_watchedindicators',
     'trakt_playprogress', 'mdblist_playprogress', 'simkl_playprogress',
-    'service_wetrakr', 'wetrakr_watchedindicators', 'wetrakr_playprogress')
+    'service_wetrakr', 'wetrakr_watchedindicators', 'wetrakr_playprogress') + CONTEXT_MENU_SWITCHES  # saved widgets and search lists hold the built context menu
 
 
 PLUGIN_ROOT = 'plugin://plugin.video.themoviedb.helper/'

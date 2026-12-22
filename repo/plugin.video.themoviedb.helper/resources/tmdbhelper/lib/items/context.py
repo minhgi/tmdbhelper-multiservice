@@ -1,7 +1,30 @@
 # Module: default
 # Author: jurialmunkey
 # License: GPL v.3 https://www.gnu.org/copyleft/gpl.html
-from tmdbhelper.lib.addon.plugin import get_setting
+from tmdbhelper.lib.addon.plugin import get_setting, fresh_settings
+
+
+# Every switch of Settings > Other > Context menu. Read from a newly loaded settings object: with the interpreter reused the long-lived one
+# keeps the value from before a save. Saved widgets and search lists hold the built menu, so these are also in their cache key and floor.
+CONTEXT_MENU_SWITCHES = (
+    'contextmenu_select_player', 'contextmenu_choose_default_player', 'contextmenu_related_lists', 'contextmenu_sync_trakt',
+    'contextmenu_sync_mdblist', 'contextmenu_sync_simkl', 'contextmenu_sync_wetrakr', 'contextmenu_sync_tmdb',
+    'contextmenu_manage_artwork', 'contextmenu_refresh_details', 'contextmenu_add_to_library', 'contextmenu_make_node')
+
+
+def menu_switch(setting, switches=None):
+    """ switches: a list build's dict, filled with every switch on the first use so one settings object serves the whole list """
+    switches = {} if switches is None else switches
+    if setting not in switches:
+        with fresh_settings():
+            switches.update({i: get_setting(i) for i in CONTEXT_MENU_SWITCHES})
+    return switches[setting]
+
+
+def menu_switches_off():
+    """ The switches that are off, for a cache key; empty while all are on, so those keys stay as they were """
+    with fresh_settings():
+        return ','.join(i[len('contextmenu_'):] for i in CONTEXT_MENU_SWITCHES if not get_setting(i))
 
 
 CONTEXT_MENU_ITEMS = {
@@ -103,6 +126,8 @@ class ContextMenu():
             'episode': self._li.episode,
         }
         self.mediatype = self._li.infolabels.get('mediatype')
+        switches = getattr(listitem, 'menu_switches', None)  # a calendar's show header has none
+        self.switches = {} if switches is None else switches
 
     def get(self, context=None):
         context = context or CONTEXT_MENU_ITEMS
@@ -115,7 +140,7 @@ class ContextMenu():
         if not params_def or not router_def:
             return
 
-        if not get_setting(mediatypes['setting']):
+        if not menu_switch(mediatypes['setting'], self.switches):
             return
         if mediatypes.get('service_gate') and not get_setting(mediatypes['service_gate']):
             return
