@@ -1,3 +1,8 @@
+v7.5.163
+- Fixed: saved season and episode lists could be built again after a Kodi restart when a watch service you do not use had been asked by something else.
+- Changed: opening a season that is already being prepared in the background waits for it instead of building it a second time.
+- Fixed: saved season and episode lists were thrown away when Kodi ran a library scan that changed nothing (some skins run one to refresh widgets).
+
 v7.5.162
 - Fixed: an empty list or search row could keep the busy circle until Back was pressed (with "reuse language invoker" on).
 

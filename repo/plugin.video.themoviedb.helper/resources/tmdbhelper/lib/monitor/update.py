@@ -89,7 +89,11 @@ class UpdateMonitor(xbmc.Monitor):
         drop_eplists(keep_seasons=stop_window_open())  # a note of Kodi's own database during a stop must not end the Back hit of the season list
 
     def onNotification(self, sender, method, data):
-        if method.startswith('VideoLibrary.'):  # a watched mark or resume point changed in Kodi's own database, or a scan
+        # 7.5.163: a scan or clean starting / finishing changes nothing by itself (every added or removed item has its own OnUpdate / OnRemove), and
+        # skins and widget add-ons run an empty scan just to refresh widgets: that threw every saved list away
+        if method in ('VideoLibrary.OnScanStarted', 'VideoLibrary.OnScanFinished', 'VideoLibrary.OnCleanStarted', 'VideoLibrary.OnCleanFinished'):
+            return
+        if method.startswith('VideoLibrary.'):  # a watched mark or resume point changed in Kodi's own database
             self._drop_episode_lists()
 
     def onScanFinished(self, library):

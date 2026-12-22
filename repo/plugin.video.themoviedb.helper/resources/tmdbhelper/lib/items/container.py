@@ -595,7 +595,8 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         Gives up as soon as another episode list is asked for."""
         try:
             from tmdbhelper.lib.items.widget_cache import (
-                prewarm_enabled, eplist_neighbours, eplist_still_latest, eplist_fresh, save_eplist_cache, activity_snapshot)
+                prewarm_enabled, eplist_neighbours, eplist_still_latest, eplist_fresh, save_eplist_cache, activity_snapshot,
+                claim_eplist, release_eplist)
             if not prewarm_enabled():
                 return
             for paramstring in eplist_neighbours(self.paramstring, seasons_total):
@@ -603,12 +604,20 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                     continue
                 if not eplist_still_latest(token, EPLIST_PREWARM_WAIT):
                     return
-                import time
-                from tmdbhelper.lib.monitor.widget_warmer import WidgetWarmer
-                built, before = time.time(), activity_snapshot()
-                items, container = WidgetWarmer._build(paramstring)
-                save_eplist_cache(paramstring, items, built, container, seasons_total, before)
-                kodi_log(f'EpList: pre-warmed {paramstring} ({time.time() - built:.1f} s)', 2)
+                claim = claim_eplist(paramstring)
+                if not claim:
+                    continue  # another pre-warm is building it
+                try:
+                    if not eplist_still_latest(token):  # asked for just before the mark was set: that request builds it itself
+                        return
+                    import time
+                    from tmdbhelper.lib.monitor.widget_warmer import WidgetWarmer
+                    built, before = time.time(), activity_snapshot()
+                    items, container = WidgetWarmer._build(paramstring)
+                    save_eplist_cache(paramstring, items, built, container, seasons_total, before)
+                    kodi_log(f'EpList: pre-warmed {paramstring} ({time.time() - built:.1f} s)', 2)
+                finally:
+                    release_eplist(claim)
         except Exception as exc:
             kodi_log(f'EpList: pre-warm failed: {exc}', 1)
 
@@ -774,8 +783,9 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         eplist = self.is_eplist_cache and not items_only and build_items
         if eplist:
             import time
-            from tmdbhelper.lib.items.widget_cache import note_eplist_request, load_eplist_cache, eplist_needs_presync, activity_snapshot
+            from tmdbhelper.lib.items.widget_cache import note_eplist_request, load_eplist_cache, eplist_needs_presync, activity_snapshot, join_eplist_build
             eplist_token = note_eplist_request(self.paramstring)
+            join_eplist_build(self.paramstring)  # 7.5.163: being pre-warmed right now: wait for it, then the load below shows it
             validated = time.time()
             if eplist_needs_presync(self.paramstring):
                 self._eplist_presync()  # 7.5.153: a list saved earlier is checked against the services first, which need a current answer

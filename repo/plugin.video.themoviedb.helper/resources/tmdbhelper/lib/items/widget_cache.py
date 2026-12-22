@@ -700,6 +700,7 @@ EPLIST_SINCE = 'TMDbHelper.EpList.Since'  # first episode list request of this K
 EPLIST_DROPPED = 'TMDbHelper.EpList.Dropped'  # no list built before this time is shown (drop_eplists)
 EPLIST_LATEST = 'TMDbHelper.EpList.Latest'  # token of the newest episode list request: an older pre-warm gives up
 _ACTIVITY_PROPS = ('TraktNewSyncLastActivities', 'MDbList.LastActivities', 'Simkl.LastActivities', 'WeTrakr.LastActivities')
+_ACTIVITY_SERVICES = ('trakt', 'mdblist', 'simkl', 'wetrakr')  # same order as _ACTIVITY_PROPS
 
 
 def eplist_enabled():
@@ -829,6 +830,45 @@ def eplist_still_latest(token, wait=0.0):
             return False
 
 
+EPLIST_BUILDING = 'TMDbHelper.EpList.Building.'  # + eplist_key: start time of a pre-warm that is building this list now
+EPLIST_JOIN_MAX = 8.0  # seconds a request waits for that pre-warm at most, then it builds the list itself
+EPLIST_CLAIM_MAX = 20.0  # a mark older than this is left over (the script was killed) and is ignored
+
+
+def _eplist_building(name):
+    import time
+    started = _home_float(name)
+    return bool(started) and 0 <= time.time() - started < EPLIST_CLAIM_MAX
+
+
+def claim_eplist(paramstring):
+    """A pre-warm marks the list it is about to build. '' when another one is building it already. Always release_eplist() it."""
+    import time
+    name = EPLIST_BUILDING + eplist_key(paramstring)
+    if _eplist_building(name):
+        return ''
+    xbmcgui.Window(10000).setProperty(name, str(time.time()))
+    return name
+
+
+def release_eplist(name):
+    xbmcgui.Window(10000).clearProperty(name)
+
+
+def join_eplist_build(paramstring):
+    """7.5.163: the season asked for is being pre-warmed right now: wait for that instead of building it a second time beside it."""
+    import time
+    import xbmc
+    name = EPLIST_BUILDING + eplist_key(paramstring)
+    if not _eplist_building(name):
+        return
+    monitor, started = xbmc.Monitor(), time.time()
+    while _eplist_building(name) and time.time() - started < EPLIST_JOIN_MAX:
+        if monitor.waitForAbort(0.05):
+            return
+    kodi_log(f'EpList: joined the pre-warm of this list ({time.time() - started:.2f} s, {"not finished" if _eplist_building(name) else "finished"})', 2)
+
+
 def activity_snapshot():
     from jurialmunkey.window import get_property
     return [get_property(name) or '' for name in _ACTIVITY_PROPS]
@@ -856,16 +896,35 @@ def _activity_fp(value):
         return ''
 
 
-def activity_fps():
-    return [_activity_fp(i) for i in activity_snapshot()]
+def activity_uses(info):
+    """How a season / episode list uses each service (order of _ACTIVITY_PROPS): 'off' = switched off, the list shows nothing of it; 'asked' = the
+    pre-sync of a list build asks it (items/trakt.py, mdblist.py, simkl.py, wetrakr.py: pre_sync); 'idle' = on, but the pre-sync does not ask it.
+    7.5.163 (GitHub issue #22): something else (a home widget) may ask a service in one Kodi session and not in the next."""
+    from tmdbhelper.lib.addon.plugin import get_setting
+    uses = []
+    for name in _ACTIVITY_SERVICES:
+        if not get_setting(f'service_{name}'):
+            uses.append('off')
+        elif get_setting(f'{name}_watchedindicators') or (
+                get_setting(f'{name}_playprogress') and (name in ('simkl', 'wetrakr') or info != 'seasons')):
+            uses.append('asked')
+        else:
+            uses.append('idle')
+    return uses
+
+
+def activity_fps(uses=None):
+    """uses: activity_uses() of the list; a service that is off gives ''."""
+    fps = [_activity_fp(i) for i in activity_snapshot()]
+    return ['' if use == 'off' else fp for fp, use in zip(fps, uses)] if uses else fps
 
 
 def activities_need_refresh(data):
     """True when a service this list was built with has no current answer here (a new Kodi session, or the answer expired): the services must be
     asked again (the same calls a build makes first) before the saved list can be compared with them."""
     from jurialmunkey.window import get_property
-    for saved, name in zip(data.get('activity_fp') or [], _ACTIVITY_PROPS):
-        if not saved:
+    for saved, name, use in zip(data.get('activity_fp') or [], _ACTIVITY_PROPS, activity_uses(data.get('info'))):
+        if not saved or use != 'asked':
             continue
         now = get_property(name) or ''
         if not now or _activity_expired(now):
@@ -1029,10 +1088,13 @@ def _eplist_valid(data):
     if expired:
         return _eplist_miss(expired)
     saved = data.get('activity_fp')
-    now = activity_fps()
+    uses = activity_uses(data.get('info'))
+    now = activity_fps(uses)
     if len(saved) != len(now):
         return _eplist_miss('format')
-    for index, (before, after) in enumerate(zip(saved, now)):
+    for index, (before, after, use) in enumerate(zip(saved, now, uses)):
+        if use == 'off' or before == after or (use == 'idle' and not (before and after)):
+            continue  # off: not shown in the list; idle: an answer missing on one side is not a change
         if before != after:
             return _eplist_miss(f'activities:{_ACTIVITY_PROPS[index]}')  # a service was asked again since (or is not signed in any more): its data may have moved
     if built < since:  # saved in an earlier Kodi session: the Home properties of that session are gone, the floor file holds what they held
@@ -1134,8 +1196,10 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
         cached_items = _serialize_items(items)
         if not cached_items:
             return
-        fps = activity_fps()
-        if any(old and _activity_fp(old) != new for old, new in zip(before or [], fps)):
+        info = (getattr(container, 'params', None) or {}).get('info')
+        uses = activity_uses(info)
+        fps = activity_fps(uses)
+        if any(use != 'off' and old and _activity_fp(old) != new for old, new, use in zip(before or [], fps, uses)):
             return  # a service's data moved while the list was built: it may hold the older answer
         today = _eplist_day()
         max_age, until = _eplist_life(cached_items, today)
@@ -1146,7 +1210,7 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
             'params': container.property_params,
             'sort_methods': container.sort_methods,
             'cache_to_disc': container.cache_to_disc,
-            'info': (getattr(container, 'params', None) or {}).get('info'),
+            'info': info,
             'built': built,
             'seasons_total': seasons_total,
             'activity_fp': fps,
