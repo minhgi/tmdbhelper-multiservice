@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <addons><addon id="plugin.video.themoviedb.helper"
-version="7.5.163"
+version="7.5.164"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.163
+  <news>v7.5.164
+- Fixed: Kodi could close by itself on Android after browsing for a while, because the add-on left its watch-data files open.
+v7.5.163
 - Fixed: saved season and episode lists could be built again after a Kodi restart when a watch service you do not use had been asked by something else.
 - Changed: opening a season that is already being prepared in the background waits for it instead of building it a second time.
 - Fixed: saved season and episode lists were thrown away when Kodi ran a library scan that changed nothing (some skins run one to refresh widgets).

@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.163 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.164 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -165,6 +165,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.164 | Fixed: the add-on left its database files open, which could make Kodi close by itself on Android after browsing for a while |
 | 7.5.163 | Fixed: saved season and episode lists could be built again after a Kodi restart (with a watch service switched off, or after a library scan that changed nothing) |
 | 7.5.162 | Fixed: an empty list could leave the busy circle on screen until Back was pressed (with "reuse language invoker" on) |
 | 7.5.159 - 7.5.160 | Context menu: new switches to hide Select player and Choose default player; every context-menu switch now applies without restarting Kodi |

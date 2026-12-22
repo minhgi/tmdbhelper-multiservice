@@ -36,7 +36,7 @@ def test_func():
     sync.cache.del_database_init()
 
     # with CProfiler():
-    with sync.cache.get_database() as sync.connection:
+    with sync.cache.session() as sync.connection:
         data = sync.data
 
     import xbmcgui

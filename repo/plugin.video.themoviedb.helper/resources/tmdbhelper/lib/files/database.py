@@ -1,6 +1,7 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
 import jurialmunkey.scache
+from contextlib import contextmanager
 from tmdbhelper.lib.addon.logger import kodi_log
 from tmdbhelper.lib.addon.plugin import get_setting
 from tmdbhelper.lib.files.futils import FileUtils
@@ -8,6 +9,23 @@ import sqlite3
 
 
 DEFAULT_TABLE = 'simplecache'
+
+
+class DetachedResult:
+    """ The rows of a statement whose connection is already closed; read like a cursor. Always true, like a cursor (so no __len__) """
+
+    def __init__(self, cursor):
+        self.rowcount = cursor.rowcount
+        self._rows = iter(cursor.fetchall() if cursor.description else ())
+
+    def __iter__(self):
+        return self._rows
+
+    def fetchone(self):
+        return next(self._rows, None)
+
+    def fetchall(self):
+        return list(self._rows)
 
 
 class DataBase:
@@ -85,17 +103,17 @@ class DataBase:
         with MutexPropLock(f'{self._db_file}.lockfile', kodi_log=self.kodi_log):
             if xbmcvfs.exists(self._db_file):
                 return
-            database = self.create_database()
+            self.create_database()
             self.set_database_init()
-        return database
 
     def create_database(self):
         try:
             self.kodi_log(f'CACHE: Initialising: {self._db_file}...', 1)
             connection = sqlite3.connect(self._db_file, timeout=self._db_timeout, isolation_level=None)
-            connection = self.set_pragmas(connection)
-            self.create_database_execute(connection)
-            return connection
+            try:
+                self.create_database_execute(self.set_pragmas(connection))
+            finally:
+                connection.close()
         except Exception as error:
             self.kodi_log(f'CACHE: Exception while initializing _database: {error}\n{self._sc_name}', 1)
 
@@ -107,7 +125,23 @@ class DataBase:
             self.kodi_log(f'CACHE: ERROR while retrieving _database: {error}\n{self._sc_name}', log_level)
             return
         connection.row_factory = sqlite3.Row
-        return self.set_pragmas(connection)
+        try:
+            return self.set_pragmas(connection)
+        except Exception:
+            connection.close()
+            raise
+
+    @contextmanager
+    def session(self, read_only=False):
+        """ A connection that is closed at the end. sqlite3's own "with" only commits, and an unclosed connection is freed by the
+        garbage collector alone: under a reused invoker they pile up until Kodi has 1024 open files and Android aborts it """
+        connection = self.get_database(read_only=read_only)
+        try:
+            with connection:
+                yield connection
+        finally:
+            if connection is not None:
+                connection.close()
 
     def database_execute(self, connection, query, data=None):
         try:
@@ -127,8 +161,9 @@ class DataBase:
         try:
             if connection:
                 return self.database_execute(connection, query, data=data)
-            with self.get_database(read_only=read_only) as connection:
-                return self.database_execute(connection, query, data=data)
+            with self.session(read_only=read_only) as connection:
+                cursor = self.database_execute(connection, query, data=data)
+                return None if cursor is None else DetachedResult(cursor)
         except Exception as database_exception:
             self.kodi_log(f'CACHE: database GET DATABASE ERROR! -- {database_exception}\n{self._sc_name} -- read_only: {read_only}', 2)
 

@@ -1,3 +1,6 @@
+v7.5.164
+- Fixed: Kodi could close by itself on Android after browsing for a while, because the add-on left its watch-data files open.
+
 v7.5.163
 - Fixed: saved season and episode lists could be built again after a Kodi restart when a watch service you do not use had been asked by something else.
 - Changed: opening a season that is already being prepared in the background waits for it instead of building it a second time.

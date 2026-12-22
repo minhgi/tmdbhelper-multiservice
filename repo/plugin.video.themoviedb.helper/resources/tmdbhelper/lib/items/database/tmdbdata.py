@@ -1,5 +1,6 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
+from contextlib import contextmanager
 from tmdbhelper.lib.files.ftools import cached_property, threaded_cached_property
 from tmdbhelper.lib.addon.tmdate import set_timestamp
 from tmdbhelper.lib.items.database.database import ItemDetailsDataBase
@@ -413,7 +414,28 @@ class BaseItemDetailsDataBaseCache(ItemDetailsDataBaseCache):
         dbc.parent_id = self.parent_id
         dbc.tmdb_api = self.tmdb_api
         dbc.connection = self.connection
+        self.sub_db_caches.append(dbc)
         return dbc
+
+    @cached_property
+    def sub_db_caches(self):
+        return []
+
+    def use_connection(self, connection):
+        """ Give the connection to this object and to the sub-caches it made (they are kept, and copy it only when made) """
+        self.connection = connection
+        for dbc in self.sub_db_caches:
+            dbc.connection = connection
+
+    @contextmanager
+    def database_session(self):
+        previous = self.connection
+        with self.cache.session() as connection:
+            self.use_connection(connection)
+            try:
+                yield
+            finally:
+                self.use_connection(previous)
 
     def get_tvshow_db_cache(self, database_class):
         dbc = self.get_db_cache(database_class)
@@ -615,12 +637,11 @@ class BaseItemDetailsDataBaseCache(ItemDetailsDataBaseCache):
 
             self.db_baseitem_cache_get_parent_data()
 
-            with self.cache.get_database() as self.connection:
+            with self.database_session():
                 self.db_baseitem_cache_set_cached_data()
 
                 for db_cache in self.db_table_caches:
                     db_cache.set_cached_data(self.online_data_mapped)
-            self.connection = None
 
             if not return_data:
                 return
@@ -629,10 +650,8 @@ class BaseItemDetailsDataBaseCache(ItemDetailsDataBaseCache):
 
     def database_connection(func):
         def wrapper(self, *args, **kwargs):
-            with self.cache.get_database() as self.connection:
-                data = func(self, *args, **kwargs)
-            self.connection = None
-            return data
+            with self.database_session():
+                return func(self, *args, **kwargs)
         return wrapper
 
     @staticmethod
