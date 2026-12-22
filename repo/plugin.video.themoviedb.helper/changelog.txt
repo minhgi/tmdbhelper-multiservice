@@ -1,3 +1,16 @@
+v7.5.168
+- Changed: marking, rating or editing a list from the add-on's menus keeps the saved episode lists of your other shows.
+
+v7.5.167
+- Fixed: an add-on update that added a setting could still throw saved lists away.
+
+v7.5.166
+- Changed: saved season, episode and search lists are now kept through add-on updates. They are built again only when an update changes what a list holds. This one update builds them once more.
+
+v7.5.165
+- Fixed: saved season, episode and search lists were thrown away after every video, most reloads and any settings change. Now only the lists of the show you watched are built again.
+- Changed: a saved episode list is kept when something else changes on your Trakt, MDBList, Simkl or WeTrakr account.
+
 v7.5.164
 - Fixed: Kodi could close by itself on Android after browsing for a while, because the add-on left its watch-data files open.
 

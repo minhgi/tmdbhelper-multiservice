@@ -131,7 +131,7 @@ class ReloadGate:
 RELOAD_GATE = ReloadGate()
 
 
-def _stop_window_guard(stop_at, play_at, label=''):
+def _stop_window_guard(stop_at, play_at, label='', shows=None):
     """ 7.5.131: a stop that no service reloads after (no watch service signed in, an external add-on that reported nothing) still owes the season
     list shown from the saved copy inside the stop window one rebuild. Waits for the gate to be idle; when no reload ran since the stop, drops the
     saved lists, closes the window and (only if an older copy was shown and the list is still open) rebuilds the list once. """
@@ -149,7 +149,7 @@ def _stop_window_guard(stop_at, play_at, label=''):
         if wc._home_float(wc.RELOADED) >= stop_at:
             return
         stale = wc.stale_served_since(play_at)  # the Back can come before the stop is noted: since the start of the video
-        wc.note_post_stop_reload()
+        wc.note_post_stop_reload(shows)
         paramstring = wc.open_seasons_paramstring() if stale else ''
         if paramstring:
             wc.rebuild_seasons_list(paramstring)
@@ -437,7 +437,8 @@ class PlayerScrobbler():
         after_stop = False
         try:
             from tmdbhelper.lib.items.widget_cache import note_reload
-            after_stop = note_reload()
+            from tmdbhelper.lib.items.widget_cache import lists_scope
+            after_stop = note_reload(shows=lists_scope([(self.tmdb_type, self.tmdb_id)]))
         except Exception as exc:
             kodi_log(f'EpList: reload not noted: {exc}', 1)
         label = self._item_label
@@ -454,8 +455,8 @@ class PlayerScrobbler():
             prebuilt = bool(paramstring) and rebuild_seasons_list(paramstring)
         except Exception as exc:
             kodi_log(f'EpList: season list not rebuilt: {exc}', 1)
+        reload_widgets(keep_lists=True)  # first: the refreshed season list then takes the new reload stamp
         executebuiltin('Container.Refresh')
-        reload_widgets()
         kodi_log(f'Post-stop refresh {label}: {note + ", " if note else ""}list and widgets reloaded{" (season list prebuilt)" if prebuilt else ""}', 1)
 
     @is_scrobbling
@@ -1664,6 +1665,7 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         """Cross-Service Sync: the video is up, so its "starting" hold ends (a short trailer does not end it)."""
         from tmdbhelper.lib.monitor import bridge_hold
         self._hold_real_item = bridge_hold.is_real_item(self)
+        self._lists_real_item = self._hold_real_item  # kept for the stop: _hold_quiet resets the other one first
         if self._hold_real_item:
             bridge_hold.clear_hold('TMDbHelper.Start', force=True)  # set by the script that started the play
 
@@ -1674,12 +1676,26 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
             bridge_hold.set_hold('TMDbHelper.Quiet', bridge_hold.QUIET)
         self._hold_real_item = True
 
+    def _played_shows(self):
+        """lists_scope of what is playing, from the scrobblers' identities (not self.tmdb_id, an episode id for some external plays)."""
+        try:
+            from tmdbhelper.lib.items.widget_cache import lists_scope
+            pairs = [(getattr(s, 'tmdb_type', ''), getattr(s, 'tmdb_id', None)) for s in (
+                getattr(self, 'scrobbler', None), getattr(self, 'mdb_scrobbler', None),
+                getattr(self, 'simkl_scrobbler', None), getattr(self, 'wetrakr_scrobbler', None)) if s]
+            identity = getattr(self, '_lists_identity', None) or {}
+            pairs.append((identity.get('tmdb_type'), identity.get('tmdb_id')))
+            return lists_scope(pairs, getattr(self, '_lists_real_item', True))
+        except Exception as exc:
+            kodi_log(f'EpList: played show not known: {exc}', 1)
+            return None
+
     @staticmethod
-    def _drop_episode_lists():
+    def _drop_episode_lists(shows=None):
         """Saved episode lists (widget_cache) hold watched marks and resume points: none from before this moment is shown.
         The saved season lists stay while the stop window is open (7.5.131): the reload after the watch services synced (or the guard) drops them."""
         from tmdbhelper.lib.items.widget_cache import drop_eplists, stop_window_open
-        drop_eplists(keep_seasons=stop_window_open())
+        drop_eplists(keep_seasons=stop_window_open(), shows=shows)
 
     @staticmethod
     def _open_stop_window():
@@ -1697,16 +1713,17 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         except Exception as exc:
             kept, stop_at, play_at = False, 0.0, 0.0
             kodi_log(f'EpList: stop window not noted: {exc}', 1)
-        self._drop_episode_lists()
+        shows = self._played_shows()
+        self._drop_episode_lists(shows)
         try:
             self.scrobbler_stop()
         finally:
-            self._drop_episode_lists()  # again: a list built while the stop was being reported
+            self._drop_episode_lists(shows)  # again: a list built while the stop was being reported
         label = getattr(getattr(self, 'scrobbler', None), '_item_label', '')
         self.reset_properties()
         if kept and stop_at:
             from tmdbhelper.lib.addon.thread import SafeThread
-            SafeThread(target=_stop_window_guard, args=(stop_at, play_at, label)).start()
+            SafeThread(target=_stop_window_guard, args=(stop_at, play_at, label, shows)).start()
 
     def onPlayBackPaused(self):
         self.scrobbler_pause()
@@ -1930,6 +1947,7 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         - A service the playing add-on reports to itself is left alone. Trakt is also off unless scrobble_external_trakt is on.
         """
         self._external_log = None
+        self._lists_identity = None
         if own:
             return {}  # Started by TMDb Helper's own player: the normal scrobblers cover it
         if not get_setting('scrobble_external_playback') or self.dbtype not in ('movie', 'episode'):
@@ -1945,6 +1963,7 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
             kodi_log('External playback (Kodi library item): not reported - only plays started by add-ons are observed', 1)
             return {'trakt': {}, 'mdblist': {}, 'simkl': {}, 'wetrakr': {}}
 
+        self._lists_identity = identity  # 7.5.165: which show's saved lists a stop touches, also when no service is told
         owned = get_external_owned_services(origin)
         plan = {
             'trakt': identity if get_setting('scrobble_external_trakt') and 'trakt' not in owned else {},

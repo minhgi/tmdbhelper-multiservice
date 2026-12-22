@@ -141,6 +141,14 @@ def prewarm_enabled():
         return False
 
 
+def get_lists_invalidated():
+    """Like get_hard_invalidated, for the saved season / episode / search lists only: a stop or a settings change does not set it (7.5.165)."""
+    try:
+        return float(xbmcgui.Window(10000).getProperty('TMDbHelper.Widgets.ListsInvalidated') or 0)
+    except (ValueError, TypeError):
+        return 0.0
+
+
 def get_hard_invalidated():
     """Timestamp of the last invalidation that must NOT be served stale (the user changed something)."""
     val = xbmcgui.Window(10000).getProperty('TMDbHelper.Widgets.HardInvalidated')
@@ -698,6 +706,7 @@ EPLIST_CLEANUP_EVERY = 24 * 3600
 EPLIST_FLOOR_FILE = 'eplist_floor.dat'  # time of the last drop_eplists / hard reload: no list saved before it is shown, also after a restart (not .json: the cleanups only touch *.json)
 EPLIST_SINCE = 'TMDbHelper.EpList.Since'  # first episode list request of this Kodi session: older files are not used
 EPLIST_DROPPED = 'TMDbHelper.EpList.Dropped'  # no list built before this time is shown (drop_eplists)
+SHOW_DROPPED = 'TMDbHelper.EpList.ShowDropped'  # lists of one show were dropped (Kodi's kept lists look again on Back)
 EPLIST_LATEST = 'TMDbHelper.EpList.Latest'  # token of the newest episode list request: an older pre-warm gives up
 _ACTIVITY_PROPS = ('TraktNewSyncLastActivities', 'MDbList.LastActivities', 'Simkl.LastActivities', 'WeTrakr.LastActivities')
 _ACTIVITY_SERVICES = ('trakt', 'mdblist', 'simkl', 'wetrakr')  # same order as _ACTIVITY_PROPS
@@ -724,7 +733,7 @@ def watch_changed_since(stamp):
         built = float(stamp)
     except (TypeError, ValueError):
         return False
-    return built < max(get_last_invalidated(), get_hard_invalidated(), _home_float(EPLIST_DROPPED), _home_float(SEASONS_DROPPED))
+    return built < max(get_last_invalidated(), get_hard_invalidated(), _home_float(EPLIST_DROPPED), _home_float(SEASONS_DROPPED), _home_float(SHOW_DROPPED))
 
 
 # ---- 7.5.131: the season list of a show (info=seasons) is saved the same way, with a "stop window".
@@ -739,12 +748,56 @@ STALE_SERVED = 'TMDbHelper.EpList.StaleServed'  # a copy from before the video w
 STOP_GRACE = 180  # seconds after the stop the window stays open without a reload (the same time ReloadGate drops a hung hold)
 
 
-def drop_eplists(keep_seasons=False):
+def _show_floor_path(tmdb_id):
+    return os.path.join(_get_cache_dir(), f'epfloor_{tmdb_id}.dat')
+
+
+def _show_floor(tmdb_id, stamp='t'):
+    """'t' = the last drop of this show's lists; 's' = the last one that also ended its saved season list (not a video stop inside its window)."""
+    from json import loads as json_loads
+    try:
+        with open(_show_floor_path(tmdb_id), 'r', encoding='utf-8') as f:
+            return float(json_loads(f.read()).get(stamp) or 0)
+    except Exception:
+        return 0.0
+
+
+def lists_scope(pairs, real=True):
+    """Which shows' saved lists a played item touches, from (tmdb_type, tmdb_id) pairs: a tuple of show ids (() = none, a movie or a short
+    clip) or None = not known, so all of them."""
+    pairs = [(t, str(i or '')) for t, i in pairs if i]
+    shows = tuple(sorted({i for t, i in pairs if t in ('tv', 'season', 'episode') and i.isdigit()}))
+    if shows:
+        return shows
+    if any(t == 'movie' for t, _ in pairs):
+        return ()
+    return None if real else ()
+
+
+def item_scope(item):
+    """lists_scope of a menu entry (it has tmdb_type and tmdb_id)."""
+    return lists_scope([(getattr(item, 'tmdb_type', None), getattr(item, 'tmdb_id', None))])
+
+
+def drop_eplists(keep_seasons=False, shows=None):
     """Something an episode list shows may have changed: nothing built before now is shown again.
-    keep_seasons: a video stop, season lists stay for the stop window (the post-stop reload drops them)."""
+    keep_seasons: a video stop, season lists stay for the stop window (the post-stop reload drops them).
+    shows: only the lists of these shows (lists_scope); None = of every show."""
     import time
+    from json import dumps as json_dumps
     home = xbmcgui.Window(10000)
     now = str(time.time())
+    kodi_log(f'EpList: dropped ({"all" if shows is None else "shows " + ",".join(shows) if shows else "nothing"})', 2)
+    if shows is not None:
+        try:
+            for tmdb_id in shows:
+                stamp = time.time()
+                _write_atomic(_show_floor_path(tmdb_id), json_dumps({'t': stamp, 's': _show_floor(tmdb_id, 's') if keep_seasons else stamp}))
+            if shows:
+                home.setProperty(SHOW_DROPPED, now)
+            return
+        except Exception as exc:
+            kodi_log(f'EpList: show floor not written, dropping all: {exc}', 1)
     home.setProperty(EPLIST_DROPPED, now)
     if not keep_seasons:
         home.setProperty(SEASONS_DROPPED, now)
@@ -776,20 +829,20 @@ def note_play_stop():
     return True
 
 
-def note_post_stop_reload():
-    """The post-stop reload (or the guard) runs: every list built before now is dropped and the window is closed."""
+def note_post_stop_reload(shows=None):
+    """The post-stop reload (or the guard) runs: the played show's lists built before now are dropped and the window is closed."""
     import time
-    drop_eplists()
+    drop_eplists(shows=shows)
     xbmcgui.Window(10000).setProperty(RELOADED, str(time.time()))
 
 
-def note_reload():
+def note_reload(shows=None):
     """A list reload is asked for. True after a stop (every saved list dropped, the window closed). False while the video still plays
     (a service reloading mid-play): episode lists are dropped, the season lists and the window stay for the stop."""
     if stop_window_open() and _home_float(STOP_AT) < _home_float(PLAY_AT):
-        drop_eplists(keep_seasons=True)
+        drop_eplists(keep_seasons=True, shows=shows)
         return False
-    note_post_stop_reload()
+    note_post_stop_reload(shows)
     return True
 
 
@@ -797,9 +850,32 @@ def stale_served_since(moment):
     return bool(moment) and _home_float(STALE_SERVED) >= moment
 
 
+def _strip_stamps(paramstring):
+    """Without reload= and lreload= (the reload stamp a season item's path carries so Bingie loads its episodes again): a stamp is not part of
+    what the list is, so it must not be part of the saved file's name (7.5.165)."""
+    return '&'.join(i for i in strip_reload(paramstring).split('&') if not i.startswith('lreload='))
+
+
+# settings the add-on writes by itself (sign-in data, renewals, bookkeeping): they change nothing a list shows
+_VOLATILE_SETTING = re.compile(r'token|apikey|clientkey|clientid|expires|_access|_owner|^last_|userslug|userlist|legacy|auth_version'
+                               r'|^default_player|players_url|provider_allowlist|^monitor_|reuselanguageinvoker|^artmgr_|_app_id|scrobbl|^cross_sync')
+
+
+def settings_state():
+    """A short hash of the add-on's settings, part of every saved list's name (7.5.165): a list built under other settings is another file, and
+    switching back finds the first one again, so a settings change no longer throws every list away."""
+    try:
+        with open(xbmcvfs.translatePath('special://profile/addon_data/plugin.video.themoviedb.helper/settings.xml'), 'r', encoding='utf-8') as f:
+            found = re.findall(r'<setting id="([^"]+)"([^>]*?)(?:/>|>([^<]*)</setting>)', f.read())
+        text = '\n'.join(sorted(f'{k}={v}' for k, attrs, v in found if 'default="true"' not in attrs and not _VOLATILE_SETTING.search(k)))  # defaults left out: an update adds settings
+    except OSError:
+        text = ''  # no file yet: every setting is at its default
+    return hashlib.md5(text.encode('utf-8')).hexdigest()[:8]
+
+
 def eplist_key(paramstring):
-    clean = '&'.join(sorted(strip_reload(paramstring).split('&')))  # the same list asked with another parameter order
-    return 'ep_' + _get_cache_key(clean, row=True, salt=_get_settings_salt(True) + '|eplist')
+    clean = '&'.join(sorted(_strip_stamps(paramstring).split('&')))  # the same list asked with another parameter order
+    return 'ep_' + _get_cache_key(clean, row=True, salt=_get_settings_salt(True) + '|eplist|' + settings_state())
 
 
 def note_eplist_request(paramstring):
@@ -887,11 +963,33 @@ def _fp_clean(obj):
     return obj
 
 
-def _activity_fp(value):
-    """What a service's "last activities" answer says about the data, without the fields that change on every fetch. '' for no answer."""
+# the stamps of each answer that move when a watched mark or a resume point changes (the ones the local sync itself reacts to)
+_ACTIVITY_FIELDS = {
+    'trakt': ('episodes.watched_at', 'episodes.paused_at'),
+    'mdblist': ('watched_at', 'episode_watched_at', 'season_watched_at', 'journal_at', 'paused_at', 'episode_paused_at'),
+    'simkl': ('movies.completed', 'movies.all', 'movies.rated_at', 'tv_shows.all', 'tv_shows.rated_at', 'anime.all', 'anime.rated_at'),
+    'wetrakr': tuple(f'{kind}.{key}' for kind in ('movies', 'shows', 'episodes')
+                     for key in ('last_tracking_watched_at', 'last_tracking_removed_at', 'last_playback_at')),
+}
+
+
+def _relevant(data, service):
+    """Only the fields of _ACTIVITY_FIELDS; the whole answer when it has none of them (an unknown shape must still count)."""
+    found = {}
+    for path in _ACTIVITY_FIELDS.get(service, ()):
+        node = data
+        for part in path.split('.'):
+            node = node.get(part) if isinstance(node, dict) else None
+        if node is not None:
+            found[path] = node
+    return found or data
+
+
+def _activity_fp(value, service=None):
+    """What a service's "last activities" answer says about marks and resume points. '' for no answer."""
     from json import loads as json_loads, dumps as json_dumps
     try:
-        return hashlib.md5(json_dumps(_fp_clean(json_loads(value)), sort_keys=True).encode('utf-8')).hexdigest()[:16] if value else ''
+        return hashlib.md5(json_dumps(_relevant(_fp_clean(json_loads(value)), service), sort_keys=True).encode('utf-8')).hexdigest()[:16] if value else ''
     except Exception:
         return ''
 
@@ -915,8 +1013,57 @@ def activity_uses(info):
 
 def activity_fps(uses=None):
     """uses: activity_uses() of the list; a service that is off gives ''."""
-    fps = [_activity_fp(i) for i in activity_snapshot()]
+    fps = [_activity_fp(i, name) for i, name in zip(activity_snapshot(), _ACTIVITY_SERVICES)]
     return ['' if use == 'off' else fp for fp, use in zip(fps, uses)] if uses else fps
+
+
+# (service, module, class, database file, resume point column) of each local copy of the marks
+_MARK_DBS = (
+    ('trakt', 'trakt', 'SyncDataBase', 'TraktSync_v2.db', 'playback_progress'),
+    ('mdblist', 'mdblist', 'MDbListSyncDataBase', 'MDbListSync.db', 'paused_progress'),
+    ('simkl', 'simkl', 'SimklSyncDataBase', 'SimklSync.db', 'paused_progress'),
+    ('wetrakr', 'wetrakr', 'WeTrakrSyncDataBase', 'WeTrakrSync.db', 'paused_progress'),
+)
+
+
+def marks_fp(tmdb_id, info):
+    """What the local copies of the services say about ONE show, as far as an episode / season list draws it: a list per service ('' = draws
+    nothing of it). Equal = a fresh build would show the same marks and resume points, whatever changed elsewhere on the account.
+    None when it cannot be read (then nothing may be assumed)."""
+    from importlib import import_module
+    from json import dumps as json_dumps
+    from tmdbhelper.lib.addon.plugin import get_setting
+    if not str(tmdb_id or '').isdigit():
+        return None
+    show = f'tv.{tmdb_id}'
+    result = []
+    try:
+        for service, module, name, filename, resume in _MARK_DBS:
+            columns = []
+            if get_setting(f'service_{service}'):
+                if get_setting(f'{service}_watchedindicators'):
+                    columns += ['plays', 'watched_episodes'] + (['aired_episodes'] if service == 'trakt' else [])
+                if info != 'seasons' and get_setting(f'{service}_playprogress'):
+                    columns.append(resume)
+            if not columns:
+                result.append('')
+                continue
+            database = getattr(import_module(f'tmdbhelper.lib.api.{module}.sync.database'), name)(filename=filename)
+            database.migrate_columns()
+            rows = database.get_list_values(keys=['id'] + columns, values=(show, f'{show}.', f'{show}/'), conditions='id=? OR (id>=? AND id<?)')
+            if rows is None:
+                return None
+            kept = []
+            for row in rows:
+                values = list(row)
+                # nothing stored is the same as no row; an explicit 0 plays of Simkl means "unwatched" and counts
+                if any(v not in (None, '') and (v != 0 or (service == 'simkl' and c == 'plays')) for c, v in zip(columns, values[1:])):
+                    kept.append([str(v) for v in values])
+            result.append(hashlib.md5(json_dumps(sorted(kept)).encode('utf-8')).hexdigest()[:16])
+    except Exception as exc:
+        kodi_log(f'EpList: marks of the show not read: {exc}', 1)
+        return None
+    return result
 
 
 def activities_need_refresh(data):
@@ -932,14 +1079,9 @@ def activities_need_refresh(data):
     return False
 
 
-_ADDON_VERSION = []
-
-
-def _addon_version():
-    if not _ADDON_VERSION:
-        import xbmcaddon
-        _ADDON_VERSION.append(xbmcaddon.Addon().getAddonInfo('version'))
-    return _ADDON_VERSION[0]
+# What a saved season / episode / search list holds. Raise it when an update changes that (items, labels, art, paths, context
+# menus, stored fields, a setting's default), so the old lists are built again. Otherwise leave it: saved lists then stay through updates.
+LIST_FORMAT = 1
 
 
 def _eplist_day():
@@ -1020,11 +1162,9 @@ def _eplist_day_ok(data, today):
 
 
 def _eplist_expired(data):
-    """'' while a saved list is within its life, else the reason: version, format (saved by an older version), age or day."""
+    """'' while a saved list is within its life, else the reason: format (LIST_FORMAT, or saved before it), age or day."""
     import time
-    if data.get('v') != _addon_version():
-        return 'version'
-    if not isinstance(data.get('activity_fp'), list):
+    if data.get('fmt') != LIST_FORMAT or not isinstance(data.get('activity_fp'), list):
         return 'format'
     try:
         max_age = min(float(data.get('max_age') or EPLIST_SAME_DAY_MAX_AGE), EPLIST_ENDED_MAX_AGE)
@@ -1079,7 +1219,9 @@ def _eplist_valid(data):
     seasons = data.get('info') == 'seasons'
     if seasons and stop_window_open():
         # Back right after a video: the services have not synced yet, so any copy that no change of the user dropped may be shown for now
-        if not since or built < since or built <= max(get_hard_invalidated(), _home_float(SEASONS_DROPPED)):
+        if not since or built <= max(get_lists_invalidated(), _home_float(SEASONS_DROPPED), _show_floor(data.get('tmdb_id'), 's')):
+            return False
+        if built < since and (_eplist_expired(data) or built <= _eplist_floor()):  # saved in an earlier session: its life and the floor apply
             return False
         return 'stale'
     if not since:
@@ -1087,29 +1229,52 @@ def _eplist_valid(data):
     expired = _eplist_expired(data)  # version, format (saved by an older version), age, day: the list's own life
     if expired:
         return _eplist_miss(expired)
+    if not data.get('tmdb_id') or not isinstance(data.get('marks_fp'), list):
+        return _eplist_miss('format')
+    dropped = _eplist_dropped(data)
+    if dropped:
+        return _eplist_miss(dropped)
     saved = data.get('activity_fp')
     uses = activity_uses(data.get('info'))
     now = activity_fps(uses)
     if len(saved) != len(now):
         return _eplist_miss('format')
+    moved = False
     for index, (before, after, use) in enumerate(zip(saved, now, uses)):
-        if use == 'off' or before == after or (use == 'idle' and not (before and after)):
-            continue  # off: not shown in the list; idle: an answer missing on one side is not a change
+        if use == 'off' or before == after:
+            continue
+        if use == 'asked' and not (before and after):
+            return _eplist_miss(f'activities:{_ACTIVITY_PROPS[index]}')  # not signed in any more, or signed in since
+        moved = True
+    checked = time.time()
+    marks = marks_fp(data.get('tmdb_id'), data.get('info'))  # always: it also sees a mark made on this device and a retried sync
+    if marks is None:
+        return _eplist_miss('marks:unreadable')
+    for index, (before, after) in enumerate(zip(data['marks_fp'], marks)):
         if before != after:
-            return _eplist_miss(f'activities:{_ACTIVITY_PROPS[index]}')  # a service was asked again since (or is not signed in any more): its data may have moved
-    if built < since:  # saved in an earlier Kodi session: the Home properties of that session are gone, the floor file holds what they held
-        if built <= _eplist_floor():
-            return _eplist_miss('floor')
-        if built <= get_hard_invalidated():
-            return _eplist_miss('user-change')
-        return True  # LastInvalidated is not asked: it is set at every start (a sync of nothing), not by a change of data
-    if seasons and built < _home_float(STOP_AT) and _home_float(RELOADED) < _home_float(STOP_AT):
-        return _eplist_miss('stop-window')  # the window ended without a reload: a list from before the video is never shown
-    # `built` is when the build STARTED, so a change made while it ran also drops it
-    dropped = _home_float(SEASONS_DROPPED) if seasons else _home_float(EPLIST_DROPPED)
-    if built <= max(get_last_invalidated(), get_hard_invalidated(), dropped):
-        return _eplist_miss('invalidated')
+            return _eplist_miss(f'marks:{_ACTIVITY_SERVICES[index]}')
+    kodi_log(f'EpList: marks of the show unchanged ({(time.time() - checked) * 1000:.0f} ms)', 2)
+    if moved:
+        data['_restamp'] = now  # something else on the account moved: keep the new stamps, so no pre-sync is asked for it again
     return True
+
+
+def _eplist_dropped(data):
+    """'' while no drop covers this list, else why. A list saved in an earlier Kodi session has only the floor files to go by."""
+    built = data.get('built') or 0
+    if built <= _eplist_floor():
+        return 'floor'
+    if built <= _show_floor(data.get('tmdb_id')):
+        return 'show'
+    if built <= get_lists_invalidated():
+        return 'user-change'
+    if built < _home_float(EPLIST_SINCE):
+        return ''
+    if data.get('info') == 'seasons':
+        if built < _home_float(STOP_AT) and _home_float(RELOADED) < _home_float(STOP_AT):
+            return 'stop-window'  # the window ended without a reload: a list from before the video is never shown
+        return 'dropped' if built <= _home_float(SEASONS_DROPPED) else ''  # `built` is when the build STARTED
+    return 'dropped' if built <= _home_float(EPLIST_DROPPED) else ''
 
 
 def _read_eplist_raw(paramstring):
@@ -1125,7 +1290,16 @@ def _read_eplist_raw(paramstring):
 def eplist_needs_presync(paramstring):
     """True when a saved list exists whose services have no current answer here: ask them first (container.get_directory)."""
     data = _read_eplist_raw(paramstring)
-    return bool(data and data.get('items') and isinstance(data.get('activity_fp'), list) and activities_need_refresh(data))
+    if not (data and data.get('items') and isinstance(data.get('activity_fp'), list)):
+        return False
+    if data.get('info') == 'seasons' and stop_window_open():
+        return False  # Back right after a video is shown at once (or built, which asks the services itself)
+    if _eplist_expired(data) or _eplist_dropped(data):
+        return False  # it will be built again anyway
+    if activities_need_refresh(data):
+        return True
+    uses = activity_uses(data.get('info'))  # a stamp moved: bring the local marks up to it before they are compared
+    return any(use == 'asked' and before != after for before, after, use in zip(data['activity_fp'], activity_fps(uses), uses))
 
 
 def _read_eplist(paramstring):
@@ -1158,6 +1332,8 @@ def load_eplist_cache(paramstring, handle, validated=None):
     try:
         if data.get('day') != _eplist_day():
             _eplist_refresh_days(data['items'])  # built on an earlier day: the 'x days ago / in x days' values are counted again
+        if data.get('info') == 'seasons':
+            _restamp_season_paths(data['items'])
         kodi_items = _cached_listitems(data, trim=False, path_infolabel=True)  # a full list view, not a skin row: nothing trimmed
     except Exception as exc:
         kodi_log(f'EpList: saved list not usable: {exc}', 1)
@@ -1172,7 +1348,7 @@ def load_eplist_cache(paramstring, handle, validated=None):
     # 7.5.151 (GitHub issue #22): kept by Kodi like any list; a TV show / season list carries its build time (WatchStamp, container._stamp_watched)
     keep = data.get('cache_to_disc', True)
     if data.get('container_content') in ('tvshows', 'seasons') and data.get('built'):
-        stamp = validated if (data.get('_prior') and validated) else data['built']  # an old stamp would make every first look after a start refresh once
+        stamp = validated if (validated and not data.get('_stale')) else data['built']  # checked now: an old stamp would refresh it once on Back
         setProperty(handle, WATCH_STAMP_PROPERTY, f'{float(stamp):.3f}')
     endOfDirectory(handle, updateListing=False, cacheToDisc=keep)
     if data.get('_stale'):
@@ -1181,7 +1357,36 @@ def load_eplist_cache(paramstring, handle, validated=None):
         kodi_log(f'EpList: HIT (stop window, built before the video) {eplist_key(paramstring)} ({len(kodi_items)} items)', 2)
     else:
         kodi_log(f'EpList: HIT {eplist_key(paramstring)} ({len(kodi_items)} items{", saved in an earlier session" if data.get("_prior") else ""})', 2)
+    if data.get('_restamp'):
+        _write_activity_fp(paramstring, data['built'], data['_restamp'])
     return data
+
+
+def _restamp_season_paths(items):
+    """A season item's path carries the reload stamp of the moment it was built (_stamp_season_path); Bingie loads the episodes again only when
+    the path changes, so a saved list takes the current stamp (7.5.165)."""
+    from jurialmunkey.window import get_property
+    stamp = get_property('Widgets.Reload')
+    if not stamp:
+        return
+    for item in items:
+        if (item.get('infolabels') or {}).get('mediatype') != 'season':
+            continue
+        for name, value in list(item.items()):
+            if isinstance(value, str) and value.startswith('plugin://') and 'info=episodes' in value:
+                item[name] = re.sub(r'&lreload=[^&]*', '', value) + f'&lreload={stamp}'
+
+
+def _write_activity_fp(paramstring, built, fps):
+    """Only the activity stamps change, and only if the file is still the list that was shown."""
+    from json import dumps as json_dumps
+    try:
+        data = _read_eplist_raw(paramstring)
+        if data and data.get('built') == built:
+            data['activity_fp'] = fps
+            _write_atomic(_get_cache_path(eplist_key(paramstring)), json_dumps(data))
+    except Exception as exc:
+        kodi_log(f'EpList: activity stamps not updated: {exc}', 1)
 
 
 def save_eplist_cache(paramstring, items, built, container, seasons_total=None, before=None):
@@ -1199,8 +1404,15 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
         info = (getattr(container, 'params', None) or {}).get('info')
         uses = activity_uses(info)
         fps = activity_fps(uses)
-        if any(use != 'off' and old and _activity_fp(old) != new for old, new, use in zip(before or [], fps, uses)):
+        if any(use != 'off' and old and _activity_fp(old, name) != new for old, new, use, name in zip(before or [], fps, uses, _ACTIVITY_SERVICES)):
             return  # a service's data moved while the list was built: it may hold the older answer
+        tmdb_id = (getattr(container, 'params', None) or {}).get('tmdb_id')
+        marks = marks_fp(tmdb_id, info)
+        if marks is None or marks != getattr(container, 'eplist_marks', None):
+            kodi_log(f'EpList: not saved, the marks of the show moved or were not read while the list was built ({eplist_key(paramstring)})', 2)
+            return
+        if getattr(container, 'eplist_settings', None) not in (None, settings_state()):
+            return  # a setting changed while the list was built: the name would say the new settings, the items the old ones
         today = _eplist_day()
         max_age, until = _eplist_life(cached_items, today)
         data = {
@@ -1214,8 +1426,10 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
             'built': built,
             'seasons_total': seasons_total,
             'activity_fp': fps,
+            'tmdb_id': tmdb_id,
+            'marks_fp': marks,
             'day': today,
-            'v': _addon_version(),
+            'fmt': LIST_FORMAT,
             'stable': _eplist_stable(cached_items),
             'max_age': max_age,
             'until': until,
@@ -1237,9 +1451,18 @@ def cleanup_eplists(abort=None):
         names = os.listdir(cache_dir)
     except OSError:
         return 0
+    import time
     for fname in names:
         if abort and abort():
             break
+        if fname.startswith('epfloor_'):
+            path = os.path.join(cache_dir, fname)
+            try:
+                if time.time() - os.path.getmtime(path) > EPLIST_ENDED_MAX_AGE:  # no list this old is shown anyway
+                    os.remove(path)
+            except OSError:
+                pass
+            continue
         if not (fname.endswith('.json') and fname.startswith(('ep_', 'se_'))):
             continue
         path = os.path.join(cache_dir, fname)
@@ -1392,7 +1615,7 @@ def search_key(paramstring):
     """The same search, however its query text was cased or its parameters ordered, shares one key."""
     from urllib.parse import parse_qsl, quote_plus
     clean = []
-    for part in strip_reload(paramstring).split('&'):
+    for part in _strip_stamps(paramstring).split('&'):
         if not part:
             continue
         if part.startswith('query='):
@@ -1403,7 +1626,7 @@ def search_key(paramstring):
             part = 'query=' + quote_plus(value.strip().lower())
         clean.append(part)
     clean = '&'.join(sorted(clean))
-    return 'se_' + _get_cache_key(clean, row=True, salt=_get_settings_salt(True) + '|search')
+    return 'se_' + _get_cache_key(clean, row=True, salt=_get_settings_salt(True) + '|search|')
 
 
 def note_search_request(paramstring):
@@ -1632,10 +1855,10 @@ def _search_life(cached_items, day):
 
 
 def _search_expired(data):
-    """'' while a saved search list is within its life, else the reason: version, age or day (a title in it reached its release date)."""
+    """'' while a saved search list is within its life, else the reason: format, age or day (a title in it reached its release date)."""
     import time
-    if data.get('v') != _addon_version():
-        return 'version'
+    if data.get('fmt') != LIST_FORMAT:
+        return 'format'
     try:
         max_age = min(float(data.get('max_age') or SEARCH_MAX_AGE), SEARCH_MAX_AGE)
     except (TypeError, ValueError):
@@ -1654,7 +1877,7 @@ def _search_state(data):
     built = data.get('built') or 0
     if _search_expired(data):
         return None
-    if built <= get_hard_invalidated() or built <= _search_floor():  # a change the user made (the search floor file holds it across a restart): never served
+    if built <= get_lists_invalidated() or built <= _search_floor():  # a change the user made (the search floor file holds it across a restart): never served
         return None
     if built > get_last_invalidated() and time.time() - built < SEARCH_FRESH:
         return 'fresh'
@@ -1709,7 +1932,7 @@ def save_search_cache(paramstring, items, built, container, origin=None):
             'container_content': container.container_content,
             'params': container.property_params,
             'built': built,
-            'v': _addon_version(),
+            'fmt': LIST_FORMAT,
             'max_age': max_age,
             'until': until,
         }

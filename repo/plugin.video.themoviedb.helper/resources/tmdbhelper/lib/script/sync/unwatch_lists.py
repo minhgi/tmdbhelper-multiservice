@@ -457,7 +457,8 @@ class UnwatchedListBase:
         Dialog().ok(self.name, '\n'.join(lines) if lines else 'Nothing was sent.')
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         executebuiltin('Container.Refresh')
-        reload_widgets()
+        from tmdbhelper.lib.items.widget_cache import item_scope
+        reload_widgets(shows=item_scope(self))
 
 
 class ItemTraktUnwatchedSeasons(UnwatchedListBase):

@@ -88,11 +88,23 @@ class UpdateMonitor(xbmc.Monitor):
         from tmdbhelper.lib.items.widget_cache import drop_eplists, stop_window_open
         drop_eplists(keep_seasons=stop_window_open())  # a note of Kodi's own database during a stop must not end the Back hit of the season list
 
+    @staticmethod
+    def _not_a_library_item(data):
+        from json import loads as json_loads
+        try:
+            info = json_loads(data)
+            number = (info.get('item') or info).get('id')
+            return isinstance(number, int) and number < 1
+        except Exception:
+            return False
+
     def onNotification(self, sender, method, data):
         # 7.5.163: a scan or clean starting / finishing changes nothing by itself (every added or removed item has its own OnUpdate / OnRemove), and
         # skins and widget add-ons run an empty scan just to refresh widgets: that threw every saved list away
         if method in ('VideoLibrary.OnScanStarted', 'VideoLibrary.OnScanFinished', 'VideoLibrary.OnCleanStarted', 'VideoLibrary.OnCleanFinished'):
             return
+        if method == 'VideoLibrary.OnUpdate' and self._not_a_library_item(data):
+            return  # 7.5.165: id -1, an add-on video Kodi noted: not in the library, and Kodi draws its own mark when a list is shown
         if method.startswith('VideoLibrary.'):  # a watched mark or resume point changed in Kodi's own database
             self._drop_episode_lists()
 
@@ -139,7 +151,6 @@ class UpdateMonitor(xbmc.Monitor):
     def onSettingsChanged(self):
         """Language, artwork or watch-service setting changed: make the skins ask for their widgets again.
         Compared with the last state because the add-on also writes its own settings (tokens, flags) and each write comes here."""
-        self._drop_episode_lists()  # any setting may change what an episode list holds (season layout, local database, ...)
         from tmdbhelper.lib.addon.plugin import fresh_settings
         with fresh_settings():  # the service's own Addon object is being reloaded while settings are saved (GitHub issue #19)
             self._react_to_settings()
@@ -155,7 +166,7 @@ class UpdateMonitor(xbmc.Monitor):
             from tmdbhelper.lib.addon.logger import kodi_log
             kodi_log(f'UpdateMonitor: widget settings changed {old} -> {state}, reloading widgets', 2)  # logged so a hook that never fires is visible
             from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
-            reload_widgets(bridge=False)  # a hard invalidation (not a data change of the user's, so no Cross-Service Sync)
+            reload_widgets(bridge=False, keep_lists=True)  # hard for widgets, no Cross-Service Sync; saved lists are named by the settings (7.5.165)
         except Exception as exc:
             from tmdbhelper.lib.addon.logger import kodi_log
             kodi_log(f'UpdateMonitor: settings change check failed: {exc}', 1)

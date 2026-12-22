@@ -187,7 +187,7 @@ def _done(message):
     from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
     Dialog().notification('MDbList', message)
     executebuiltin('Container.Refresh')
-    reload_widgets()
+    reload_widgets(shows=())  # no episode list shows list names; dropped / hold marks are not drawn in one
 
 
 class ItemUserList(ItemSync):

@@ -72,13 +72,21 @@ def _mdb_post(mdb, payload, *path_parts):
 
 
 def _drops_episode_lists(mirror):
-    """A mirror can change a local watched copy after the lists were already refreshed: drop the saved episode lists afterwards."""
+    """A mirror can change a local watched copy after the lists were already refreshed: drop the saved episode lists of its show afterwards."""
+    from inspect import signature
+    names = signature(mirror)
+
     def wrapper(*args, **kwargs):
         try:
             return mirror(*args, **kwargs)
         finally:
-            from tmdbhelper.lib.items.widget_cache import drop_eplists
-            drop_eplists()
+            from tmdbhelper.lib.items.widget_cache import drop_eplists, lists_scope
+            try:
+                given = names.bind(*args, **kwargs).arguments
+                shows = lists_scope([(given.get('tmdb_type', 'tv'), given.get('tmdb_id'))])
+            except TypeError:
+                shows = None
+            drop_eplists(shows=shows)
     wrapper.__name__, wrapper.__doc__ = mirror.__name__, mirror.__doc__
     return wrapper
 

@@ -497,7 +497,8 @@ class ItemSimklSyncBase:
             return
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         executebuiltin('Container.Refresh')
-        reload_widgets()
+        from tmdbhelper.lib.items.widget_cache import item_scope
+        reload_widgets(shows=item_scope(self))
 
     def sync(self):
         self.reset_lastactivities()

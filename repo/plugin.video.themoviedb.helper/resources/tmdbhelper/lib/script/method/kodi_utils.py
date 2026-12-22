@@ -25,10 +25,11 @@ def _reload_bingie_hub_widgets(timestamp):
             xbmc.executebuiltin(f'Skin.SetString({key},{new_url}&reload={timestamp})')
 
 
-def reload_widgets(soft=False, invalidate=True, bridge=True):
+def reload_widgets(soft=False, invalidate=True, bridge=True, keep_lists=False, shows=None):
     """soft=True: a background sync changed data (the widget cache may be served stale while the service rebuilds it).
     invalidate=False: only nudge the skins to re-request (used by the widget warmer once its caches are fresh).
-    bridge=False: this is not a change of the user's data, so Cross-Service Sync need not run (artwork choices)."""
+    bridge=False: this is not a change of the user's data, so Cross-Service Sync need not run (artwork choices).
+    shows: a menu edit, the shows whose saved lists it can change (widget_cache.lists_scope); None = all."""
     """Set widget reload properties for both TMDbHelper and common skin property names.
     TMDbHelper uses TMDbHelper.Widgets.Reload (via jurialmunkey prefix).
     Many skins use their own property names (e.g. widgetreload-movies, widgetreload).
@@ -49,22 +50,27 @@ def reload_widgets(soft=False, invalidate=True, bridge=True):
         home.setProperty('TMDbHelper.Widgets.LastInvalidated', str(time.time()))
         if not soft:
             home.setProperty('TMDbHelper.Widgets.HardInvalidated', str(time.time()))
+        if not soft and not keep_lists:  # keep_lists: a stop or a settings change, the saved lists are handled by their own rules
             try:
-                from tmdbhelper.lib.items.widget_cache import persist_eplist_floor, persist_search_floor
-                persist_eplist_floor()  # 7.5.153: saved episode lists from before this are not shown after a restart either
-                persist_search_floor()  # 7.5.154: nor are saved search lists
+                from tmdbhelper.lib.items.widget_cache import drop_eplists, persist_eplist_floor, persist_search_floor
+                if shows is None:
+                    home.setProperty('TMDbHelper.Widgets.ListsInvalidated', str(time.time()))
+                    persist_eplist_floor()  # 7.5.153: saved episode lists from before this are not shown after a restart either
+                else:
+                    drop_eplists(shows=shows)  # 7.5.168: an edit of one title: the other shows' lists stay
+                persist_search_floor()  # 7.5.154: search lists show marks of any title
             except Exception:
-                pass
+                home.setProperty('TMDbHelper.Widgets.ListsInvalidated', str(time.time()))
     _reload_bingie_hub_widgets(timestamp)
     if invalidate and not soft and bridge:
         from tmdbhelper.lib.monitor.bridge_trigger import request_run
         request_run()   # a change was made in Kodi: Cross-Service Sync runs shortly (setting cross_sync_dynamic)
 
 
-def container_refresh():
+def container_refresh(shows=None):
     from tmdbhelper.lib.addon.plugin import executebuiltin
     executebuiltin('Container.Refresh')
-    reload_widgets()
+    reload_widgets(shows=shows)
 
 
 def split_value(split_value, separator=None, **kwargs):

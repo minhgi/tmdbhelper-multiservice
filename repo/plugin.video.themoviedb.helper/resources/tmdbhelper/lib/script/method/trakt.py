@@ -18,7 +18,7 @@ def like_list(like_list=None, user_slug=None, delete=False, **kwargs):
     user_slug = user_slug or 'me'
     TraktAPI().trakt_syncdata.like_userlist(user_slug=user_slug, list_slug=like_list, confirmation=True, delete=delete)
     from tmdbhelper.lib.script.method.kodi_utils import container_refresh
-    container_refresh()
+    container_refresh(shows=())
 
 
 @is_in_kwargs({'delete_list': True})
@@ -30,7 +30,7 @@ def delete_list(delete_list=None, **kwargs):
         return
     TraktAPI().delete_response('users/me/lists', delete_list)
     from tmdbhelper.lib.script.method.kodi_utils import container_refresh
-    container_refresh()
+    container_refresh(shows=())
 
 
 @is_in_kwargs({'rename_list': True})
@@ -43,7 +43,7 @@ def rename_list(rename_list=None, **kwargs):
         return
     TraktAPI().post_response('users/me/lists', rename_list, postdata={'name': name}, response_method='put')
     from tmdbhelper.lib.script.method.kodi_utils import container_refresh
-    container_refresh()
+    container_refresh(shows=())
 
 
 def sort_list(**kwargs):

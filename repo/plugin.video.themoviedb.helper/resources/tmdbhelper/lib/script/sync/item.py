@@ -279,7 +279,8 @@ class ItemSync(ItemSyncGetters, ItemSyncCachedProperties):
             return
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         executebuiltin('Container.Refresh')
-        reload_widgets()
+        from tmdbhelper.lib.items.widget_cache import item_scope
+        reload_widgets(shows=item_scope(self))
 
     def display_dialog(self):
         if not self.dialog_message:
