@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.161 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.162 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -165,6 +165,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.162 | Fixed: an empty list could leave the busy circle on screen until Back was pressed (with "reuse language invoker" on) |
 | 7.5.159 - 7.5.160 | Context menu: new switches to hide Select player and Choose default player; every context-menu switch now applies without restarting Kodi |
 | 7.5.155 - 7.5.157 | Cross-Service Sync can also copy ratings, Dropped and On Hold, favorites (Trakt and WeTrakr), custom lists with the same name, resume points into Trakt and Reset resume position (each its own setting, Log only by default); Save changes while a service is paused is now on by default (the extra widget reload after a sync was removed in 7.5.161, so widget watched marks can stay old until the next play, mark or restart) |
 | 7.5.153 - 7.5.154 | Season and episode lists you opened before (for example More Episodes from the info dialog) now stay saved also after Kodi is restarted: up to 30 days for a show that has ended, and until the next episode's air date (at most 14 days) for a show still airing. A saved list is checked against your watch services before it is shown and is built again when anything changed (#22). Search-as-you-type results and the keywords you searched for are kept up to 30 days too, also after a restart |

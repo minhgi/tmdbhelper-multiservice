@@ -832,7 +832,11 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 if build_items and not items_only and self.handle != -1 and self._notify_empty() and not self.is_skin_row                         and str(self.params.get('info')).startswith(ACCOUNT_LIST_PREFIXES)                         and get_condvisibility('Window.IsVisible(MyVideoNav.xml)'):  # never a tile in a skin's own row
                     self._finish_empty_row()  # 7.5.111: stay in the list, as Seren's cancel_directory does
                     return
-                # Kodi bounces back from a directory that is never finished: tell the user the list is empty instead
+                # 7.5.162: always close the directory. A failed one still sends Kodi back (and clears a skin row). Left unclosed, with
+                # reuselanguageinvoker on, Kodi does not see the script end until the next call: the busy circle stayed until Back.
+                if build_items and not items_only and self.handle != -1:
+                    from xbmcplugin import endOfDirectory
+                    endOfDirectory(self.handle, succeeded=False, cacheToDisc=False)
                 if build_items and not items_only and self._notify_empty():  # any other list, and skin rows
                     self._notify_empty_popup()
                 return

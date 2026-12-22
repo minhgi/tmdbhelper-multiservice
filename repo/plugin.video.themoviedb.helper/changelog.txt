@@ -1,3 +1,6 @@
+v7.5.162
+- Fixed: an empty list or search row could keep the busy circle until Back was pressed (with "reuse language invoker" on).
+
 v7.5.161
 - Removed: the recheck of saved data and the widget reload after a Cross-Service Sync run. Widget marks can stay old until the next play, mark or restart.
 
