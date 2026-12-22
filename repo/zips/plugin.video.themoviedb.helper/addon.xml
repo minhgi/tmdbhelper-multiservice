@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.160"
+version="7.5.161"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -33,6 +33,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
   <news>
+v7.5.161
+- Removed: the recheck of saved data and the widget reload after a Cross-Service Sync run. Widget marks can stay old until the next play, mark or restart.
+
 v7.5.160
 - Fixed: turning any Settings > Other > Context menu switch on or off now takes effect without restarting Kodi.
 

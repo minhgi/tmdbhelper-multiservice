@@ -297,7 +297,6 @@ class BridgeSync(BridgeExtra):
         self._anime_keys = set()   # Simkl anime episodes taken into this run's Simkl view (mode 2): only ever sources, never removal sources or Simkl targets
         self._run_started = ''     # UTC ISO time this run started
         self._removed = {}         # {service: items the bridge removed this run}, for the finishing notification
-        self._wrote = set()        # other writes this run ('resume', 'wetrakr', ...), with _pushed / _removed: what the widgets refresh for
         self._trakt_progress_failed = False   # set by _trakt_progress_rows / _sync_progress; read by _mirror_resume
         self._trakt_authorized = None         # Trakt's authorization, read once per run (see _trakt_ok)
 
@@ -365,41 +364,6 @@ class BridgeSync(BridgeExtra):
         from jurialmunkey.window import get_property
         get_property(_LAST_RUN_PROP, set_property=str(time.time()))
 
-    def _refresh_after_writes(self):
-        """After a run that wrote something: the saved copies of the written services are re-checked and widget rows are rebuilt.
-        A soft reload, so it does not ask for another bridge run. A quiet run changes nothing."""
-        written = {k for d in (self._pushed, self._removed) for k, v in d.items() if v} | self._wrote
-        if not written:
-            return
-        try:
-            import xbmc
-            if xbmc.Monitor().abortRequested():
-                return
-            if 'resume' in written:
-                written |= {'mdblist', 'simkl'}
-            for target in sorted(written):
-                try:
-                    if target == 'trakt' and self._trakt_ok:
-                        self.trakt.trakt_syncdata.reset_lastactivities()
-                    elif target == 'mdblist' and self._mdb_ok:
-                        self.mdb.mdblist_syncdata.reset_lastactivities()
-                    elif target == 'simkl' and self._simkl_ok:
-                        self.simkl.simkl_syncdata.reset_lastactivities()
-                    elif target == 'wetrakr' and self._wetrakr_ok:
-                        self._wetrakr_client().wetrakr_syncdata.reset_lastactivities()
-                except Exception as exc:
-                    kodi_log(f'BridgeSync: {target} saved copy not reset - {type(exc).__name__}', 1)
-            if self._video_playing():
-                # no reload under a playing video (the stop reloads anyway): rows asked for from now on are rebuilt
-                import time
-                import xbmcgui
-                xbmcgui.Window(10000).setProperty('TMDbHelper.Widgets.LastInvalidated', str(time.time()))
-                return
-            from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
-            reload_widgets(soft=True)
-        except Exception as exc:
-            kodi_log(f'BridgeSync: widgets not refreshed - {type(exc).__name__}', 1)
-
     # ── Entry point ────────────────────────────────────────────────────────────
 
     def run(self, force=False):
@@ -431,7 +395,6 @@ class BridgeSync(BridgeExtra):
         self._simkl_prepared = False
         self._pushed = {}
         self._removed = {}
-        self._wrote = set()
         self._extra_seen = {}
         self._mdb_playback_raw = self._simkl_playback_raw = None
         self._tstamps = {}
@@ -460,7 +423,6 @@ class BridgeSync(BridgeExtra):
             self._simkl_finish()
             self._finish_run()
             self._mark_done()
-            self._refresh_after_writes()
             kodi_log('BridgeSync: reconciliation complete', 1)
             self._ui_close(ui)
             ui = None
@@ -3556,7 +3518,6 @@ class BridgeSync(BridgeExtra):
 
     def _mirror_confirm(self, key):
         """Called after a post answered: remember that this point was mirrored just now (only for a point _mirror_resume chose this run)."""
-        self._wrote.add('resume')
         if key in getattr(self, '_mirror_chosen', ()):
             import time
             self._meta.setdefault('resume_mirrored', {})[key] = time.time()
@@ -3788,7 +3749,6 @@ class BridgeSync(BridgeExtra):
                 done[key] = point['at']
                 landed += 1
         if landed:
-            self._wrote.add('wetrakr')
             kodi_log(f'BridgeSync →WeTrakr: {landed} resume point(s)', 1)
         if landed < len(batch):
             kodi_log(f'BridgeSync: {len(batch) - landed} Trakt resume point(s) not taken by WeTrakr (already watched there, being played, '
