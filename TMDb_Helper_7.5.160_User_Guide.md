@@ -124,6 +124,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 ### Watch services (6.0.203–6.0.204, 6.0.215)
 
 - **A watch service that is switched off disappears from view** (6.0.204). With *Enable Trakt*, *Enable MDBList* or *Enable Simkl* off in Settings → Accounts, that service's row leaves the main menu (and the Trakt rows leave the Movies, TV Shows and People menus, which includes the public Trakt lists such as Trending and Popular), its entry leaves Tools → Sync Tools, its settings fold away (the Details context-menu switch, and for Trakt the page multiplier, next-episode sort, genre icons and request log), and its context-menu entry was already hidden. Everything comes back when the service is switched on again. The In Trakt Lists row of the item details menu and of the Related Lists context menu follows the Trakt switch too (6.0.215; it was the one Trakt-list row that stayed visible).
+- **Another service stands in for Trakt** (7.5.169). With *Enable Trakt* off, the Movies and TV Shows menus show the entries of one other service instead: MDBList; if that is off too, Simkl; then WeTrakr. With Trakt on they look as before. Each service menu keeps all of its own entries. Menus now also update after a service is switched on or off, without restarting Kodi.
 - **MDBList Watchlist TV shows / Movies** list only their own kind again (6.0.203). MDBList now returns the watchlist in separate movie and show groups, and the list showed both.
 
 ### Anime matching and Simkl anime Next Up (6.0.199–6.0.201)
@@ -526,8 +527,8 @@ Open the add-on from **Add-ons → Video add-ons → TMDb Helper**, or put any m
 
 | Row | What it holds |
 |---|---|
-| **Movies** | TMDb movie lists followed by the Trakt movie lists |
-| **TV shows** | TMDb TV lists followed by the Trakt TV lists |
+| **Movies** | TMDb movie lists followed by the Trakt movie lists; with Trakt off, those of MDBList, else Simkl or WeTrakr (7.5.169) |
+| **TV shows** | TMDb TV lists followed by the Trakt TV lists; with Trakt off, those of MDBList, else Simkl or WeTrakr (7.5.169) |
 | **Anime** | Anime hub: Movies and TV Shows submenus, scoped search |
 | **Asian Cinema & TV** | Asian hub: Movies and TV Shows submenus, scoped search |
 | **People** | Lists of people (TMDb and Trakt lists applied to people) |

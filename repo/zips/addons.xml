@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <addons><addon id="plugin.video.themoviedb.helper"
-version="7.5.168"
+version="7.5.169"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,11 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.168
+  <news>v7.5.169
+- Fixed: after switching a watch service on or off, the add-on's menus could stay as they were until Kodi was restarted.
+- Changed: with Trakt off, the Movies and TV Shows menus show the entries of MDBList; if that is off too, those of Simkl or WeTrakr.
+
+v7.5.168
 - Changed: marking, rating or editing a list from the add-on's menus keeps the saved episode lists of your other shows.
 v7.5.167
 - Fixed: an add-on update that added a setting could still throw saved lists away.

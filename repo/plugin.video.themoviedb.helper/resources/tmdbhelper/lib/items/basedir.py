@@ -95,6 +95,18 @@ SERVICE_MENUS = {'dir_trakt': 'service_trakt', 'dir_mdblist': 'service_mdblist',
                  'dir_movie': 'menu_movies', 'dir_tv': 'menu_tv', 'dir_anime_hub': 'menu_anime', 'dir_asian_hub': 'menu_asian'}   # main-menu rows and the switch (Settings) that shows each
 
 
+# Menus that open a window or run an action (a refresh would run them again), and custom nodes (no switch changes them): no MenuState stamp
+NO_STAMP = ('dir_settings', 'dir_tools_action', 'dir_calendar_window', 'dir_calendar_shows_window', 'dir_custom_node')
+
+STAND_IN_ORDER = ('trakt', 'mdblist', 'simkl', 'wetrakr')
+
+
+def _own_rows_service():
+    """ Movies / TV Shows menus hold the rows of ONE watch service (user, 2026-12-22): Trakt while it is on, else the first other one that is on. """
+    service = next((i for i in STAND_IN_ORDER if get_setting(f'service_{i}')), None)
+    return {service: True} if service else {}
+
+
 def _get_basedir_list(item_type=None, trakt=False, tmdb=False, mdblist=False, tvdb=False, simkl=False, wetrakr=False):
     basedir = []
     trakt, mdblist, simkl = (trakt and get_setting('service_trakt')), (mdblist and get_setting('service_mdblist')), (simkl and get_setting('service_simkl'))
@@ -2178,12 +2190,22 @@ class ListBaseDir(ContainerDirectory):
         (info=dir_...) of any other type: for those they start and do nothing, so the menu does not wait for `requests` to be imported first (about 0.3 s). """
         return self.params.get('tmdb_type') in ('movie', 'tv', 'season', 'both')
 
+    def _stamp_menu(self, info):
+        """ 7.5.169 (GitHub issue #22): the switches this menu was built under. If Kodi shows a saved copy after a switch, the service refreshes it
+        once (monitor/menurefresh.py). """
+        if self.handle == -1 or self.is_widget or self.is_skin_row or info in NO_STAMP:
+            return
+        from tmdbhelper.lib.addon.menustate import get_menu_state_key, MENU_STATE_PROPERTY
+        from xbmcplugin import setProperty
+        setProperty(self.handle, MENU_STATE_PROPERTY, get_menu_state_key())
+
     def get_items(self, info=None, **kwargs):
         if not (self.handle == -1 or self.is_widget or self.is_skin_row):
             self.cache_to_disc = False  # menu pages are not saved by Kodi: a saved copy showed the old menu before the new one (GitHub issue #15)
+        self._stamp_menu(info)
         route = {
-            'dir_movie': lambda: _get_basedir_list('movie', tmdb=True, trakt=True),
-            'dir_tv': lambda: _get_basedir_list('tv', tmdb=True, trakt=True),
+            'dir_movie': lambda: _get_basedir_list('movie', tmdb=True, **_own_rows_service()),
+            'dir_tv': lambda: _get_basedir_list('tv', tmdb=True, **_own_rows_service()),
             'dir_anime': lambda: _get_basedir_anime(),
             'dir_anime_hub': lambda: _get_basedir_hub('dir_anime_movies', 'dir_anime', 'anime'),
             'dir_asian_hub': lambda: _get_basedir_hub('dir_asian_movies', 'dir_asian_drama', 'asian'),

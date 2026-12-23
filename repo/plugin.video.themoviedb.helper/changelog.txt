@@ -1,3 +1,7 @@
+v7.5.169
+- Fixed: after switching a watch service on or off, the add-on's menus could stay as they were until Kodi was restarted.
+- Changed: with Trakt off, the Movies and TV Shows menus show the entries of MDBList; if that is off too, those of Simkl or WeTrakr.
+
 v7.5.168
 - Changed: marking, rating or editing a list from the add-on's menus keeps the saved episode lists of your other shows.
 

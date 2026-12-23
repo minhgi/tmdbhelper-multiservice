@@ -10,8 +10,8 @@ _WHEN = {
 # info -> text; {n} = the item type in the row ("movies", "TV shows" or "movies and TV shows"), {N} = the same capitalised
 _BY_INFO = {
     # Main menu
-    'dir_movie': 'Browse movies by popularity, rating, genre, provider and your Trakt lists',
-    'dir_tv': 'Browse TV shows by popularity, rating, genre, provider and your Trakt lists',
+    'dir_movie': 'Browse movies by popularity, rating, genre, provider and the lists of your watch service',
+    'dir_tv': 'Browse TV shows by popularity, rating, genre, provider and the lists of your watch service',
     'dir_anime_hub': 'Anime movies and TV shows from AniList: seasons, trending, popular, top 100 and genres',
     'dir_asian_hub': 'Chinese, Korean, Japanese, Thai and Taiwanese movies and dramas',
     'dir_person': 'Browse popular people, or search for an actor or crew member',
