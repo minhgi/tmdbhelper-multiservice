@@ -1,3 +1,6 @@
+v7.5.173
+- Changed: choosing artwork no longer discards every saved list, only the lists of that show; lists saved while a watch service was paused are kept after it answers again.
+
 v7.5.172
 - Changed: Tools > Clear All Cache now also deletes the saved season, episode, search and home row lists.
 

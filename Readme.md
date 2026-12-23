@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.172 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.173 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -165,7 +165,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
-| 7.5.170–7.5.172 | Other seasons of a show stay saved and open at once after you watch or mark an episode; saved search results are kept when you mark something or change a list; an anime mark, rating or list change waiting for a watch service no longer discards the saved lists of every show; Clear All Cache now deletes the saved lists too |
+| 7.5.170–7.5.173 | Other seasons of a show stay saved and open at once after you watch or mark an episode; saved search results are kept when you mark something or change a list; an anime mark, rating or list change waiting for a watch service no longer discards the saved lists of every show; Clear All Cache now deletes the saved lists too; choosing artwork now discards only that title's lists; lists saved while a service was paused are kept |
 | 7.5.169 | Fixed: menus could stay as they were after switching a watch service on or off, until Kodi was restarted. With Trakt off, the Movies and TV Shows menus now show the lists of MDBList, Simkl or WeTrakr |
 | 7.5.165–7.5.168 | Saved season, episode and search lists are kept much longer: watching or editing one show no longer discards the lists of other shows, and add-on updates and most setting changes keep them |
 | 7.5.164 | Fixed: the add-on left its database files open, which could make Kodi close by itself on Android after browsing for a while |

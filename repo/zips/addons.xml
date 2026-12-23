@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <addons><addon id="plugin.video.themoviedb.helper"
-version="7.5.172"
+version="7.5.173"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,10 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.172
+  <news>v7.5.173
+  - Changed: choosing artwork no longer discards every saved list, only the lists of that show; lists saved while a watch service was paused are kept after it answers again.
+  
+  v7.5.172
   - Changed: Tools &gt; Clear All Cache now also deletes the saved season, episode, search and home row lists.
   
   v7.5.171

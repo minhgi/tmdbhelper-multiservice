@@ -75,13 +75,14 @@ def sort_art_records(records, mode, own_language):
     return sorted(records, key=key)
 
 
-def _after_art_change():
+def _after_art_change(tmdb_type=None, tmdb_id=None):
     """ Show a change of artwork: the lists and widgets reload, and an open calendar window rebuilds its own page (GitHub #20) """
     from tmdbhelper.lib.window.calendar_menu import mark_artwork_changed, calendar_open
     mark_artwork_changed()
     if not calendar_open():  # a refresh would re-run the path under the modal calendar window
         executebuiltin('Container.Refresh')
-    reload_widgets(bridge=False)
+    from tmdbhelper.lib.items.widget_cache import lists_scope  # 7.5.173: only this title's saved lists, not every one
+    reload_widgets(bridge=False, shows=() if tmdb_type in ('collection', 'person') else lists_scope([(tmdb_type, tmdb_id)]))
 
 
 class _ArtworkSelector():
@@ -251,7 +252,7 @@ class _ArtworkSelector():
         artwork_type = self.select_type(ftv_type if season is None else 'season', blacklist, item_artwork=item_artwork)
         if not artwork_type:
             if container_refresh:
-                _after_art_change()
+                _after_art_change(tmdb_type, tmdb_id)
             return
 
         # Get artwork of type from every source (TMDb, fanart.tv and, when set up, TheTVDB)
@@ -323,7 +324,7 @@ class _ArtworkSelector():
 
         # Refresh container to display new artwork
         if container_refresh:
-            _after_art_change()
+            _after_art_change(tmdb_type, tmdb_id)
         self.ftv_api.cache_refresh = old_cache_refresh  # Set it back to previous setting
         if tvdb_api:
             tvdb_api.cache_refresh = old_tvdb_refresh

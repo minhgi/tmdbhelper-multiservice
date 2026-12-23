@@ -1089,8 +1089,10 @@ def activities_need_refresh(data):
     """True when a service this list was built with has no current answer here (a new Kodi session, or the answer expired): the services must be
     asked again (the same calls a build makes first) before the saved list can be compared with them."""
     from jurialmunkey.window import get_property
-    for saved, name, use in zip(data.get('activity_fp') or [], _ACTIVITY_PROPS, activity_uses(data.get('info'))):
-        if not saved or use != 'asked':
+    from tmdbhelper.lib.addon.api_limit import blocked_until
+    for saved, name, use, service in zip(data.get('activity_fp') or [], _ACTIVITY_PROPS, activity_uses(data.get('info')), _ACTIVITY_SERVICES):
+        back = service in (data.get('paused') or ()) and not blocked_until(service)  # saved while paused, answering again: ask it
+        if not (saved or back) or use != 'asked':
             continue
         now = get_property(name) or ''
         if not now or _activity_expired(now):
@@ -1262,7 +1264,8 @@ def _eplist_valid(data):
     for index, (before, after, use) in enumerate(zip(saved, now, uses)):
         if use == 'off' or before == after:
             continue
-        if use == 'asked' and not (before and after):
+        back = not before and after and _ACTIVITY_SERVICES[index] in (data.get('paused') or ())  # 7.5.173: the marks below decide
+        if use == 'asked' and not (before and after) and not back:
             return _eplist_miss(f'activities:{_ACTIVITY_PROPS[index]}')  # not signed in any more, or signed in since
         moved = True
     checked = time.time()
@@ -1423,6 +1426,12 @@ def _write_activity_fp(paramstring, built, fps):
         kodi_log(f'EpList: activity stamps not updated: {exc}', 1)
 
 
+def _paused_unanswered(uses, fps):
+    """The services this list asks that gave no answer because the add-on holds them back (request limit). Their empty stamp is not a sign-out."""
+    from tmdbhelper.lib.addon.api_limit import blocked_until
+    return [name for use, fp, name in zip(uses, fps, _ACTIVITY_SERVICES) if use == 'asked' and not fp and blocked_until(name)]
+
+
 def save_eplist_cache(paramstring, items, built, container, seasons_total=None, before=None):
     """built / before: time.time() and activity_snapshot() from before the build started."""
     from json import dumps as json_dumps
@@ -1461,6 +1470,7 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
             'built': built,
             'seasons_total': seasons_total,
             'activity_fp': fps,
+            'paused': _paused_unanswered(uses, fps),  # 7.5.173: no stamp because the service was paused
             'tmdb_id': tmdb_id,
             'season': season,
             'marks_fp': marks,
