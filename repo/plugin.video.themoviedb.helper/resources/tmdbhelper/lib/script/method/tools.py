@@ -165,11 +165,11 @@ def sync_rebuild():
 
 
 def clear_cache():
-    """Clear All Cache: the TMDb, Trakt, fanart.tv, TheTVDB, OMDb and item details caches in one go (after one question), with no picker.
+    """Clear All Cache: the saved lists and the TMDb, Trakt, fanart.tv, TheTVDB, OMDb and item details caches in one go (after one question), with no picker.
     The search history and the Anime / Asian list caches have their own entries in this menu."""
     from xbmcgui import Dialog
     from tmdbhelper.lib.addon.dialog import BusyDialog
-    if not Dialog().yesno(TITLE, 'Clear all cached TMDb, Trakt, fanart.tv, TheTVDB, OMDb and item details data?\n\nIt is rebuilt as you browse.'):
+    if not Dialog().yesno(TITLE, 'Clear all cached TMDb, Trakt, fanart.tv, TheTVDB, OMDb and item details data, and the saved lists?\n\nIt is rebuilt as you browse.'):
         return
 
     def caches():
@@ -183,6 +183,8 @@ def clear_cache():
 
     failed = []
     with BusyDialog():
+        from tmdbhelper.lib.items.widget_cache import clear_cache as clear_saved_lists
+        clear_saved_lists()   # 7.5.172: saved season, episode, search and home row lists (it logs its own failure)
         for name, make in caches():
             try:
                 make()._cache.ret_cache()._do_delete()

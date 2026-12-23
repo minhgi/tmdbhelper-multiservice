@@ -240,7 +240,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 
 ### Tools menu: Clear All Cache (7.0.60–7.0.61)
 
-- **Clear All Cache clears all the caches** (7.0.60–7.0.61; TheTVDB added in 7.0.69). Tools → Clear Cache Tool → Clear All Cache was called Clear Cache and opened a list where you picked one cache and confirmed each pick. It now asks once, then clears the TMDb, Trakt, fanart.tv, TheTVDB, OMDb and item details caches together (TheTVDB since 7.0.69). Clear Search History and Clear Anime and Asian Lists Cache keep their own entries.
+- **Clear All Cache clears all the caches** (7.0.60–7.0.61; TheTVDB added in 7.0.69). Tools → Clear Cache Tool → Clear All Cache was called Clear Cache and opened a list where you picked one cache and confirmed each pick. It now asks once, then clears the TMDb, Trakt, fanart.tv, TheTVDB, OMDb and item details caches together (TheTVDB since 7.0.69). Clear Search History and Clear Anime and Asian Lists Cache keep their own entries. Since 7.5.172 it also deletes the saved season, episode, search and home row lists, and the recent searches used to prepare results; the first visit to each list afterwards is slower.
 
 ### Playback: no Trakt start after a stop (7.0.62)
 
@@ -1009,7 +1009,7 @@ All under **TMDb Helper → Tools** (rows described in section 4) or in Settings
 |---|---|
 | Back up settings, Trakt sync data, awards cache, widget cache and player configs to a zip | Tools → Backup and Reset → **Backup Settings**, or Settings → Expert → *Backup Settings & Data* |
 | Restore from a backup (restart Kodi afterwards) | Tools → Backup and Reset → **Restore Settings**, or *Restore Settings & Data* |
-| Clear cached TMDb, Trakt, fanart.tv, TheTVDB, OMDb and item data | Tools → Clear Cache Tool → **Clear All Cache** (all six at once, after one question), or **Clear Cache** (pick one, same picker as Settings → Expert → *Delete cache*) |
+| Clear cached TMDb, Trakt, fanart.tv, TheTVDB, OMDb and item data, and the saved lists (7.5.172) | Tools → Clear Cache Tool → **Clear All Cache** (all six at once, after one question), or **Clear Cache** (pick one, same picker as Settings → Expert → *Delete cache*) |
 | Clear saved search history | Tools → Clear Cache Tool → **Clear Search History** |
 | Clear the saved results of the Anime and Asian lists, the saved AniList to TMDb matches, the saved Simkl calendar files and the anime scores | Tools → Clear Cache Tool → **Clear Anime and Asian Lists Cache** |
 | Rebuild TMDb Helper's copy of your Kodi library details | Settings → Other → **Refresh Cached Kodi Library details** |

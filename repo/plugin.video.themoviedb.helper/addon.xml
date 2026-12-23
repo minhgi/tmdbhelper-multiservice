@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.171"
+version="7.5.172"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,10 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.171
+  <news>v7.5.172
+  - Changed: Tools &gt; Clear All Cache now also deletes the saved season, episode, search and home row lists.
+  
+  v7.5.171
   - Fixed: a rating or list change that had to wait for a watch service threw away the saved lists of every show.
   
   v7.5.170
