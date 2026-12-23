@@ -83,7 +83,7 @@ def _drops_episode_lists(mirror):
             from tmdbhelper.lib.items.widget_cache import drop_eplists, lists_scope
             try:
                 given = names.bind(*args, **kwargs).arguments
-                shows = lists_scope([(given.get('tmdb_type', 'tv'), given.get('tmdb_id'))])
+                shows = lists_scope([(given.get('tmdb_type', 'tv'), given.get('tmdb_id'), given.get('season'))])
             except TypeError:
                 shows = None
             drop_eplists(shows=shows)

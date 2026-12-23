@@ -1,3 +1,11 @@
+v7.5.171
+- Fixed: a rating or list change that had to wait for a watch service threw away the saved lists of every show.
+
+v7.5.170
+- Changed: after an episode is watched or marked, only that season's list and the season overview are built again. The other seasons of the show stay saved and open at once.
+- Fixed: an anime episode mark that had to wait for a watch service threw away the saved lists of every show.
+- Changed: saved search results are kept when you mark something or change a list. They show at once and are refreshed in the background, so an old watched mark can show once.
+
 v7.5.169
 - Fixed: after switching a watch service on or off, the add-on's menus could stay as they were until Kodi was restarted.
 - Changed: with Trakt off, the Movies and TV Shows menus show the entries of MDBList; if that is off too, those of Simkl or WeTrakr.

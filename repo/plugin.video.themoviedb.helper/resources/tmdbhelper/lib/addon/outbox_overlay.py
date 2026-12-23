@@ -265,10 +265,23 @@ def clear_entry(service, entry):
 
 
 def _drop_episode_lists(entry):
-    from tmdbhelper.lib.items.widget_cache import drop_eplists
+    from tmdbhelper.lib.items.widget_cache import drop_eplists, lists_scope
     tmdb = str(entry.get('tmdb') or '')
-    media = entry.get('media')
-    shows = () if media == 'movie' else (tmdb,) if media in ('ep', 'season', 'show') and tmdb.isdigit() else None
+    media, season = entry.get('media'), entry.get('season')
+    if media == 'anime':  # no TMDb id of its own: the key names the show when the player did ('ep:<show>:<season>:<episode>')
+        parts = str(entry.get('key') or '').split(':')
+        if len(parts) == 4 and parts[0] == 'ep' and parts[1].isdigit():
+            drop_eplists(shows=lists_scope([('tv', parts[1], parts[2])]))
+        else:
+            drop_eplists(shows=())  # nothing is written to the local copy for it (7.5.170: it used to drop every show)
+        return
+    target = entry.get('target') if media in ('rate', 'list') else media  # a rating / list change says what it is on in 'target'
+    if target == 'movie':
+        shows = ()
+    elif target in ('ep', 'season', 'show') and tmdb.isdigit():
+        shows = lists_scope([('tv', tmdb, season if target != 'show' else None)])
+    else:
+        shows = None
     drop_eplists(shows=shows)
 
 

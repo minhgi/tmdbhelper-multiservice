@@ -432,10 +432,10 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             self.wetrakr_playdata.pre_sync_join()
 
         # 7.5.165: the show's marks as the items are about to read them; a list they move under is not saved
-        from tmdbhelper.lib.items.widget_cache import EPLIST_INFOS, marks_fp, settings_state
+        from tmdbhelper.lib.items.widget_cache import EPLIST_INFOS, marks_fp, settings_state, eplist_season
         if self.params.get('info') in EPLIST_INFOS:
             self.eplist_settings = settings_state()
-            self.eplist_marks = marks_fp(self.params.get('tmdb_id'), self.params.get('info'))
+            self.eplist_marks = marks_fp(self.params.get('tmdb_id'), self.params.get('info'), eplist_season(self.params))
 
         # Finalise listitems in parallel threads
         with TimerList(self.timer_lists, '--make', log_threshold=0.05, logging=self.log_timers):

@@ -52,13 +52,14 @@ def reload_widgets(soft=False, invalidate=True, bridge=True, keep_lists=False, s
             home.setProperty('TMDbHelper.Widgets.HardInvalidated', str(time.time()))
         if not soft and not keep_lists:  # keep_lists: a stop or a settings change, the saved lists are handled by their own rules
             try:
-                from tmdbhelper.lib.items.widget_cache import drop_eplists, persist_eplist_floor, persist_search_floor
+                from tmdbhelper.lib.items.widget_cache import drop_eplists, persist_eplist_floor, persist_search_floor, note_search_change
                 if shows is None:
                     home.setProperty('TMDbHelper.Widgets.ListsInvalidated', str(time.time()))
                     persist_eplist_floor()  # 7.5.153: saved episode lists from before this are not shown after a restart either
+                    persist_search_floor()  # 7.5.154: may be another account or new artwork: saved searches go
                 else:
                     drop_eplists(shows=shows)  # 7.5.168: an edit of one title: the other shows' lists stay
-                persist_search_floor()  # 7.5.154: search lists show marks of any title
+                    note_search_change()  # 7.5.170: saved searches stay and are refreshed
             except Exception:
                 home.setProperty('TMDbHelper.Widgets.ListsInvalidated', str(time.time()))
     _reload_bingie_hub_widgets(timestamp)

@@ -438,7 +438,7 @@ class PlayerScrobbler():
         try:
             from tmdbhelper.lib.items.widget_cache import note_reload
             from tmdbhelper.lib.items.widget_cache import lists_scope
-            after_stop = note_reload(shows=lists_scope([(self.tmdb_type, self.tmdb_id)]))
+            after_stop = note_reload(shows=lists_scope([(self.tmdb_type, self.tmdb_id, getattr(self, 'season', None))]))
         except Exception as exc:
             kodi_log(f'EpList: reload not noted: {exc}', 1)
         label = self._item_label
@@ -1680,11 +1680,11 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         """lists_scope of what is playing, from the scrobblers' identities (not self.tmdb_id, an episode id for some external plays)."""
         try:
             from tmdbhelper.lib.items.widget_cache import lists_scope
-            pairs = [(getattr(s, 'tmdb_type', ''), getattr(s, 'tmdb_id', None)) for s in (
+            pairs = [(getattr(s, 'tmdb_type', ''), getattr(s, 'tmdb_id', None), getattr(s, 'season', None)) for s in (
                 getattr(self, 'scrobbler', None), getattr(self, 'mdb_scrobbler', None),
                 getattr(self, 'simkl_scrobbler', None), getattr(self, 'wetrakr_scrobbler', None)) if s]
             identity = getattr(self, '_lists_identity', None) or {}
-            pairs.append((identity.get('tmdb_type'), identity.get('tmdb_id')))
+            pairs.append((identity.get('tmdb_type'), identity.get('tmdb_id'), identity.get('season')))
             return lists_scope(pairs, getattr(self, '_lists_real_item', True))
         except Exception as exc:
             kodi_log(f'EpList: played show not known: {exc}', 1)
