@@ -151,7 +151,7 @@ class WidgetWarmer(SafeThread):
             self._backoff[key] = now + WARMER_BACKOFF_FAILED
             forget(key)  # empty now: do not keep serving the old items
             return True
-        save_cache(paramstring, items, container.plugin_category, container.container_content, touch=False, row=row)
+        save_cache(paramstring, items, container.plugin_category, container.container_content, touch=False, row=row, **container._row_info())
         self._built += 1
         kodi_log(f'WidgetWarmer: rebuilt {key}', 2)
         return True
@@ -191,7 +191,7 @@ class WidgetWarmer(SafeThread):
             if not items or (row and (container.container_update or container.container_refresh)):
                 self._backoff[key] = now + WARMER_BACKOFF_FAILED
                 return
-            save_cache(paramstring, items, container.plugin_category, container.container_content, touch=False, row=row)
+            save_cache(paramstring, items, container.plugin_category, container.container_content, touch=False, row=row, **container._row_info())
             kodi_log(f'WidgetWarmer: seeded {key}', 2)
             self._seeding = True
             return

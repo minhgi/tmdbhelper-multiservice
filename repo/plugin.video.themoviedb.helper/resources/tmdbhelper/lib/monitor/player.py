@@ -130,6 +130,21 @@ class ReloadGate:
 
 RELOAD_GATE = ReloadGate()
 
+# 7.5.177: titles of the stops waiting for their reload (the gate keeps only the last reload asked for); None in it = one is not known
+_RELOAD_TITLES, _RELOAD_TITLES_LOCK = set(), RLock()
+
+
+def _add_reload_title(titles):
+    with _RELOAD_TITLES_LOCK:
+        _RELOAD_TITLES.update(titles if titles else (None,))
+
+
+def _take_reload_titles():
+    with _RELOAD_TITLES_LOCK:
+        taken = None if not _RELOAD_TITLES or None in _RELOAD_TITLES else tuple(sorted(_RELOAD_TITLES))
+        _RELOAD_TITLES.clear()
+    return taken
+
 
 def _stop_window_guard(stop_at, play_at, label='', shows=None):
     """ 7.5.131: a stop that no service reloads after (no watch service signed in, an external add-on that reported nothing) still owes the season
@@ -428,6 +443,11 @@ class PlayerScrobbler():
         SafeThread(target=run).start()
 
     def _reload_lists(self, note=''):
+        try:
+            from tmdbhelper.lib.items.widget_cache import title_scope
+            _add_reload_title(title_scope([(self.tmdb_type, self.tmdb_id)]))
+        except Exception:
+            _add_reload_title(None)
         if not RELOAD_GATE.defer(self._reload_now, note):
             self._reload_now(note)
 
@@ -442,10 +462,10 @@ class PlayerScrobbler():
         except Exception as exc:
             kodi_log(f'EpList: reload not noted: {exc}', 1)
         label = self._item_label
-        SafeThread(target=self._reload_open_list, args=(note, label, after_stop)).start()
+        SafeThread(target=self._reload_open_list, args=(note, label, after_stop, _take_reload_titles())).start()
 
     @staticmethod
-    def _reload_open_list(note, label, after_stop=True):
+    def _reload_open_list(note, label, after_stop=True, titles=None):
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         from xbmc import executebuiltin
         prebuilt = False
@@ -455,7 +475,7 @@ class PlayerScrobbler():
             prebuilt = bool(paramstring) and rebuild_seasons_list(paramstring)
         except Exception as exc:
             kodi_log(f'EpList: season list not rebuilt: {exc}', 1)
-        reload_widgets(keep_lists=True)  # first: the refreshed season list then takes the new reload stamp
+        reload_widgets(keep_lists=True, titles=titles)  # first: the refreshed season list then takes the new reload stamp
         executebuiltin('Container.Refresh')
         kodi_log(f'Post-stop refresh {label}: {note + ", " if note else ""}list and widgets reloaded{" (season list prebuilt)" if prebuilt else ""}', 1)
 

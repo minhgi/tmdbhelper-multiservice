@@ -145,11 +145,11 @@ class CronJobMonitor(SafeThread):
             for fname in os.listdir(cache_dir):
                 if self.update_monitor.abortRequested():
                     return
-                if not fname.endswith('.json') or fname.startswith(('ep_', 'se_')):  # ep_* season / episode lists, se_* search lists: their own life and cleanup (widget_cache.cleanup_eplists)
+                if not fname.endswith(('.json', '.lst')) or fname.startswith(('ep_', 'se_')):  # ep_* season / episode lists, se_* search lists: their own life and cleanup (widget_cache.cleanup_eplists)
                     continue
                 fpath = os.path.join(cache_dir, fname)
                 try:
-                    if now - os.path.getmtime(fpath) > max_age:
+                    if now - os.path.getmtime(fpath) > (3 * max_age if fname.endswith('.lst') else max_age):  # a saved row: 3 days (public ones are shown that long)
                         xbmcvfs.delete(fpath)
                         removed += 1
                 except OSError:
@@ -337,6 +337,10 @@ class CronJobMonitor(SafeThread):
             newest_time = datetime.strptime(newest[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=timezone.utc).timestamp()
         except ValueError:
             newest_time = 0
+        from tmdbhelper.lib.items.widget_cache import own_viewing
+        if newest_time and not sync_behind and own_viewing(newest_time):  # a sync that is behind is still asked to catch up
+            self._widget_stamp_handled = newest  # this Kodi made that viewing: the rows holding the title were already ended
+            return
         cache_behind = bool(newest_time) and caches_older_than(newest_time)
         if not sync_behind and not cache_behind:
             self._widget_stamp_handled = newest  # nothing is behind: nothing to ask for until Trakt reports a newer viewing

@@ -295,7 +295,8 @@ class ItemWeTrakrSyncBase:
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         executebuiltin('Container.Refresh')
         from tmdbhelper.lib.items.widget_cache import item_scope
-        reload_widgets(shows=item_scope(self))
+        from tmdbhelper.lib.items.widget_cache import item_titles
+        reload_widgets(shows=item_scope(self), titles=item_titles(self))
 
     def _cross_sync(self):
         """ No-op hook: Set as watched / unwatched override it to mirror the action to the other services """

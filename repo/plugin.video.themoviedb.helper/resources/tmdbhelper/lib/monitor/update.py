@@ -98,6 +98,16 @@ class UpdateMonitor(xbmc.Monitor):
         except Exception:
             return False
 
+    @staticmethod
+    def _is_movie_note(data):
+        """A library note about a movie, music video or movie set: no season, episode or search list shows anything of it."""
+        from json import loads as json_loads
+        try:
+            info = json_loads(data)
+            return (info.get('item') or info).get('type') in ('movie', 'musicvideo', 'set')
+        except Exception:
+            return False
+
     def onNotification(self, sender, method, data):
         # 7.5.163: a scan or clean starting / finishing changes nothing by itself (every added or removed item has its own OnUpdate / OnRemove), and
         # skins and widget add-ons run an empty scan just to refresh widgets: that threw every saved list away
@@ -105,6 +115,8 @@ class UpdateMonitor(xbmc.Monitor):
             return
         if method == 'VideoLibrary.OnUpdate' and self._not_a_library_item(data):
             return  # 7.5.165: id -1, an add-on video Kodi noted: not in the library, and Kodi draws its own mark when a list is shown
+        if method in ('VideoLibrary.OnUpdate', 'VideoLibrary.OnRemove') and self._is_movie_note(data):
+            return  # 7.5.175: a movie added, changed or removed in the library threw every saved episode list away
         if method.startswith('VideoLibrary.'):  # a watched mark or resume point changed in Kodi's own database
             self._drop_episode_lists()
 

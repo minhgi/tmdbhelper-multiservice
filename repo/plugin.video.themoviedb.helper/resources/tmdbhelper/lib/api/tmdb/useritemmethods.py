@@ -12,12 +12,12 @@ class TMDbUserItemMethods():
         Dialog().ok(header, message + 'Status message: {}'.format(response.get('status_message')))
 
     @staticmethod
-    def refresh_listing(response, remove=False, shows=None):
+    def refresh_listing(response, remove=False, shows=None, titles=None):
         if not response:
             return
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         from tmdbhelper.lib.addon.plugin import executebuiltin
-        reload_widgets(shows=shows)
+        reload_widgets(shows=shows, titles=titles)
         executebuiltin('Container.Refresh')
 
     def sync_item(self, route, tmdb_type, tmdb_id, *args, confirmation=True, remove=False, **kwargs):
@@ -27,8 +27,8 @@ class TMDbUserItemMethods():
         response = self.get_authorised_response_json_v3(url_path, postdata=postdata, method='json')
         if confirmation:
             self.confirm_sync_item(response, f'{get_localized(1210) if remove else get_localized(15019)} {route}', tmdb_type, tmdb_id)
-        from tmdbhelper.lib.items.widget_cache import lists_scope
-        self.refresh_listing(response, remove, shows=lists_scope([(tmdb_type, tmdb_id)]))
+        from tmdbhelper.lib.items.widget_cache import lists_scope, title_scope
+        self.refresh_listing(response, remove, shows=lists_scope([(tmdb_type, tmdb_id)]), titles=title_scope([(tmdb_type, tmdb_id)]))
         return response
 
     def sync_list_item(self, list_id, tmdb_type, tmdb_id, *args, confirmation=True, remove=False, list_name=None, **kwargs):
@@ -38,8 +38,8 @@ class TMDbUserItemMethods():
         response = self.get_authorised_response_json(url_path, postdata=postdata, method='json_delete' if remove else 'json')
         if confirmation:
             self.confirm_sync_item(response, f'{list_name or list_id} - {get_localized(1210) if remove else get_localized(15019)}', tmdb_type, tmdb_id)
-        from tmdbhelper.lib.items.widget_cache import lists_scope
-        self.refresh_listing(response, remove, shows=lists_scope([(tmdb_type, tmdb_id)]))
+        from tmdbhelper.lib.items.widget_cache import lists_scope, title_scope
+        self.refresh_listing(response, remove, shows=lists_scope([(tmdb_type, tmdb_id)]), titles=title_scope([(tmdb_type, tmdb_id)]))
         return response
 
     def check_item_status(self, route, tmdb_type, tmdb_id, *args, **kwargs):

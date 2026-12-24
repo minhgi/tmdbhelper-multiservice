@@ -107,7 +107,9 @@ def _report(heading, done, failed):
 
 def _refresh_widgets():
     from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
-    reload_widgets()
+    from tmdbhelper.lib.items.widget_cache import note_search_change
+    reload_widgets(keep_lists=True)  # 7.5.175: a sync changes marks only; each saved list checks its own show's marks when opened
+    note_search_change()
 
 
 def _bridge_busy():

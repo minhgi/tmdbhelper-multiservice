@@ -18,7 +18,7 @@ def like_list(like_list=None, user_slug=None, delete=False, **kwargs):
     user_slug = user_slug or 'me'
     TraktAPI().trakt_syncdata.like_userlist(user_slug=user_slug, list_slug=like_list, confirmation=True, delete=delete)
     from tmdbhelper.lib.script.method.kodi_utils import container_refresh
-    container_refresh(shows=())
+    container_refresh(shows=(), titles=())
 
 
 @is_in_kwargs({'delete_list': True})
@@ -30,7 +30,7 @@ def delete_list(delete_list=None, **kwargs):
         return
     TraktAPI().delete_response('users/me/lists', delete_list)
     from tmdbhelper.lib.script.method.kodi_utils import container_refresh
-    container_refresh(shows=())
+    container_refresh(shows=(), titles=())
 
 
 @is_in_kwargs({'rename_list': True})
@@ -43,7 +43,7 @@ def rename_list(rename_list=None, **kwargs):
         return
     TraktAPI().post_response('users/me/lists', rename_list, postdata={'name': name}, response_method='put')
     from tmdbhelper.lib.script.method.kodi_utils import container_refresh
-    container_refresh(shows=())
+    container_refresh(shows=(), titles=())
 
 
 def sort_list(**kwargs):
@@ -84,7 +84,9 @@ def refresh_trakt_sync(**kwargs):
     for item_type in choices[x][2]:
         SyncData(trakt_api).sync(item_type, keys, forced=True)
     executebuiltin('Container.Refresh')
-    reload_widgets()
+    reload_widgets(keep_lists=True)  # 7.5.175: see tools._refresh_widgets
+    from tmdbhelper.lib.items.widget_cache import note_search_change
+    note_search_change()
 
 
 def get_stats(**kwargs):

@@ -1,3 +1,17 @@
+v7.5.177
+- Changed: home rows stay saved across a Kodi restart, and after a video or a menu mark only the rows holding that title and your personal rows are built again.
+- Changed: public rows (Trending, Popular and the like) are shown at once after a start when up to 3 days old (with Hide Watched off), then renewed in the background.
+- Note: a watched mark made on another device can take longer to appear on a row you did not touch.
+
+v7.5.176
+- Changed: saved season, episode and search lists are stored compressed (several times smaller). Lists saved before are still used.
+- Changed: the daily cleanup removes saved lists that can no longer be shown, and above 50 MB the least recently used ones.
+
+v7.5.175
+- Changed: saved episode lists of older seasons are kept up to 14 days, and the newest season of a running show with no announced air date up to 7 days (before: 1 day).
+- Changed: adding or changing a movie in Kodi's library, and the sync maintenance tools, no longer throw away every saved list.
+- Fixed: with only Simkl watched marks on, a saved episode list could miss a whole show being marked completed elsewhere.
+
 v7.5.174
 - Changed: players that open a direct address (Seren, POV and others) start about 2 seconds sooner; the wait is kept for players that search through folders.
 - Changed: the next episode is prepared for Up Next only when Up Next is installed and enabled, and only after playback starts; the rest of the show is no longer built.

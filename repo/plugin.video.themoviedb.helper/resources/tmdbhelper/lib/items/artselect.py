@@ -81,8 +81,9 @@ def _after_art_change(tmdb_type=None, tmdb_id=None):
     mark_artwork_changed()
     if not calendar_open():  # a refresh would re-run the path under the modal calendar window
         executebuiltin('Container.Refresh')
-    from tmdbhelper.lib.items.widget_cache import lists_scope  # 7.5.173: only this title's saved lists, not every one
-    reload_widgets(bridge=False, shows=() if tmdb_type in ('collection', 'person') else lists_scope([(tmdb_type, tmdb_id)]))
+    from tmdbhelper.lib.items.widget_cache import lists_scope, title_scope  # 7.5.173: only this title's saved lists, not every one
+    reload_widgets(bridge=False, shows=() if tmdb_type in ('collection', 'person') else lists_scope([(tmdb_type, tmdb_id)]),
+                   titles=title_scope([(tmdb_type, tmdb_id)]))
 
 
 class _ArtworkSelector():

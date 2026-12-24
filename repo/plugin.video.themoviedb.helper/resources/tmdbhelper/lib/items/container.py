@@ -437,11 +437,21 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             self.eplist_settings = settings_state()
             self.eplist_marks = marks_fp(self.params.get('tmdb_id'), self.params.get('info'), eplist_season(self.params))
 
+        if self.is_widget or self.is_skin_row:
+            try:
+                from tmdbhelper.lib.items.widget_cache import row_titles
+                self.row_titles = row_titles(items)  # before Hide Watched or a filter removes any
+            except Exception:
+                self.row_titles = None
+
         # Finalise listitems in parallel threads
         with TimerList(self.timer_lists, '--make', log_threshold=0.05, logging=self.log_timers):
             items = self.make_items(items)
 
         return items
+
+    def _row_info(self):
+        return {'built': getattr(self, 'rows_built', None), 'titles': getattr(self, 'row_titles', None), 'hides': bool(self.hide_watched)}
 
     def add_items(self, items):
         from xbmcplugin import addDirectoryItems
@@ -786,6 +796,8 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                     note_used(self.paramstring, row)
                     return
 
+        import time as _time
+        self.rows_built = _time.time()  # 7.5.177: a saved row carries the start of its build
         eplist = self.is_eplist_cache and not items_only and build_items
         if eplist:
             import time
@@ -867,10 +879,10 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 # Widget cache: save built items before adding to Kodi directory
                 if self.is_widget:
                     from tmdbhelper.lib.items.widget_cache import save_cache
-                    save_cache(self.paramstring, items, self.plugin_category, self.container_content)
+                    save_cache(self.paramstring, items, self.plugin_category, self.container_content, **self._row_info())
                 elif self.is_skin_row and not (self.container_update or self.container_refresh):
                     from tmdbhelper.lib.items.widget_cache import save_cache
-                    save_cache(self.paramstring, items, self.plugin_category, self.container_content, row=True)
+                    save_cache(self.paramstring, items, self.plugin_category, self.container_content, row=True, **self._row_info())
                 elif eplist:
                     from tmdbhelper.lib.items.widget_cache import save_eplist_cache
                     save_eplist_cache(self.paramstring, items, eplist_built, self, self._eplist_seasons_total() if self.params.get('info') == 'episodes' else None, eplist_before)

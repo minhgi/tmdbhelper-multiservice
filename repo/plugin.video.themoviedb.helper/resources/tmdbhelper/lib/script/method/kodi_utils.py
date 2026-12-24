@@ -25,11 +25,12 @@ def _reload_bingie_hub_widgets(timestamp):
             xbmc.executebuiltin(f'Skin.SetString({key},{new_url}&reload={timestamp})')
 
 
-def reload_widgets(soft=False, invalidate=True, bridge=True, keep_lists=False, shows=None):
+def reload_widgets(soft=False, invalidate=True, bridge=True, keep_lists=False, shows=None, titles=None):
     """soft=True: a background sync changed data (the widget cache may be served stale while the service rebuilds it).
     invalidate=False: only nudge the skins to re-request (used by the widget warmer once its caches are fresh).
     bridge=False: this is not a change of the user's data, so Cross-Service Sync need not run (artwork choices).
-    shows: a menu edit, the shows whose saved lists it can change (widget_cache.lists_scope); None = all."""
+    shows: a menu edit, the shows whose saved lists it can change (widget_cache.lists_scope); None = all.
+    titles: the titles a change touched, for the home rows (widget_cache.title_scope); None = all rows."""
     """Set widget reload properties for both TMDbHelper and common skin property names.
     TMDbHelper uses TMDbHelper.Widgets.Reload (via jurialmunkey prefix).
     Many skins use their own property names (e.g. widgetreload-movies, widgetreload).
@@ -38,6 +39,13 @@ def reload_widgets(soft=False, invalidate=True, bridge=True, keep_lists=False, s
     from jurialmunkey.window import get_property
     import xbmcgui
     import time
+    if invalidate:  # first: on disk before any skin is told to ask again; it also holds for the saved rows after a restart
+        try:
+            from tmdbhelper.lib.items.widget_cache import note_row_change
+            note_row_change(soft, titles)
+        except Exception as exc:
+            from tmdbhelper.lib.addon.logger import kodi_log
+            kodi_log(f'WidgetCache: rows not told of the change: {exc}', 1)
     timestamp = f'{set_timestamp(0, True)}'
     get_property('Widgets.Reload', set_property=timestamp)
     home = xbmcgui.Window(10000)
@@ -68,10 +76,10 @@ def reload_widgets(soft=False, invalidate=True, bridge=True, keep_lists=False, s
         request_run()   # a change was made in Kodi: Cross-Service Sync runs shortly (setting cross_sync_dynamic)
 
 
-def container_refresh(shows=None):
+def container_refresh(shows=None, titles=None):
     from tmdbhelper.lib.addon.plugin import executebuiltin
     executebuiltin('Container.Refresh')
-    reload_widgets(shows=shows)
+    reload_widgets(shows=shows, titles=titles)
 
 
 def split_value(split_value, separator=None, **kwargs):

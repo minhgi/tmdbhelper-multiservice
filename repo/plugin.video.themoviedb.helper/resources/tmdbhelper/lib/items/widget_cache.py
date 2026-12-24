@@ -168,7 +168,7 @@ def caches_older_than(timestamp):
         if now - entry.get('used', 0) >= INDEX_MAX_AGE:
             continue
         try:
-            if os.path.getmtime(_get_cache_path(key)) < timestamp:
+            if os.path.getmtime(_list_path(key)) < timestamp:
                 return True
         except OSError:
             continue
@@ -208,7 +208,7 @@ def _write_atomic(path, text):
     import time
     tmp = f'{path}.{os.getpid()}.{threading.get_ident()}.tmp'
     try:
-        with open(tmp, 'w', encoding='utf-8') as f:
+        with (open(tmp, 'wb') if isinstance(text, bytes) else open(tmp, 'w', encoding='utf-8')) as f:
             f.write(text)
         for attempt in range(6):
             try:
@@ -242,7 +242,7 @@ def forget(key):
     """Drop a widget whose rebuild came back empty: the next open is a normal miss instead of serving old items."""
     from json import dumps as json_dumps
     try:
-        os.remove(_get_cache_path(key))
+        os.remove(_list_path(key))
     except OSError:
         pass
     index = read_index()
@@ -308,7 +308,7 @@ def reconcile_index(index):
     for key in stale:
         if key not in fresh:  # an old key that is again the current one of another entry keeps its file
             try:
-                os.remove(_get_cache_path(key))
+                os.remove(_list_path(key))
             except OSError:
                 pass
     try:
@@ -319,74 +319,163 @@ def reconcile_index(index):
 
 
 def needs_warm(key, entry):
-    """True if a request for this widget now would not be a cache hit (no side effects, unlike is_cache_valid)."""
-    import time
-    path = _get_cache_path(key)
-    if not os.path.exists(path):
+    """True if a request for this widget now would not be a fresh hit."""
+    return row_state(entry.get('ps') or '', bool(entry.get('row'))) != 'fresh'
+
+
+# ---- Home rows (7.5.177): a widget or skin row is a list file (`<key>.lst`) that says when it was built, which titles it holds and whether it is
+# personal. A change of the user is noted on disk (`rowfloor_*.dat`, the file time is the moment), so it also holds after a restart: a change of
+# one title ends only the rows holding it and the personal rows; an unknown change ends all; a background sync ('soft') leaves rows stale.
+ROW_FORMAT = 1
+PUBLIC_ROW_START_MAX_AGE = 3 * 24 * 3600  # after a restart a public row this young is shown at once and built again in the background
+ROW_FLOOR_SLACK = 0.05  # clock granularity only: the skin asks again within a second of a change
+ROW_SINCE = 'TMDbHelper.Widgets.RowSince'  # first row looked at or saved in this Kodi session
+PUBLIC_INFOS = frozenset((
+    'popular', 'top_rated', 'upcoming', 'trending_day', 'trending_week', 'now_playing', 'airing_today', 'on_the_air', 'revenue_movies',
+    'most_voted', 'similar', 'recommendations', 'stars_in_movies', 'stars_in_tvshows', 'stars_in_both', 'crew_in_movies', 'crew_in_tvshows',
+    'crew_in_both', 'credits_in_both', 'cast', 'crew', 'trakt_trending', 'trakt_popular', 'trakt_mostplayed', 'trakt_mostviewers',
+    'trakt_mostviewers_monthly', 'trakt_anticipated', 'trakt_boxoffice', 'asian_trending', 'asian_mostwatched', 'asian_movie_trending',
+    'asian_movie_mostwatched', 'anime_season', 'anime_trending', 'anime_popular', 'anime_top100', 'anime_genre', 'discover'))
+
+
+def row_is_personal(paramstring):
+    """Personal unless known to be public (a new route counts as personal)."""
+    if _info_of(paramstring) not in PUBLIC_INFOS:
         return True
-    mtime = os.path.getmtime(path)
-    last_invalidated = get_last_invalidated()
-    if last_invalidated == 0.0:
-        return time.time() - mtime >= STARTUP_CACHE_MAX_AGE_HOURS * 3600
-    return mtime <= last_invalidated
+    return any(i in paramstring for i in ('hidewatched=', 'filter_key=', 'exclude_key='))
+
+
+def title_scope(pairs):
+    """('tv:1', 'movie:2') for (tmdb_type, tmdb_id) entries; None when one of them is not a known title (then: every row)."""
+    found = set()
+    for tmdb_type, tmdb_id in pairs:
+        if not str(tmdb_id or '').isdigit():
+            return None
+        if tmdb_type in ('tv', 'season', 'episode'):
+            found.add(f'tv:{tmdb_id}')
+        elif tmdb_type == 'movie':
+            found.add(f'movie:{tmdb_id}')
+        else:
+            return None
+    return tuple(sorted(found))
+
+
+def item_titles(item):
+    return title_scope([(getattr(item, 'tmdb_type', None), getattr(item, 'tmdb_id', None))])
+
+
+def row_titles(items):
+    """The titles a built row holds (before Hide Watched or a filter removes any), or None when one cannot be told."""
+    found = set()
+    for li in items:
+        if not li:
+            continue
+        kind = li.infolabels.get('mediatype')
+        ids = li.unique_ids or {}
+        if kind in ('movie', 'tvshow'):
+            tmdb_id, prefix = ids.get('tmdb'), 'movie' if kind == 'movie' else 'tv'
+        elif kind in ('season', 'episode'):
+            tmdb_id, prefix = ids.get('tvshow.tmdb'), 'tv'
+        elif li.infoproperties.get('tmdb_type') == 'person' or li.infoproperties.get('specialsort'):
+            continue  # a person or the next-page entry shows no mark
+        else:
+            return None
+        if not str(tmdb_id or '').isdigit():
+            return None
+        found.add(f'{prefix}:{tmdb_id}')
+    return sorted(found)
+
+
+def _row_floor_path(name):
+    return os.path.join(_get_cache_dir(), f'rowfloor_{name}.dat')
+
+
+def note_row_change(soft=False, titles=None):
+    """titles: what a change of the user touched (title_scope); () = only which titles a list holds (personal rows); None = not known."""
+    import time
+    names = ['soft'] if soft else ['hard'] if titles is None else ['personal'] + [t.replace(':', '_') for t in titles]
+    try:
+        for name in names:
+            _write_atomic(_row_floor_path(name), str(time.time()))
+    except Exception as exc:
+        kodi_log(f'WidgetCache: change not noted: {exc}', 1)
+        try:
+            _write_atomic(_row_floor_path('hard'), str(time.time()))
+        except Exception:
+            pass
+
+
+def _row_floors():
+    floors = {}
+    try:
+        with os.scandir(_get_cache_dir()) as entries:
+            for entry in entries:
+                if entry.name.startswith('rowfloor_') and entry.name.endswith('.dat'):
+                    floors[entry.name[9:-4]] = entry.stat().st_mtime
+    except OSError:
+        floors['hard'] = float('inf')  # cannot be told: show nothing saved
+    return floors
+
+
+def own_viewing(newest_time):
+    """True when a title change noted here lies around that moment: the newest viewing Trakt holds is one this Kodi made."""
+    return any(name.startswith(('tv_', 'movie_')) and newest_time - 120 <= when <= newest_time + 600 for name, when in _row_floors().items())
+
+
+def _row_since(now):
+    home = xbmcgui.Window(10000)
+    since = home.getProperty(ROW_SINCE)
+    if not since:
+        home.setProperty(ROW_SINCE, str(now))
+        return now
+    return float(since)
+
+
+def row_state(paramstring, row=False):
+    """'fresh' (show), 'stale' (show; the service builds it again) or 'miss' (build)."""
+    import time
+    if is_random_list(paramstring):  # always a fresh pick (GitHub issue #19)
+        return 'miss'
+    data = _read_list_file(_list_path(_get_cache_key(paramstring, row)))
+    if not data or data.get('rfmt') != ROW_FORMAT or not _has_items(data):
+        return 'miss'
+    now = time.time()
+    since = _row_since(now)
+    built = data.get('built') or 0
+    age = now - built
+    floors = _row_floors()
+
+    def covered(name):
+        return floors.get(name, 0) >= built - ROW_FLOOR_SLACK
+
+    personal = data.get('personal', True)
+    titles = data.get('titles')
+    if covered('hard') or (personal and covered('personal')):
+        return 'miss'
+    if titles is None:
+        if any(name.startswith(('tv_', 'movie_')) and covered(name) for name in floors):
+            return 'miss'
+    elif any(covered(t.replace(':', '_')) for t in titles):
+        return 'miss'
+    warm = prewarm_enabled()
+    public = not personal and not data.get('hides')
+    if covered('soft'):
+        return 'stale' if warm and age < (PUBLIC_ROW_START_MAX_AGE if public else SWR_MAX_AGE) else 'miss'
+    if built < since:  # saved in an earlier Kodi session
+        if age < STARTUP_CACHE_MAX_AGE_HOURS * 3600:
+            return 'fresh'
+        return 'stale' if warm and public and age < PUBLIC_ROW_START_MAX_AGE else 'miss'
+    if get_last_invalidated() > built and age > SWR_MAX_AGE:  # other titles changed and it is old: renew it
+        return 'stale' if warm else 'miss'
+    return 'fresh'
 
 
 def cache_state(paramstring, row=False):
-    """'fresh' (serve), 'stale' (serve now; the service rebuilds it) or 'miss' (run the full pipeline).
-    Stale only applies after a background sync (soft invalidation); a change the user made is always a miss."""
-    if is_random_list(paramstring):  # always a fresh pick (GitHub issue #19); never the startup carry-over or a stale copy
-        return 'miss'
-    if is_cache_valid(paramstring, row):
-        return 'fresh'
-    if not prewarm_enabled():
-        return 'miss'
-    import time
-    cache_path = _get_cache_path(_get_cache_key(paramstring, row))
-    if not os.path.exists(cache_path):
-        return 'miss'
-    cache_mtime = os.path.getmtime(cache_path)
-    if time.time() - cache_mtime < SWR_MAX_AGE and cache_mtime > get_hard_invalidated():
-        return 'stale'
-    return 'miss'
+    return row_state(paramstring, row)
 
 
 def is_cache_valid(paramstring, row=False):
-    """Check if a valid widget cache exists for this paramstring.
-    Returns False if no cache, if data was invalidated since cache was written,
-    or if LastInvalidated was never set this session (fresh Kodi startup).
-    On startup (LastInvalidated == 0.0), serves previous session's cache if < 6h old
-    to avoid forcing a full Trakt pipeline on every restart."""
-    import time
-    if is_random_list(paramstring):  # defensive: cache_state already returns 'miss' for these before calling here
-        return False
-    last_invalidated = get_last_invalidated()
-    if last_invalidated == 0.0:
-        # Fresh Kodi startup — window properties have been reset.
-        # Check if we have a recent cache from a previous session.
-        cache_key = _get_cache_key(paramstring, row)
-        cache_path = _get_cache_path(cache_key)
-        if os.path.exists(cache_path):
-            cache_mtime = os.path.getmtime(cache_path)
-            if (time.time() - cache_mtime) / 3600 < STARTUP_CACHE_MAX_AGE_HOURS:
-                # Serve previous session's cache immediately.
-                # Set LastInvalidated to just before cache_mtime so subsequent
-                # HIT checks pass (cache_mtime > cache_mtime-1.0) and a later
-                # reload_widgets() call from CronJob correctly invalidates by
-                # setting time.time() which will be > cache_mtime.
-                home = xbmcgui.Window(10000)
-                home.setProperty('TMDbHelper.Widgets.LastInvalidated', str(cache_mtime - 1.0))
-                kodi_log(f'WidgetCache: startup HIT ({(time.time()-cache_mtime)/60:.0f}min old)', 2)
-                return True
-        # No usable cache — initialize baseline and run full pipeline.
-        home = xbmcgui.Window(10000)
-        home.setProperty('TMDbHelper.Widgets.LastInvalidated', str(time.time()))
-        return False
-    cache_key = _get_cache_key(paramstring, row)
-    cache_path = _get_cache_path(cache_key)
-    if not os.path.exists(cache_path):
-        return False
-    cache_mtime = os.path.getmtime(cache_path)
-    return cache_mtime > last_invalidated
+    return row_state(paramstring, row) == 'fresh'
 
 
 def _cached_listitems(data, trim=None, path_infolabel=False):
@@ -437,21 +526,17 @@ def load_cache(paramstring, handle, row=False):
     """Load cached widget items and add them to the Kodi directory listing.
     Returns True if cache was served, False if cache miss."""
     from xbmcplugin import addDirectoryItems, setPluginCategory, setContent, endOfDirectory
-    from json import loads as json_loads
 
     cache_key = _get_cache_key(paramstring, row)
-    cache_path = _get_cache_path(cache_key)
-
+    data = _read_list_file(_list_path(cache_key))
+    if not data or not _has_items(data):
+        return False
     try:
-        with open(cache_path, 'r', encoding='utf-8') as f:
-            data = json_loads(f.read())
-    except Exception:
+        _unpack_items(data)
+        kodi_items = _cached_listitems(data)
+    except Exception as exc:
+        kodi_log(f'WidgetCache: saved row not usable: {exc}', 1)
         return False
-
-    if not data or not data.get('items'):
-        return False
-
-    kodi_items = _cached_listitems(data)
 
     addDirectoryItems(handle, kodi_items)
     setPluginCategory(handle, data.get('plugin_category', ''))
@@ -500,11 +585,11 @@ def _kodi_closing():
         return False
 
 
-def save_cache(paramstring, items, plugin_category='', container_content='', touch=True, row=False):
+def save_cache(paramstring, items, plugin_category='', container_content='', touch=True, row=False, built=None, titles=None, hides=False):
     """Save built widget items to cache after the full pipeline has run.
     touch=False: rebuilt by the service, so it does not count as the user opening the widget.
     row=True: a plain list the skin shows as a row (see is_skin_row)."""
-    from json import dumps as json_dumps
+    import time
 
     if not items:
         return
@@ -517,7 +602,6 @@ def save_cache(paramstring, items, plugin_category='', container_content='', tou
         return
 
     cache_key = _get_cache_key(paramstring, row)
-    cache_path = _get_cache_path(cache_key)
 
     cached_items = _serialize_items(items)
 
@@ -528,10 +612,17 @@ def save_cache(paramstring, items, plugin_category='', container_content='', tou
         'items': cached_items,
         'plugin_category': plugin_category,
         'container_content': container_content,
+        'rfmt': ROW_FORMAT,
+        'built': built or time.time(),  # the START of the build: a change made during it ends the row
+        'ps': paramstring,
+        'personal': row_is_personal(paramstring),
+        'hides': bool(hides),
+        'titles': titles,
     }
 
     try:
-        _write_atomic(cache_path, json_dumps(data))  # whole file or nothing: a reader never sees a half-written cache
+        _row_since(data['built'])
+        _write_list(cache_key, data)  # whole file or nothing: a reader never sees a half-written cache
         if touch:
             note_used(paramstring, row)
         kodi_log(f'WidgetCache: SAVED {cache_key} ({len(cached_items)} items)', 2)
@@ -684,11 +775,11 @@ def seed_needs_warm(paramstring, row):
     import time
     if is_random_list(paramstring):  # never prewarmed: a saved pick would be replayed (GitHub issue #19)
         return False
-    path = _get_cache_path(_get_cache_key(paramstring, row))
-    try:
-        return time.time() - os.path.getmtime(path) >= STARTUP_CACHE_MAX_AGE_HOURS * 3600
-    except OSError:
+    data = _read_list_file(_list_path(_get_cache_key(paramstring, row)))
+    if not data or data.get('rfmt') != ROW_FORMAT:
         return True
+    public = not data.get('personal', True) and not data.get('hides')  # the limits row_state shows a saved row by
+    return time.time() - (data.get('built') or 0) >= (PUBLIC_ROW_START_MAX_AGE if public else STARTUP_CACHE_MAX_AGE_HOURS * 3600)
 
 
 # ---- Episode list cache (7.5.115): the season episode lists a user moves between (Bingie's Seasons view, a show's season folders).
@@ -701,6 +792,7 @@ def seed_needs_warm(paramstring, row):
 EPLIST_SAME_DAY_MAX_AGE = 24 * 3600  # no longer life can be given (no next air date known): the day it was built, at most 24 h
 EPLIST_AIRING_MAX_AGE = 14 * 24 * 3600  # a show still airing: until its next air date, but no longer than this
 EPLIST_ENDED_MAX_AGE = 30 * 24 * 3600  # an ended show whose episodes all aired; also the hard ceiling for any saved value
+EPLIST_QUIET_MAX_AGE = 7 * 24 * 3600  # 7.5.175: a running show's newest season / season list when no next air date exists at all
 EPLIST_CLEANUP_FILE = 'eplist_cleanup.dat'  # its modification time = last cleanup run (not .json: the cleanups only touch *.json)
 EPLIST_CLEANUP_EVERY = 24 * 3600
 EPLIST_FLOOR_FILE = 'eplist_floor.dat'  # time of the last drop_eplists / hard reload: no list saved before it is shown, also after a restart (not .json: the cleanups only touch *.json)
@@ -1042,6 +1134,11 @@ _MARK_DBS = (
 )
 
 
+def _simkl_show_mark_used(get_setting):
+    """The same rule as items/simkl.py get_playcount: Simkl episode ticks count only when Trakt and MDBList show none."""
+    return not any(get_setting(f'service_{name}') and get_setting(f'{name}_watchedindicators') for name in ('trakt', 'mdblist'))
+
+
 def marks_fp(tmdb_id, info, season=''):
     """What the local copies of the services say about ONE show, as far as an episode / season list draws it: a list per service ('' = draws
     nothing of it). Equal = a fresh build would show the same marks and resume points, whatever changed elsewhere on the account.
@@ -1072,6 +1169,13 @@ def marks_fp(tmdb_id, info, season=''):
                 rows = database.get_list_values(keys=['id'] + columns, values=(show, f'{show}.', f'{show}/'), conditions='id=? OR (id>=? AND id<?)')
             if rows is None:
                 return None
+            if season and service == 'simkl' and 'plays' in columns and _simkl_show_mark_used(get_setting):
+                # an episode with no mark of its own is drawn as watched from the show's row (items/simkl.py _episode_of_completed_show)
+                show_rows = database.get_list_values(keys=['id'] + columns, values=(show,), conditions='id=?')
+                if show_rows is None:
+                    return None
+                plays = columns.index('plays') + 1
+                rows = list(rows) + [r for r in show_rows if list(r)[plays]]
             kept = []
             for row in rows:
                 values = list(row)
@@ -1164,19 +1268,50 @@ def _eplist_next_air(cached_items, day):
     return min(found) if found else ''
 
 
-def _eplist_life(cached_items, day):
-    """(max age in seconds, last-day-exclusive 'until' date or '') of a list built on `day`."""
+def _eplist_old_season(cached_items, day, season):
+    """True for a fully aired season before the show's last aired one: the next air date of the show does not change it."""
+    try:
+        number = int(season)
+        if number < 1 or not cached_items:
+            return False
+        for i in cached_items:
+            premiered = str((i.get('infolabels') or {}).get('premiered') or '')[:10]
+            last = int((i.get('infoproperties') or {}).get('last_aired.season') or 0)
+            if not premiered or premiered >= day or number >= last:
+                return False
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def _eplist_quiet(cached_items, day):
+    """True when the show carries no next air date at all (not even a past one) and nothing in the list is undated or due today or later."""
+    for i in cached_items:
+        if (i.get('infoproperties') or {}).get('next_aired.original'):
+            return False
+        premiered = str((i.get('infolabels') or {}).get('premiered') or '')[:10]
+        if len(premiered) != 10 or premiered >= day:
+            return False
+    return bool(cached_items)
+
+
+def _eplist_life(cached_items, day, season=''):
+    """(max age in seconds, last-day-exclusive 'until' date or '', may be shown on another day) of a list built on `day`."""
     if _eplist_stable(cached_items):
-        return EPLIST_ENDED_MAX_AGE, ''
+        return EPLIST_ENDED_MAX_AGE, '', False
+    if season and _eplist_old_season(cached_items, day, season):
+        return EPLIST_AIRING_MAX_AGE, '', True
     until = _eplist_next_air(cached_items, day)
     if until:
-        return EPLIST_AIRING_MAX_AGE, until
-    return EPLIST_SAME_DAY_MAX_AGE, ''
+        return EPLIST_AIRING_MAX_AGE, until, False
+    if _eplist_quiet(cached_items, day):
+        return EPLIST_QUIET_MAX_AGE, '', True
+    return EPLIST_SAME_DAY_MAX_AGE, '', False
 
 
 def _eplist_day_ok(data, today):
     """The list built on another day may still be shown when it cannot change by days passing (stable) or its next air date has not come."""
-    if data.get('day') == today or data.get('stable'):
+    if data.get('day') == today or data.get('stable') or data.get('days_ok'):
         return True
     until = str(data.get('until') or '')
     return bool(until) and today < until
@@ -1314,12 +1449,130 @@ def _eplist_dropped(data):
     return 'dropped' if built <= _home_float(EPLIST_DROPPED) else ''
 
 
-def _read_eplist_raw(paramstring):
-    """The saved list as it is on disk (not checked), else None."""
+# ---- Saved list files (7.5.176): `<key>.lst` = one JSON line with every field but the items, then the items compressed with what they all
+# share stored once. Lists saved by an older version (`<key>.json`) are still read, and converted by the daily cleanup.
+LIST_EXT = '.lst'
+_SPLIT_KEYS = ('infoproperties', 'art', 'infolabels', 'unique_ids')
+LISTS_MAX_BYTES = 50 * 1024 * 1024  # above this the daily cleanup removes the least recently used saved lists
+LIST_USE_EVERY = 24 * 3600  # a shown list's file time (its "last used") is renewed at most this often
+LIST_OTHER_STATE_AGE = 7 * 24 * 3600  # a list saved under other settings and not used for this long is removed
+LIST_DEAD_MARGIN = 24 * 3600  # a list this much older than the drop that covers it can never be shown again (also outside a stop window)
+
+
+def _list_path(key):
+    return os.path.join(_get_cache_dir(), key + LIST_EXT)
+
+
+def _split_items(items):
+    """(fields equal on every item, the items without them)."""
+    if len(items) < 2:
+        return {}, items
+    common = {}
+    for name in _SPLIT_KEYS:
+        first = items[0].get(name)
+        if not isinstance(first, dict):
+            continue
+        shared = {k: v for k, v in first.items() if all(
+            isinstance(i.get(name), dict) and k in i[name] and type(i[name][k]) is type(v) and i[name][k] == v for i in items[1:])}
+        if shared:
+            common[name] = shared
+    rest = []
+    for item in items:
+        item = dict(item)
+        for name, shared in common.items():
+            item[name] = {k: v for k, v in item[name].items() if k not in shared}
+        rest.append(item)
+    return common, rest
+
+
+def _join_items(common, items):
+    for item in items:
+        for name, shared in common.items():
+            item[name] = {**shared, **(item.get(name) or {})}  # a dict of its own for every item: a shown list edits them
+    return items
+
+
+def _pack_head(data):
+    from json import dumps as json_dumps
+    return json_dumps({k: v for k, v in data.items() if k != 'items' and not k.startswith('_')}).encode('utf-8')
+
+
+def _pack_list(data):
+    import zlib
+    from json import dumps as json_dumps
+    common, rest = _split_items(data['items'])
+    body = zlib.compress(json_dumps({'c': common, 'i': rest}).encode('utf-8'), 1)  # level 1: cheap on a slow device
+    return _pack_head(dict(data, n=len(data['items']))) + b'\n' + body
+
+
+def _read_list_file(path):
+    """A saved list file: its fields, the items still packed ('_blob'); an old JSON file comes whole. None when it cannot be read."""
     from json import loads as json_loads
     try:
-        with open(_get_cache_path(eplist_key(paramstring)), 'r', encoding='utf-8') as f:
-            return json_loads(f.read())
+        with open(path, 'rb') as f:
+            raw = f.read()
+        if not path.endswith(LIST_EXT):
+            data = json_loads(raw.decode('utf-8'))
+            return data if isinstance(data, dict) else None
+        head, blob = raw.split(b'\n', 1)
+        data = json_loads(head.decode('utf-8'))
+        data['_blob'] = blob
+        return data
+    except Exception:
+        return None
+
+
+def _read_list(key):
+    path = _list_path(key)
+    return _read_list_file(path if os.path.isfile(path) else _get_cache_path(key))
+
+
+def _has_items(data):
+    return bool(data.get('n') or data.get('items'))
+
+
+def _unpack_items(data):
+    """Raises on a damaged file (the caller then builds the list)."""
+    if 'items' not in data:
+        import zlib
+        from json import loads as json_loads
+        body = json_loads(zlib.decompress(data.pop('_blob')).decode('utf-8'))
+        data['items'] = _join_items(body['c'], body['i'])
+    return data['items']
+
+
+def _write_list(key, data):
+    _write_atomic(_list_path(key), _pack_list(data))
+    try:
+        os.remove(_get_cache_path(key))  # the same list in the old format
+    except OSError:
+        pass
+
+
+def _note_list_used(key):
+    """The file time says when the list was last shown: the size limit removes the oldest first."""
+    import time
+    for path in (_list_path(key), _get_cache_path(key)):
+        try:
+            if time.time() - os.path.getmtime(path) > LIST_USE_EVERY:
+                os.utime(path, None)
+            return
+        except OSError:
+            continue
+
+
+def _list_dead(data, search):
+    """True when a later drop covers this list, so it can never be shown again."""
+    built = (data.get('built') or 0) + LIST_DEAD_MARGIN
+    if search:
+        return built < _search_floor()
+    return built < max(_eplist_floor(), _floor_of(data))
+
+
+def _read_eplist_raw(paramstring):
+    """The saved list as it is on disk (not checked, items possibly still packed), else None."""
+    try:
+        return _read_list(eplist_key(paramstring))
     except Exception:
         return None
 
@@ -1327,7 +1580,7 @@ def _read_eplist_raw(paramstring):
 def eplist_needs_presync(paramstring):
     """True when a saved list exists whose services have no current answer here: ask them first (container.get_directory)."""
     data = _read_eplist_raw(paramstring)
-    if not (data and data.get('items') and isinstance(data.get('activity_fp'), list)):
+    if not (data and _has_items(data) and isinstance(data.get('activity_fp'), list)):
         return False
     if data.get('info') == 'seasons' and stop_window_open():
         return False  # Back right after a video is shown at once (or built, which asks the services itself)
@@ -1339,15 +1592,17 @@ def eplist_needs_presync(paramstring):
     return any(use == 'asked' and before != after for before, after, use in zip(data['activity_fp'], activity_fps(uses), uses))
 
 
-def _read_eplist(paramstring):
+def _read_eplist(paramstring, items=True):
     """The saved list if it may be shown, else None."""
     try:
         data = _read_eplist_raw(paramstring)
         if not data:
             return None
-        valid = _eplist_valid(data) if data.get('items') else False
+        valid = _eplist_valid(data) if _has_items(data) else False
         if not valid:
             return None
+        if items:
+            _unpack_items(data)
         data['_stale'] = valid == 'stale'
         data['_prior'] = (data.get('built') or 0) < _home_float(EPLIST_SINCE)
         return data
@@ -1356,7 +1611,7 @@ def _read_eplist(paramstring):
 
 
 def eplist_fresh(paramstring):
-    return _read_eplist(paramstring) is not None
+    return _read_eplist(paramstring, items=False) is not None
 
 
 def load_eplist_cache(paramstring, handle, validated=None):
@@ -1388,6 +1643,7 @@ def load_eplist_cache(paramstring, handle, validated=None):
         stamp = validated if (validated and not data.get('_stale')) else data['built']  # checked now: an old stamp would refresh it once on Back
         setProperty(handle, WATCH_STAMP_PROPERTY, f'{float(stamp):.3f}')
     endOfDirectory(handle, updateListing=False, cacheToDisc=keep)
+    _note_list_used(eplist_key(paramstring))
     if data.get('_stale'):
         import time
         xbmcgui.Window(10000).setProperty(STALE_SERVED, str(time.time()))
@@ -1416,12 +1672,15 @@ def _restamp_season_paths(items):
 
 def _write_activity_fp(paramstring, built, fps):
     """Only the activity stamps change, and only if the file is still the list that was shown."""
-    from json import dumps as json_dumps
     try:
         data = _read_eplist_raw(paramstring)
         if data and data.get('built') == built:
             data['activity_fp'] = fps
-            _write_atomic(_get_cache_path(eplist_key(paramstring)), json_dumps(data))
+            key = eplist_key(paramstring)
+            if '_blob' in data:  # only the first line changes: the items stay as they are
+                _write_atomic(_list_path(key), _pack_head(data) + b'\n' + data['_blob'])
+            else:
+                _write_list(key, data)
     except Exception as exc:
         kodi_log(f'EpList: activity stamps not updated: {exc}', 1)
 
@@ -1434,7 +1693,6 @@ def _paused_unanswered(uses, fps):
 
 def save_eplist_cache(paramstring, items, built, container, seasons_total=None, before=None):
     """built / before: time.time() and activity_snapshot() from before the build started."""
-    from json import dumps as json_dumps
     if not items or container.container_update or container.container_refresh:
         return
     if _kodi_closing():
@@ -1458,7 +1716,7 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
         if getattr(container, 'eplist_settings', None) not in (None, settings_state()):
             return  # a setting changed while the list was built: the name would say the new settings, the items the old ones
         today = _eplist_day()
-        max_age, until = _eplist_life(cached_items, today)
+        max_age, until, days_ok = _eplist_life(cached_items, today, season)
         data = {
             'items': cached_items,
             'plugin_category': container.plugin_category,
@@ -1479,56 +1737,85 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
             'stable': _eplist_stable(cached_items),
             'max_age': max_age,
             'until': until,
+            'days_ok': days_ok,
+            'state': settings_state(),
         }
-        _write_atomic(_get_cache_path(eplist_key(paramstring)), json_dumps(data))
+        _write_list(eplist_key(paramstring), data)
         kodi_log(f'EpList: SAVED {eplist_key(paramstring)} ({len(cached_items)} items)', 2)
     except Exception as exc:
         kodi_log(f'EpList: failed to save: {exc}', 1)
 
 
 def cleanup_eplists(abort=None):
-    """Delete the saved season / episode lists (`ep_*`, `_eplist_expired`) and search lists (`se_*`, `_search_expired`) whose life is over, and any that cannot be read.
-    Returns how many were removed.
-    abort: a callable that returns True when Kodi is closing."""
-    from json import loads as json_loads
-    removed = 0
+    """Delete the saved season / episode lists (`ep_*`) and search lists (`se_*`) that can never be shown again (life over, covered by a later drop,
+    unused under other settings, unreadable), convert old JSON ones, then keep the rest under LISTS_MAX_BYTES, least recently used first.
+    Returns how many were removed. abort: a callable that returns True when Kodi is closing."""
+    import time
+    removed = evicted = 0
+    kept = []
     try:
         cache_dir = _get_cache_dir()
         names = os.listdir(cache_dir)
     except OSError:
         return 0
-    import time
+    state = settings_state()
     for fname in names:
         if abort and abort():
             break
-        if fname.startswith('epfloor_'):
-            path = os.path.join(cache_dir, fname)
+        path = os.path.join(cache_dir, fname)
+        if fname.startswith(('epfloor_', 'rowfloor_tv_', 'rowfloor_movie_')):
             try:
                 if time.time() - os.path.getmtime(path) > EPLIST_ENDED_MAX_AGE:  # no list this old is shown anyway
                     os.remove(path)
             except OSError:
                 pass
             continue
-        if not (fname.endswith('.json') and fname.startswith(('ep_', 'se_'))):
+        key, ext = os.path.splitext(fname)
+        if ext not in ('.json', LIST_EXT) or not fname.startswith(('ep_', 'se_')):
             continue
-        path = os.path.join(cache_dir, fname)
         try:
-            with open(path, 'r', encoding='utf-8') as f:
-                data = json_loads(f.read())
-            expired = _search_expired if fname.startswith('se_') else _eplist_expired
-            reason = expired(data) if isinstance(data, dict) and data.get('items') else 'empty'
-        except Exception:
-            reason = 'unreadable'
-        if not reason:
+            mtime = os.path.getmtime(path)
+            data = _read_list_file(path)
+            search = fname.startswith('se_')
+            if ext == '.json' and os.path.isfile(_list_path(key)):
+                reason = 'replaced'
+            elif data is None:
+                reason = 'unreadable'
+            elif not _has_items(data):
+                reason = 'empty'
+            else:
+                reason = (_search_expired if search else _eplist_expired)(data)
+                if not reason and _list_dead(data, search):
+                    reason = 'dropped'
+                if not reason and data.get('state') and data['state'] != state and time.time() - mtime > LIST_OTHER_STATE_AGE:
+                    reason = 'settings'
+            if reason:
+                os.remove(path)
+                removed += 1
+                continue
+            if ext == '.json':
+                _write_atomic(_list_path(key), _pack_list(data))
+                os.utime(_list_path(key), (mtime, mtime))
+                os.remove(path)
+                path = _list_path(key)
+            kept.append((mtime, os.path.getsize(path), path))
+        except OSError:
             continue
+        except Exception as exc:
+            kodi_log(f'EpList: cleanup skipped {fname}: {exc}', 1)
+    total = sum(size for _, size, _ in kept)
+    for _, size, path in sorted(kept):
+        if total <= LISTS_MAX_BYTES or (abort and abort()):
+            break
         try:
             os.remove(path)
-            removed += 1
+            total -= size
+            evicted += 1
         except OSError:
             pass
-    if removed:
-        kodi_log(f'EpList: cleanup removed {removed} expired list(s) (season / episode / search)', 2)
-    return removed
+    if removed or evicted:
+        kodi_log(f'EpList: cleanup removed {removed} dead and {evicted} least used list(s) (season / episode / search), {total} bytes kept', 2)
+    return removed + evicted
 
 
 def run_eplist_cleanup(abort=None):
@@ -1828,12 +2115,10 @@ def preload_recent_searches():
 def search_needs_warm(paramstring):
     """True if this search's cache is absent, unreadable, empty or a miss (per _search_state) - i.e. worth a
     background rebuild. False for an already fresh or stale (SWR-served) entry: those don't need warming."""
-    from json import loads as json_loads
     key = search_key(paramstring)
     try:
-        with open(_get_cache_path(key), 'r', encoding='utf-8') as f:
-            data = json_loads(f.read())
-        if not data.get('items'):
+        data = _read_list(key)
+        if not _has_items(data):
             return True
         return _search_state(data) is None or (data.get('built') or 0) <= _search_change()
     except Exception:
@@ -1959,17 +2244,16 @@ def _search_state(data):
 
 def load_search_cache(paramstring, handle):
     """Show the saved search list. Returns 'fresh' or 'stale' (shown either way), or None (nothing was added: build as usual)."""
-    from json import loads as json_loads
     key = search_key(paramstring)
     try:
-        with open(_get_cache_path(key), 'r', encoding='utf-8') as f:
-            data = json_loads(f.read())
-        if not data.get('items'):
+        data = _read_list(key)
+        if not _has_items(data):
             return None
         state = _search_state(data)
         if not state:
             return None
         from xbmcplugin import addDirectoryItems, setPluginCategory, setContent, setProperty, endOfDirectory
+        _unpack_items(data)
         kodi_items = _cached_listitems(data)
         for k, v in (data.get('params') or {}).items():
             setProperty(handle, k, v)
@@ -1977,6 +2261,7 @@ def load_search_cache(paramstring, handle):
         setPluginCategory(handle, data.get('plugin_category', ''))
         setContent(handle, data.get('container_content', ''))
         endOfDirectory(handle, updateListing=False, cacheToDisc=True)  # search rows: _keep_saved_copy() keeps them
+        _note_list_used(key)
         origin = data.get('origin')
         tag = f' ({origin})' if origin else ''
         kodi_log(f"SearchCache: {'HIT' if state == 'fresh' else 'STALE'}{tag} {key} ({len(kodi_items)} items)", 2)
@@ -1988,7 +2273,6 @@ def load_search_cache(paramstring, handle):
 def save_search_cache(paramstring, items, built, container, origin=None):
     """built: time.time() from before the build started. origin: 'prewarm'/'predict' when not a normal live
     plugin-call save, logged so a live test can tell which path produced the cache entry."""
-    from json import dumps as json_dumps
     if not items or container.container_update or container.container_refresh:
         return
     if _kodi_closing():
@@ -2012,7 +2296,7 @@ def save_search_cache(paramstring, items, built, container, origin=None):
         if origin:
             data['origin'] = origin
         key = search_key(paramstring)
-        _write_atomic(_get_cache_path(key), json_dumps(data))
+        _write_list(key, data)
         tag = f' ({origin})' if origin else ''
         kodi_log(f'SearchCache: SAVED{tag} {key} ({len(cached_items)} items)', 2)
     except Exception as exc:
@@ -2024,7 +2308,7 @@ def clear_cache():
     cache_dir = _get_cache_dir()
     try:
         for f in os.listdir(cache_dir):
-            if f.endswith('.json'):
+            if f.endswith(('.json', LIST_EXT)):
                 os.remove(os.path.join(cache_dir, f))
         recent_path = _recent_searches_path()
         if os.path.isfile(recent_path):

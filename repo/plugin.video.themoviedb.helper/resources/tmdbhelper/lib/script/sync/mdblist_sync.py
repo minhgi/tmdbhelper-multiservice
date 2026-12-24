@@ -281,7 +281,8 @@ class ItemMDbListSyncBase:
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         executebuiltin('Container.Refresh')
         from tmdbhelper.lib.items.widget_cache import item_scope
-        reload_widgets(shows=item_scope(self))
+        from tmdbhelper.lib.items.widget_cache import item_titles
+        reload_widgets(shows=item_scope(self), titles=item_titles(self))
 
     def sync(self):
         self.reset_lastactivities()

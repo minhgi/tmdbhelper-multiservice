@@ -458,7 +458,8 @@ class UnwatchedListBase:
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
         executebuiltin('Container.Refresh')
         from tmdbhelper.lib.items.widget_cache import lists_scope
-        reload_widgets(shows=lists_scope([(self.tmdb_type, self.tmdb_id)]))  # the pickers can change several seasons
+        from tmdbhelper.lib.items.widget_cache import title_scope
+        reload_widgets(shows=lists_scope([(self.tmdb_type, self.tmdb_id)]), titles=title_scope([(self.tmdb_type, self.tmdb_id)]))  # the pickers can change several seasons
 
 
 class ItemTraktUnwatchedSeasons(UnwatchedListBase):

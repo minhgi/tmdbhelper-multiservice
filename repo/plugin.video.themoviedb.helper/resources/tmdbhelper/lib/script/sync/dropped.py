@@ -63,7 +63,7 @@ def with_header(items, header, is_widget, page):
 def refresh_containers():
     from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
     executebuiltin('Container.Refresh')
-    reload_widgets(shows=())  # no episode list shows list names; dropped / hold marks are not drawn in one
+    reload_widgets(shows=(), titles=())  # no episode list shows list names; dropped / hold marks are not drawn in one
 
 
 def resync_hidden(api):
