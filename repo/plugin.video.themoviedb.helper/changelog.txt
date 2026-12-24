@@ -1,3 +1,7 @@
+v7.5.174
+- Changed: players that open a direct address (Seren, POV and others) start about 2 seconds sooner; the wait is kept for players that search through folders.
+- Changed: the next episode is prepared for Up Next only when Up Next is installed and enabled, and only after playback starts; the rest of the show is no longer built.
+
 v7.5.173
 - Changed: choosing artwork no longer discards every saved list, only the lists of that show; lists saved while a watch service was paused are kept after it answers again.
 

@@ -3,7 +3,7 @@ from xbmc import Monitor, Player
 from xbmcgui import Dialog
 from xbmcaddon import Addon as KodiAddon
 from jurialmunkey.window import get_property
-from tmdbhelper.lib.addon.plugin import ADDONPATH, PLUGINPATH, format_folderpath, get_localized, get_setting, executebuiltin, get_infolabel
+from tmdbhelper.lib.addon.plugin import ADDONPATH, PLUGINPATH, format_folderpath, get_localized, get_setting, executebuiltin, get_infolabel, get_condvisibility
 from jurialmunkey.parser import try_int, try_float, boolean
 from tmdbhelper.lib.addon.consts import PLAYERS_PRIORITY, PLAYERS_CHOSEN_DEFAULTS_FILENAME
 from tmdbhelper.lib.items.listitem import ListItem
@@ -459,6 +459,7 @@ class Players(PlayerProperties, PlayerDetails, PlayerMethods, PlayerHacks):
         executebuiltin('Dialog.Close(busydialog)')
 
         self.action_log = []
+        self.browsed_folders = False  # set once a player's steps are followed; only then can a plugin have rewritten the path
         self.api_language = None
         self.tmdb_type = self.TMDB_TYPE_CONVERSION.get(tmdb_type, tmdb_type)
         self.tmdb_id = tmdb_id
@@ -669,6 +670,7 @@ class Players(PlayerProperties, PlayerDetails, PlayerMethods, PlayerHacks):
         if not is_folder:
             return path
         for action in actions[1:]:
+            self.browsed_folders = True
             # Start thread with keyboard inputter if needed
             if action.get('keyboard'):
                 if action['keyboard'] in ['Up', 'Down', 'Left', 'Right', 'Select']:
@@ -855,14 +857,21 @@ class Players(PlayerProperties, PlayerDetails, PlayerMethods, PlayerHacks):
             return
         if self.season is None or self.episode is None:
             return
+        if route == 'make_upnext':
+            if not get_condvisibility('System.AddonIsEnabled(service.upnext)'):
+                kodi_log('lib.player - Up Next is not enabled, next episode not prepared', 1)
+                return
+            self.wait_for_player_hack(to_start=True, timeout=30)
+            from tmdbhelper.lib.player.details import get_next_episodes
+            next_episodes = get_next_episodes(self.tmdb_id, self.season, self.episode, self.current_player['file'], limit=2)
+            if not next_episodes or len(next_episodes) < 2:
+                return
+            from tmdbhelper.lib.player.putils import make_upnext
+            return make_upnext(next_episodes[0], next_episodes[1])
+
         if not self.next_episodes or len(self.next_episodes) < 2:
             return
-
         self.wait_for_player_hack(to_start=True, timeout=30)
-
-        if route == 'make_upnext':
-            from tmdbhelper.lib.player.putils import make_upnext
-            return make_upnext(self.next_episodes[0], self.next_episodes[1])
         if route == 'make_playlist':
             from tmdbhelper.lib.player.putils import make_playlist
             return make_playlist(self.next_episodes)
@@ -939,8 +948,9 @@ class Players(PlayerProperties, PlayerDetails, PlayerMethods, PlayerHacks):
         kodi_log(self.action_log, 2)
         self.action_log = []
 
-        # Reset folder hack
-        self.update_listing_hack(folder_path=folder_path, reset_focus=reset_focus)
+        # Reset folder hack: only needed if a player's folders were browsed, a direct address cannot have moved the container
+        if self.browsed_folders:
+            self.update_listing_hack(folder_path=folder_path, reset_focus=reset_focus)
 
         # Check we have an actual path to open
         if not listitem.getPath() or listitem.getPath() == PLUGINPATH:

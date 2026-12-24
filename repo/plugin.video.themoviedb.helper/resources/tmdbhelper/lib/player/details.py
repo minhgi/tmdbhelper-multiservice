@@ -63,7 +63,8 @@ def get_asian_drama_aliases(tmdb_type, tmdb_id):
     return aliases
 
 
-def get_next_episodes(tmdb_id, season, episode, player=None):
+def get_next_episodes(tmdb_id, season, episode, player=None, limit=None):
+    from itertools import islice
     from tmdbhelper.lib.addon.thread import ParallelThread
     tmdb_api = TMDb()
 
@@ -82,7 +83,7 @@ def get_next_episodes(tmdb_id, season, episode, player=None):
             return True
         return False
 
-    nxt_episodes = [i for i in all_episodes if _is_future_ep(i)]
+    nxt_episodes = list(islice((i for i in all_episodes if _is_future_ep(i)), limit))
     if not nxt_episodes:
         return
 
