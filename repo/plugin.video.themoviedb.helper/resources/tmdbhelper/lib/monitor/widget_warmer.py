@@ -8,6 +8,8 @@ WARMER_MAX_ATTEMPTS = 2  # per widget per cycle: building can itself trigger a s
 WARMER_BACKOFF_FAILED = 1800  # seconds a widget is left alone after a build that raised or came back empty
 WARMER_BACKOFF_BUSY = 600  # ... after the caches kept being invalidated while it was building
 WARMER_PAUSE = 2  # seconds between two builds
+WARMER_SETTINGS_QUIET = 10  # seconds after the last settings write before lists are looked for
+WARMER_ASK_DELAY = 15  # seconds after start before the watch services are asked
 WARMER_LOST_RETRY = 15  # seconds before a list that could not be saved is built again
 WARMER_LOST_TRIES = 3  # builds of one list in WARMER_LOST_WINDOW
 WARMER_LOST_WINDOW = 600
@@ -44,6 +46,12 @@ class WidgetWarmer(SafeThread):
         self._lost_since = 0.0
         self._moved_seen = None
         self._moved_at = 0.0
+        self._wanted = {}  # 7.5.185: {key: (paramstring, last used, seasons_total, not before, tries)} of lists to build ahead of time
+        self._look = False
+        self._day = None
+        self._settings_mtime = None
+        self._changed_at = 0.0
+        self._identity = None
 
     @property
     def _should_stop(self):
@@ -57,7 +65,7 @@ class WidgetWarmer(SafeThread):
         return Player().isPlayingVideo()
 
     @staticmethod
-    def _build(paramstring, row=False):
+    def _build(paramstring, row=False, marks_reset=True):
         """The same build a plugin call does for this paramstring, without a Kodi directory (handle -1).
         row=True: a plain list the skin shows as a row, built as a single page whatever window is open now."""
         from tmdbhelper.lib.items.router import Router
@@ -69,7 +77,7 @@ class WidgetWarmer(SafeThread):
         items = container.get_directory(items_only=True)
         try:  # a background build is a list build too: clear Kodi's own resume points the services do not hold (7.0.110)
             from tmdbhelper.lib.items import kodi_marks
-            marks = kodi_marks.stale_marks(items) if items else []
+            marks = kodi_marks.stale_marks(items) if items and marks_reset else []  # 7.5.185: not for a list nobody opened
             if marks:
                 kodi_marks.reset_marks(marks, kodi_marks.BEFORE_LIST + kodi_marks.AFTER_LIST)
         except Exception:
@@ -159,6 +167,11 @@ class WidgetWarmer(SafeThread):
             except Exception as exc:  # the failed list is already taken out of the queue; the others go on
                 from tmdbhelper.lib.addon.logger import kodi_log
                 kodi_log(f'WidgetWarmer: list rebuild failed: {exc}', 1)
+            try:
+                self._rebuild_wanted()
+            except Exception as exc:
+                from tmdbhelper.lib.addon.logger import kodi_log
+                kodi_log(f'WidgetWarmer: list not built ahead of time: {exc}', 1)
             paramstring = xbmcgui.Window(10000).getProperty(WARM_NEXT_PROPERTY)
             if paramstring and not self._is_account_list(paramstring) and not self._paused():
                 try:
@@ -223,7 +236,8 @@ class WidgetWarmer(SafeThread):
             self._built = 0
             self._attempts = {}
             return False
-        key, entry = max(due, key=lambda i: i[1].get('used', 0))
+        from tmdbhelper.lib.items.widget_cache import row_is_personal
+        key, entry = max(due, key=lambda i: (row_is_personal(i[1].get('ps') or ''), i[1].get('used', 0)))  # 7.5.185: personal rows first
         self._attempts[key] = self._attempts.get(key, 0) + 1
         paramstring = entry.get('ps')
         if not paramstring:
@@ -288,6 +302,118 @@ class WidgetWarmer(SafeThread):
             self._seeding = True
             return
         self._seed_attempts = {}  # nothing left to build
+
+    @staticmethod
+    def _identity_now():
+        """What decides which saved copies are used: the settings part of their names, and the sign-ins."""
+        from tmdbhelper.lib.items.widget_cache import eplist_salt, signed_in
+        return eplist_salt(), signed_in()
+
+    def _watch_settings(self):
+        """7.5.185: note the three moments lists are looked for: this Kodi start, a new day, and changed settings or sign-ins.
+        Every second; it reads a file time unless something was written."""
+        import os
+        import xbmc
+        import xbmcvfs
+        from tmdbhelper.lib.items.widget_cache import _eplist_day
+        try:
+            mtime = os.path.getmtime(xbmcvfs.translatePath('special://profile/addon_data/plugin.video.themoviedb.helper/settings.xml'))
+        except OSError:
+            mtime = 0
+        if self._identity is None:
+            self._settings_mtime, self._identity, self._day, self._look = mtime, self._identity_now(), _eplist_day(), True
+            return
+        if mtime != self._settings_mtime:
+            self._settings_mtime, self._changed_at = mtime, time.time()
+        if self._changed_at and time.time() - self._changed_at >= WARMER_SETTINGS_QUIET and not xbmc.getCondVisibility('Window.IsVisible(addonsettings)'):
+            changed_at, self._changed_at = self._changed_at, 0.0
+            salt, signed = self._identity_now()
+            old_salt, old_signed = self._identity
+            signed = old_signed if signed is None else signed
+            if (salt, signed) != (old_salt, old_signed):  # not for a renewed token, or a switch put back
+                self._identity, self._look, self._wanted = (salt, signed), True, {}
+                if signed != old_signed:
+                    self._rows_after_sign_in(changed_at)
+        day = _eplist_day()
+        if day != self._day:
+            self._day, self._look = day, True
+
+    def _rows_after_sign_in(self, changed_at):
+        """A sign-in (and WeTrakr's sign-out) tells nobody: the home rows are asked for again, unless that already happened."""
+        from tmdbhelper.lib.items.widget_cache import _row_floors
+        if _row_floors().get('hard', 0) >= changed_at - 30:
+            return
+        from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
+        reload_widgets(bridge=False, keep_lists=True)
+
+    @staticmethod
+    def _ask_services(paramstring):
+        """Ask the watch services what a build of this list would ask them, so a saved list can be compared without waiting."""
+        from tmdbhelper.lib.items.router import Router
+        from tmdbhelper.lib.items.routes import get_container
+        from tmdbhelper.lib.items.widget_cache import activity_uses, _note_no_answer
+        router = Router(-1, paramstring)
+        container = get_container(router.params.get('info'))(-1, router.paramstring, **router.params)
+        container._eplist_presync()
+        _note_no_answer(activity_uses(router.params.get('info')))
+
+    def _ask_if_needed(self, recent):
+        """Ask once if a recent list was built with a service that has no current answer here. True when asked."""
+        from tmdbhelper.lib.items.widget_cache import activities_need_refresh
+        needed = [(used, ps, head) for used, ps, head in recent.values() if activities_need_refresh(head)]
+        if not needed:
+            return False
+        self._ask_services(max(needed, key=lambda i: (i[2].get('info') == 'episodes', i[0]))[1])
+        return True
+
+    def _rebuild_wanted(self):
+        """7.5.185: build the recent lists that have no usable copy, one per second at most."""
+        import xbmc
+        from tmdbhelper.lib.addon.logger import kodi_log
+        from tmdbhelper.lib.items.widget_cache import eplist_enabled, rebuild_wait, rebuild_wanted, recent_requests, wanted_eplists
+        self._watch_settings()
+        if not (self._look or self._wanted):
+            return
+        if self._paused() or not eplist_enabled() or rebuild_wait() or xbmc.getCondVisibility('Window.IsVisible(addonsettings)'):
+            return
+        now = time.time()
+        if self._look:
+            self._look = False  # first: an error here is not repeated every second
+            recent = recent_requests()
+            self._ask_if_needed(recent)
+            found = wanted_eplists(lambda: self._should_stop or self._paused(), recent)
+            self._wanted = {k: (ps, used, total, 0, 0) for k, (ps, used, total) in found.items()}
+            if found:
+                kodi_log(f'EpList: {len(found)} recent list(s) to build ahead of time', 2)
+            return
+        key = next((k for k, v in self._wanted.items() if v[3] <= now), None)
+        if not key or rebuild_wait(key):
+            return
+        paramstring, used, total, _, tries = self._wanted.pop(key)  # first: an error must not bring it back at once
+        if rebuild_wanted(key, paramstring, used, total) == 'retry' and tries + 1 < WARMER_LOST_TRIES:
+            self._wanted[key] = (paramstring, used, total, time.time() + WARMER_LOST_RETRY, tries + 1)
+
+    def _startup_ask(self):
+        """7.5.185: ask the watch services shortly after start, so the first season or episode list does not wait for them."""
+        from jurialmunkey.window import get_property
+        from tmdbhelper.lib.addon.logger import kodi_log
+        from tmdbhelper.lib.addon.plugin import get_setting
+        from tmdbhelper.lib.items.widget_cache import eplist_enabled, recent_requests, signed_in
+        if self.monitor.waitForAbort(WARMER_ASK_DELAY):
+            return
+        if get_setting('service_trakt') and (signed_in() or [False])[0]:
+            for _ in range(30):  # the start-up job signs in to Trakt first: do not renew the token beside it
+                if get_property('TraktIsAuth'):
+                    break
+                if self.monitor.waitForAbort(1):
+                    return
+            if not get_property('TraktIsAuth'):
+                return  # still signing in: the first list asks, as before
+        if self._should_stop or self._paused() or not eplist_enabled():
+            return
+        started = time.time()
+        if self._ask_if_needed(recent_requests()):
+            kodi_log(f'EpList: services asked at startup ({time.time() - started:.2f} s)', 2)
 
     def _tick(self):
         try:
@@ -396,7 +522,12 @@ class WidgetWarmer(SafeThread):
             self._recent_text = preload_recent_searches()
         except Exception as exc:
             kodi_log(f'WidgetWarmer error: {exc}', 1)
-        self.monitor.waitForAbort(WARMER_START_DELAY)
+        started = time.time()
+        try:
+            self._startup_ask()
+        except Exception as exc:
+            kodi_log(f'WidgetWarmer: services not asked at startup: {exc}', 1)
+        self.monitor.waitForAbort(max(1, WARMER_START_DELAY - (time.time() - started)))
         while not self._should_stop:
             try:
                 self._tick()

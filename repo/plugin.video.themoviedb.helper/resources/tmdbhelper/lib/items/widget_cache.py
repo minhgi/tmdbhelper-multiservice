@@ -327,6 +327,7 @@ def needs_warm(key, entry):
 # personal. A change of the user is noted on disk (`rowfloor_*.dat`, the file time is the moment), so it also holds after a restart: a change of
 # one title ends only the rows holding it and the personal rows; an unknown change ends all; a background sync ('soft') leaves rows stale.
 ROW_FORMAT = 1
+PERSONAL_ROW_START_MAX_AGE = 48 * 3600  # 7.5.185, same for a personal row without Hide watched
 PUBLIC_ROW_START_MAX_AGE = 3 * 24 * 3600  # after a restart a public row this young is shown at once and built again in the background
 ROW_FLOOR_SLACK = 0.05  # clock granularity only: the skin asks again within a second of a change
 ROW_SINCE = 'TMDbHelper.Widgets.RowSince'  # first row looked at or saved in this Kodi session
@@ -464,7 +465,9 @@ def row_state(paramstring, row=False):
     if built < since:  # saved in an earlier Kodi session
         if age < STARTUP_CACHE_MAX_AGE_HOURS * 3600:
             return 'fresh'
-        return 'stale' if warm and public and age < PUBLIC_ROW_START_MAX_AGE else 'miss'
+        # 7.5.185: a personal row that hides nothing is shown too, for a shorter time; a row that drops watched items never is
+        limit = PUBLIC_ROW_START_MAX_AGE if public else 0 if data.get('hides') else PERSONAL_ROW_START_MAX_AGE
+        return 'stale' if warm and age < limit else 'miss'
     if get_last_invalidated() > built and age > SWR_MAX_AGE:  # other titles changed and it is old: renew it
         return 'stale' if warm else 'miss'
     return 'fresh'
@@ -1002,9 +1005,14 @@ def settings_state():
     return hashlib.md5(text.encode('utf-8')).hexdigest()[:8]
 
 
-def eplist_key(paramstring):
+def eplist_key(paramstring, salt=None):
     clean = '&'.join(sorted(_strip_stamps(paramstring).split('&')))  # the same list asked with another parameter order
-    return 'ep_' + _get_cache_key(clean, row=True, salt=_get_settings_salt(True) + '|eplist|' + settings_state())
+    return 'ep_' + _get_cache_key(clean, row=True, salt=salt or eplist_salt())
+
+
+def eplist_salt():
+    """The part of a saved list's name that says which settings it was built under."""
+    return _get_settings_salt(True) + '|eplist|' + settings_state()
 
 
 def note_eplist_request(paramstring):
@@ -1886,6 +1894,8 @@ def cleanup_eplists(abort=None):
                 reason = 'empty'
             else:
                 reason = (_search_expired if search else _eplist_expired)(data)
+                if reason in ('age', 'day') and not search and ext == LIST_EXT and time.time() - mtime < MOVED_USED_WITHIN:
+                    reason = ''  # 7.5.185: never shown, but it says which list to build again
                 if not reason and _list_dead(data, search):
                     reason = 'dropped'
                 if not reason and data.get('state') and data['state'] != state and time.time() - mtime > LIST_OTHER_STATE_AGE:
@@ -2101,23 +2111,132 @@ def rebuild_lost_list(key):
     if eplist_key(paramstring) != key:
         kodi_log(f'EpList: not rebuilt, the request cannot be told from the file: {key} {paramstring}', 2)
         return 'skip'
+    return _build_and_save(key, paramstring, head.get('seasons_total'), None, 'in the background')
+
+
+def _build_and_save(key, paramstring, seasons_total, used, why, marks_reset=True):
+    """Build one list and save it. used: the file time to keep, None = the one the file has now. 'saved', 'skip' or 'retry'."""
+    import time
+    from tmdbhelper.lib.monitor.widget_warmer import WidgetWarmer
+    path = _list_path(key)
     claim = claim_eplist(paramstring)
     if not claim:
         return 'retry'
     try:
         built, before = time.time(), activity_snapshot()
-        items, container = WidgetWarmer._build(paramstring)
+        items, container = WidgetWarmer._build(paramstring, marks_reset=marks_reset)
         if not items:
             return 'skip'
-        used = os.path.getmtime(path)  # the file time says when the USER last saw it (size limit, moved_eplists): kept over the save
-        save_eplist_cache(paramstring, items, built, container, head.get('seasons_total'), before)
+        if used is None:
+            used = os.path.getmtime(path)  # the file time says when the USER last saw it (size limit, moved_eplists): kept over the save
+        save_eplist_cache(paramstring, items, built, container, seasons_total, before)
         if (_read_list_head(path) or {}).get('built') != built:
             return 'retry'
         os.utime(path, (used, used))
-        kodi_log(f'EpList: rebuilt in the background {key} {paramstring} ({time.time() - built:.1f} s)', 2)
+        kodi_log(f'EpList: rebuilt {why} {key} {paramstring} ({time.time() - built:.1f} s)', 2)
         return 'saved'
     finally:
         release_eplist(claim)
+
+
+# 7.5.185: the lists used lately that have no usable copy under today's settings, sign-ins and date are built before they are opened.
+# An older copy (any settings) only says which show and season to build; nothing of its content is used.
+WANTED_MAX = 20  # builds per look
+WANTED_KEYS = frozenset(('info', 'tmdb_type', 'tmdb_id', 'season', 'lseason', 'hidewatched', 'reload', 'lreload'))
+
+
+def _plain_request(head):
+    """The request that would open this list today, from a list saved under any settings; '' when it is not a plain season / episode list
+    or would not be asked for today."""
+    from tmdbhelper.lib.addon.plugin import get_setting
+    params = {k[6:]: str(v) for k, v in (head.get('params') or {}).items() if k.startswith('Param.')}
+    if set(params) - WANTED_KEYS or params.get('info') not in EPLIST_INFOS or params.get('tmdb_type') != 'tv':
+        return ''
+    if not params.get('tmdb_id', '').isdigit() or (params['info'] == 'episodes') != params.get('season', '').isdigit():
+        return ''
+    source = params.get('hidewatched')
+    if source is not None:
+        if not get_setting('widgets_hidewatched'):
+            params.pop('hidewatched')  # Hide watched is off now: the show's items no longer carry it
+        else:  # the list was opened from that service's In Progress row: without the service there is no such row
+            names = list(_ACTIVITY_SERVICES)
+            signed = signed_in()
+            if source not in names or not get_setting(f'service_{source}') or (signed and not signed[names.index(source)]):
+                return ''
+    return _strip_stamps('&'.join(f'{k}={v}' for k, v in params.items()))
+
+
+def _eplist_usable(head):
+    """Would this copy be shown if it were opened now? The rules of _eplist_valid for a list of an earlier moment, without its log lines."""
+    if not head or not head.get('n') or not head.get('tmdb_id') or not isinstance(head.get('marks_fp'), list):
+        return False
+    if _eplist_expired(head) or _eplist_dropped(head) or _marks_moved(head):
+        return False
+    uses = activity_uses(head.get('info'))
+    now, signed, saved = activity_fps(uses), signed_in(), head.get('activity_fp') or []
+    if len(saved) != len(now):
+        return False
+    return not any(use == 'asked' and _service_reason(head, i, saved[i], now[i], signed) for i, use in enumerate(uses))
+
+
+def recent_requests():
+    """{key under the current settings: (last used, paramstring, head)} of the lists used lately, whatever settings they were saved under."""
+    import time
+    now = time.time()
+    with os.scandir(_get_cache_dir()) as entries:
+        files = [(e.stat().st_mtime, e.path) for e in entries if e.name.startswith('ep_') and e.name.endswith(LIST_EXT)]
+    files = sorted((f for f in files if now - f[0] < MOVED_USED_WITHIN), reverse=True)[:MOVED_LOOK_MAX * 3]
+    salt, state, found = eplist_salt(), settings_state(), {}
+    for used, path in files:  # newest first: the first copy of a request is the one that counts
+        head = _read_list_head(path)
+        if not head or not head.get('n') or head.get('fmt') != LIST_FORMAT:
+            continue
+        paramstring = _plain_request(head)
+        if not paramstring:
+            continue
+        key = eplist_key(paramstring, salt)
+        if head.get('state') == state and os.path.basename(path) != key + LIST_EXT:
+            kodi_log(f'EpList: not built, the request cannot be told from the file: {os.path.basename(path)} {paramstring}', 2)
+            continue
+        if key not in found:
+            found[key] = (used, paramstring, head)
+            if len(found) >= MOVED_LOOK_MAX:
+                break
+    return found
+
+
+def wanted_eplists(stop, recent=None):
+    """{key: (paramstring, last used, seasons_total)} of the recent lists with no usable copy, in build order.
+    stop: a callable, True ends the look."""
+    recent = recent_requests() if recent is None else recent
+    wanted = []
+    for key, (used, _, head) in recent.items():
+        if stop():
+            return {}
+        if not _eplist_usable(_read_list_head(_list_path(key))):
+            wanted.append((key, used, head))
+    result = {}
+    for key in _rebuild_order(wanted, {})[:WANTED_MAX]:
+        used, paramstring, head = recent[key]
+        result[key] = (paramstring, used, head.get('seasons_total'))
+    return result
+
+
+def rebuild_wanted(key, paramstring, used, seasons_total):
+    """Build one list of wanted_eplists. 'saved', 'skip' or 'retry'."""
+    if eplist_key(paramstring) != key or _eplist_usable(_read_list_head(_list_path(key))):
+        return 'skip'  # the settings changed again, or the user opened it meanwhile
+    result = _build_and_save(key, paramstring, seasons_total, used, 'ahead of time', marks_reset=False)
+    if result != 'saved':
+        return result
+    head = _read_list_head(_list_path(key))
+    if _eplist_usable(head):
+        return 'saved'
+    uses = activity_uses((head or {}).get('info'))
+    now, signed = activity_fps(uses), signed_in() or [False] * len(uses)
+    if any(use == 'asked' and signed[i] and not now[i] for i, use in enumerate(uses)):
+        return 'skip'  # a service does not answer: asking again at once would not help
+    return 'retry'
 
 
 def eplist_neighbours(paramstring, seasons_total=None):

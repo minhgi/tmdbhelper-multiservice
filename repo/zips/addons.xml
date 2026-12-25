@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <addons><addon id="plugin.video.themoviedb.helper"
-version="7.5.184"
+version="7.5.185"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,12 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.184
+  <news>v7.5.185
+  - Changed: saved season and episode lists you used in the last 7 days are built again in the background after a settings change, a watch service switch, a sign-in or sign-out, or when they run out, so they open at once
+  - Changed: after Kodi starts, the watch services are asked in the background, so the first season or episode list need not wait for them
+  - Changed: with Hide watched off, In Progress and other personal rows up to 2 days old are shown at once after a restart and updated in the background
+  
+  v7.5.184
   - Changed: after you watch or mark an episode, the saved season and episode lists it ended are built again in the background (not while a video plays), so they open at once
   
   v7.5.183
