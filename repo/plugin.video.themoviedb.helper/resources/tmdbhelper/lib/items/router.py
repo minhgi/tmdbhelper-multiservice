@@ -53,4 +53,6 @@ class Router():
             return self.context_related()
         if self.params.get('info') in ('trakt_dropped_restore', 'trakt_watchlist_drop', 'mdblist_dropped_restore', 'wetrakr_dropped_restore', 'wetrakr_dropped_movies_restore', 'wetrakr_hold_restore'):
             return self.run_action()
-        self.get_directory()
+        from tmdbhelper.lib.files.scache import hold
+        with hold():  # one cache connection for the whole list
+            self.get_directory()

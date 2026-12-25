@@ -165,6 +165,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.178 | The add-on's data cache keeps recently used items in memory and saves in the background; its size grows and shrinks with use (items unused for 30 days are removed, limit 20–200 MB by free space) and a damaged cache file is rebuilt |
 | 7.5.175–7.5.177 | Saved lists are kept longer (older seasons up to 14 days), stored compressed and limited to 50 MB; home rows stay saved across a Kodi restart, and watching or marking a title rebuilds only the rows that hold it and your personal rows. With Hide Watched off, trending and popular rows up to 3 days old show at once after a start and are then renewed. A mark made on another device can take longer to appear on a row you did not touch |
 | 7.5.174 | Playback starts about 2 seconds sooner with players that open a direct address (Seren, POV and others); the next episode is prepared for Up Next only when Up Next is installed and enabled |
 | 7.5.170–7.5.173 | Other seasons of a show stay saved and open at once after you watch or mark an episode; saved search results are kept when you mark something or change a list; an anime mark, rating or list change waiting for a watch service no longer discards the saved lists of every show; Clear All Cache now deletes the saved lists too; choosing artwork now discards only that title's lists; lists saved while a service was paused are kept |

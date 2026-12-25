@@ -175,6 +175,7 @@ class CronJobMonitor(SafeThread):
         import xbmc
         import xbmcgui
         from tmdbhelper.lib.files import scache
+        scache.flush()  # the service's own "used today" notes
         if not xbmcgui.Window(10000).getProperty(scache.CLEANUP_REGISTRY):
             return
 

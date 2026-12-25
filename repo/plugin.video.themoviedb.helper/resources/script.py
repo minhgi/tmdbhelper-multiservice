@@ -4,4 +4,9 @@
 if __name__ == '__main__':
     import sys
     from tmdbhelper.lib.script.router import Script
-    Script(*sys.argv[1:]).router()
+    try:
+        Script(*sys.argv[1:]).router()
+    finally:
+        scache = sys.modules.get('tmdbhelper.lib.files.scache')  # not imported here: nothing to save if nothing used it
+        if scache:
+            scache.flush()

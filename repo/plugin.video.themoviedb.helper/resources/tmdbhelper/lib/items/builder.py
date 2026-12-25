@@ -314,13 +314,16 @@ class ItemBuilder(_ArtworkSelector):
                         return item  # Our item is up-to-date so we return it
                 # Else we've got current item details but we need to grab some artwork or remap quality
                 prefix = 'tvshow.' if season is not None and episode is None else ''  # Seasons should map tvshow art with prefix
+                item = self._cache.get_cache_fresh(name) or item  # written back below: never from the memory cache (7.5.178)
                 item = self.get_artwork(item, tmdb_type, season, episode, base_item, prefix=prefix)  # Get art and map it
                 return self._cache.set_cache(item, name, cache_days=CACHE_DAYS)  # Re-add our item to the cache with new details
 
         # Item isn't current so it needs a refresh but let's make sure we keep manually set artwork
         prefix = ''
         plain_name = self.get_cache_name(tmdb_type, tmdb_id, season, episode, salted=False)
-        previous = item or (self._cache.get_cache(plain_name) if plain_name != name else None)  # after a Fallback to English change the item is new: carry over the art picked by hand
+        if item:
+            item = self._cache.get_cache_fresh(name) or item  # the art picked by hand carries over from the stored item (7.5.178)
+        previous = item or (self._cache.get_cache_fresh(plain_name) if plain_name != name else None)  # after a Fallback to English change the item is new: carry over the art picked by hand
         manual_art = previous['artwork'].get('manual', {}) if previous and episode is None else {}  # Episodes inherit season/tvshow art so don't have their own manual art
         manual_art = {k: v for k, v in manual_art.items() if v and '.' not in k}  # Only get main art and filter out parent prefixed items
         if season is not None:
@@ -385,6 +388,8 @@ class ItemBuilder(_ArtworkSelector):
 
     def _undo_iterprops(self, item, tmdb_type, tmdb_id, season, episode):
         if 'infoproperties_basic' not in item:
+            name = self.get_cache_name(tmdb_type, tmdb_id, season, episode)
+            item = self._cache.get_cache_fresh(name) or item  # written back below: never from the memory cache (7.5.178)
             item['infoproperties_basic'] = {
                 k: v for k, v in item['listitem']['infoproperties'].items()
                 if not re.match(r'.*\.[0-9]*\..*', k)}  # Filter out indexed properties to leave only basic props

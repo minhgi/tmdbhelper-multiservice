@@ -18,7 +18,7 @@ def clear_calendar_cache(trakt_api):
     (a drop or restore from this add-on, Force a sync, Rebuild Database). The ids are matched by their start (substr, not LIKE: _ is a wildcard there). """
     try:
         cache = trakt_api._cache.ret_cache()
-        done = cache.execute_sql('DELETE FROM simplecache WHERE substr(id, 1, ?) = ?', (len(CALENDAR_CACHE_PREFIX), CALENDAR_CACHE_PREFIX))
+        done = cache.delete_prefix(CALENDAR_CACHE_PREFIX)  # memory too (7.5.178)
         kodi_log(f'Trakt calendar cache cleared: {"done" if done is not None else "FAILED"}', 1)
         return done is not None
     except Exception as exc:

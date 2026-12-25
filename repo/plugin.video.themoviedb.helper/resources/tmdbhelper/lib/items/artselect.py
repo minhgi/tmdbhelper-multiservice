@@ -282,6 +282,7 @@ class _ArtworkSelector():
             if not set_layout_art(tmdb_id, layout_season, artwork_type, success):
                 Dialog().notification(get_localized(39123), get_localized(32217).format(tmdb_type, tmdb_id))
         else:
+            item = self._cache.get_cache_fresh(self.get_cache_name(tmdb_type, tmdb_id, season)) or item  # 7.5.178: the stored one
             manual = item['artwork'].setdefault('manual', {})
             manual[artwork_type] = success
             item['expires'] = self._timestamp()  # Reup our timestamp to force child items to recache
@@ -289,7 +290,7 @@ class _ArtworkSelector():
             self._cache.set_cache(item, cache_name=name, cache_days=10000)
             plain_name = self.get_cache_name(tmdb_type, tmdb_id, season, salted=False)
             if plain_name != name:  # GitHub #19: keep the pick when the prefix (or Fallback to English) goes back to the default
-                plain = self._cache.get_cache(plain_name)
+                plain = self._cache.get_cache_fresh(plain_name)
                 if plain:
                     plain['expires'] = self._timestamp()  # as above: its seasons and episodes take the new art
                 else:

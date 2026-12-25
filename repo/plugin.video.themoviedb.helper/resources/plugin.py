@@ -22,4 +22,9 @@ if __name__ == '__main__':
     except Exception:
         pass
     from tmdbhelper.lib.items.router import Router
-    Router(int(sys.argv[1]), sys.argv[2][1:]).run()
+    try:
+        Router(int(sys.argv[1]), sys.argv[2][1:]).run()
+    finally:
+        scache = sys.modules.get('tmdbhelper.lib.files.scache')  # not imported here: nothing to save if nothing used it
+        if scache:
+            scache.flush()

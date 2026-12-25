@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.177"
+version="7.5.178"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,12 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.177
+  <news>v7.5.178
+  - Cached data is kept in memory and saved in the background
+  - The cache size now grows and shrinks with use: items unused for 30 days are removed
+  - A damaged cache file is repaired on its own
+  
+  v7.5.177
   - Changed: home rows stay saved across a Kodi restart, and after a video or a menu mark only the rows holding that title and your personal rows are built again.
   - Changed: public rows (Trending, Popular and the like) are shown at once after a start when up to 3 days old (with Hide Watched off), then renewed in the background.
   - Note: a watched mark made on another device can take longer to appear on a row you did not touch.

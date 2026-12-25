@@ -53,6 +53,15 @@ def use_thread_lock(property_name, timeout=10, polling=0.05, combine_name=False)
 class ParallelThread(jurialmunkey_thread.ParallelThread):
     thread_max = get_setting('max_threads', mode='int')
 
+    def __init__(self, items, func, *args, **kwargs):
+        from tmdbhelper.lib.files.scache import hold  # imported on the calling thread, before any worker starts
+        self._hold = hold
+        super().__init__(items, func, *args, **kwargs)
+
+    def _threadwrapper(self, x, i, func, *args, **kwargs):
+        with self._hold():  # each worker keeps its cache connection for its item, and closes it
+            super()._threadwrapper(x, i, func, *args, **kwargs)
+
     @staticmethod
     def kodi_log(msg, level=0):
         kodi_log(msg, level)
