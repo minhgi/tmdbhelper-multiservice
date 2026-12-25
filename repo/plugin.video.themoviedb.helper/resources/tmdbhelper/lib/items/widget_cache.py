@@ -802,6 +802,9 @@ SHOW_DROPPED = 'TMDbHelper.EpList.ShowDropped'  # lists of one show were dropped
 EPLIST_LATEST = 'TMDbHelper.EpList.Latest'  # token of the newest episode list request: an older pre-warm gives up
 _ACTIVITY_PROPS = ('TraktNewSyncLastActivities', 'MDbList.LastActivities', 'Simkl.LastActivities', 'WeTrakr.LastActivities')
 _ACTIVITY_SERVICES = ('trakt', 'mdblist', 'simkl', 'wetrakr')  # same order as _ACTIVITY_PROPS
+NO_ANSWER = 'TMDbHelper.EpList.NoAnswer.'  # + service: time of the last ask that brought no answer
+NO_ANSWER_FOR = 60  # seconds in which such a service is not asked again for a saved list
+_ASKED = {}  # paramstring: how the list uses each service, between eplist_needs_presync and load_eplist_cache of one request
 
 
 def eplist_enabled():
@@ -937,10 +940,28 @@ def note_play_stop():
     return True
 
 
+def ask_services_again():
+    """A video nobody could identify was played: another add-on may have marked it. The saved answers of the services are forgotten, so the next list
+    asks them, brings the local marks up to date and drops only the lists whose marks moved."""
+    from jurialmunkey.window import get_property
+    for name, service in zip(_ACTIVITY_PROPS, _ACTIVITY_SERVICES):
+        get_property(name, clear_property=True)
+        xbmcgui.Window(10000).clearProperty(NO_ANSWER + service)
+    kodi_log('EpList: video not identified, lists kept, services are asked again', 2)
+
+
+def drop_played(shows, keep_seasons=False):
+    """drop_eplists for a played video. None (not identified) keeps the lists and has the services asked again."""
+    if shows is None:
+        ask_services_again()
+        shows = ()
+    drop_eplists(keep_seasons=keep_seasons, shows=shows)
+
+
 def note_post_stop_reload(shows=None):
     """The post-stop reload (or the guard) runs: the played show's lists built before now are dropped and the window is closed."""
     import time
-    drop_eplists(shows=shows)
+    drop_played(shows)
     xbmcgui.Window(10000).setProperty(RELOADED, str(time.time()))
 
 
@@ -948,7 +969,7 @@ def note_reload(shows=None):
     """A list reload is asked for. True after a stop (every saved list dropped, the window closed). False while the video still plays
     (a service reloading mid-play): episode lists are dropped, the season lists and the window stay for the stop."""
     if stop_window_open() and _home_float(STOP_AT) < _home_float(PLAY_AT):
-        drop_eplists(keep_seasons=True, shows=shows)
+        drop_played(shows, keep_seasons=True)
         return False
     note_post_stop_reload(shows)
     return True
@@ -1125,6 +1146,68 @@ def activity_fps(uses=None):
     return ['' if use == 'off' else fp for fp, use in zip(fps, uses)] if uses else fps
 
 
+def signed_in():
+    """Is there a sign-in for each service (order of _ACTIVITY_SERVICES)? The same rules as items/<service>.py; nothing is asked. None = not readable."""
+    from tmdbhelper.lib.addon.plugin import get_setting
+    try:
+        text = {k: str(get_setting(k, 'str') or '').strip() for k in (
+            'trakt_token', 'mdblist_token', 'mdblist_apikey', 'simkl_token', 'wetrakr_token', 'wetrakr_refresh_token')}
+    except Exception:
+        return None
+    return ['access_token' in text['trakt_token'], bool(text['mdblist_token'] or text['mdblist_apikey']),
+            bool(text['simkl_token']), bool(text['wetrakr_token'] or text['wetrakr_refresh_token'])]
+
+
+def _drawn_services(container, uses):
+    """For each service: did this build draw from its local copy? (False: signed out, or a sign-in that could not be renewed.) None = not known."""
+    drawn = []
+    for name, use in zip(_ACTIVITY_SERVICES, uses):
+        playdata = getattr(container, f'{name}_playdata', None) if use == 'asked' else None  # not asked: not touched
+        drawn.append(None if playdata is None else bool(getattr(playdata, f'{name}_syncdata', None)))
+    return drawn
+
+
+def _saved_signed(data, index):
+    signed = data.get('signed')
+    return signed[index] if isinstance(signed, list) and len(signed) == len(_ACTIVITY_SERVICES) else None
+
+
+def _no_answer(service, value):
+    """True when this service was just asked and gave no current answer: do not ask it again yet."""
+    import time
+    return (not value or _activity_expired(value)) and 0 <= time.time() - _home_float(NO_ANSWER + service) < NO_ANSWER_FOR
+
+
+def _note_no_answer(uses):
+    """The services this list asks were just asked: one that still has no current answer is not asked again for NO_ANSWER_FOR seconds."""
+    import time
+    from jurialmunkey.window import get_property
+    for name, service, use in zip(_ACTIVITY_PROPS, _ACTIVITY_SERVICES, uses):
+        if use != 'asked':
+            continue
+        value = get_property(name) or ''
+        if not value or _activity_expired(value):
+            xbmcgui.Window(10000).setProperty(NO_ANSWER + service, str(time.time()))
+
+
+def _service_reason(data, index, before, after, signed):
+    """'' = the show's marks decide, else why the list ends: signed out, signed in since, or not known. signed = signed_in().
+    7.5.181: no answer (request limit, outage, no connection) is not a sign-out."""
+    service, then = _ACTIVITY_SERVICES[index], _saved_signed(data, index)
+    if bool(before) != bool(after):
+        if then is None and (before or service in (data.get('paused') or ())):
+            then = True  # saved before 7.5.181: it had an answer, or was only paused
+        if then is None or signed is None:
+            return f'activities:{_ACTIVITY_PROPS[index]}'
+    if signed is None or then is None:
+        return ''
+    if then and not signed[index]:
+        return f'signed-out:{service}'
+    if not then and signed[index] and after:
+        return f'signed-in:{service}'  # built without this service's marks
+    return ''
+
+
 # (service, module, class, database file, resume point column) of each local copy of the marks
 _MARK_DBS = (
     ('trakt', 'trakt', 'SyncDataBase', 'TraktSync_v2.db', 'playback_progress'),
@@ -1194,11 +1277,14 @@ def activities_need_refresh(data):
     asked again (the same calls a build makes first) before the saved list can be compared with them."""
     from jurialmunkey.window import get_property
     from tmdbhelper.lib.addon.api_limit import blocked_until
-    for saved, name, use, service in zip(data.get('activity_fp') or [], _ACTIVITY_PROPS, activity_uses(data.get('info')), _ACTIVITY_SERVICES):
-        back = service in (data.get('paused') or ()) and not blocked_until(service)  # saved while paused, answering again: ask it
+    for index, (saved, name, use, service) in enumerate(zip(data.get('activity_fp') or [], _ACTIVITY_PROPS, activity_uses(data.get('info')), _ACTIVITY_SERVICES)):
+        then = _saved_signed(data, index)  # False = built without this service's marks: ask it once there is a sign-in
+        back = not saved and (service in (data.get('paused') or ()) or then or (then is False and (signed_in() or [False] * 4)[index])) and not blocked_until(service)
         if not (saved or back) or use != 'asked':
             continue
         now = get_property(name) or ''
+        if _no_answer(service, now):
+            continue
         if not now or _activity_expired(now):
             return True
     return False
@@ -1396,13 +1482,14 @@ def _eplist_valid(data):
     if len(saved) != len(now):
         return _eplist_miss('format')
     moved = False
+    signed = signed_in()
     for index, (before, after, use) in enumerate(zip(saved, now, uses)):
-        if use == 'off' or before == after:
+        if use == 'off':
             continue
-        back = not before and after and _ACTIVITY_SERVICES[index] in (data.get('paused') or ())  # 7.5.173: the marks below decide
-        if use == 'asked' and not (before and after) and not back:
-            return _eplist_miss(f'activities:{_ACTIVITY_PROPS[index]}')  # not signed in any more, or signed in since
-        moved = True
+        reason = _service_reason(data, index, before, after, signed) if use == 'asked' else ''
+        if reason:
+            return _eplist_miss(reason)
+        moved = moved or before != after
     checked = time.time()
     marks = marks_fp(data.get('tmdb_id'), data.get('info'), data.get('season') or '')  # always: it also sees a mark made on this device and a retried sync
     if marks is None:
@@ -1412,7 +1499,9 @@ def _eplist_valid(data):
             return _eplist_miss(f'marks:{_ACTIVITY_SERVICES[index]}')
     kodi_log(f'EpList: marks of the show unchanged ({(time.time() - checked) * 1000:.0f} ms)', 2)
     if moved:
-        data['_restamp'] = now  # something else on the account moved: keep the new stamps, so no pre-sync is asked for it again
+        stamps = [new if new or use == 'off' else old for old, new, use in zip(saved, now, uses)]  # no answer: the last known stamp stays
+        if stamps != saved:
+            data['_restamp'] = stamps  # something else on the account moved: keep the new stamps, so no pre-sync is asked for it again
     return True
 
 
@@ -1579,6 +1668,7 @@ def _read_eplist_raw(paramstring):
 
 def eplist_needs_presync(paramstring):
     """True when a saved list exists whose services have no current answer here: ask them first (container.get_directory)."""
+    _ASKED.pop(paramstring, None)
     data = _read_eplist_raw(paramstring)
     if not (data and _has_items(data) and isinstance(data.get('activity_fp'), list)):
         return False
@@ -1586,10 +1676,13 @@ def eplist_needs_presync(paramstring):
         return False  # Back right after a video is shown at once (or built, which asks the services itself)
     if _eplist_expired(data) or _eplist_dropped(data):
         return False  # it will be built again anyway
-    if activities_need_refresh(data):
-        return True
-    uses = activity_uses(data.get('info'))  # a stamp moved: bring the local marks up to it before they are compared
-    return any(use == 'asked' and before != after for before, after, use in zip(data['activity_fp'], activity_fps(uses), uses))
+    uses = activity_uses(data.get('info'))
+    ask = activities_need_refresh(data) or any(  # a stamp moved: bring the local marks up to it before they are compared
+        use == 'asked' and before != after and not (not after and _no_answer(service, ''))
+        for before, after, use, service in zip(data['activity_fp'], activity_fps(uses), uses, _ACTIVITY_SERVICES))
+    if ask:
+        _ASKED[paramstring] = uses
+    return ask
 
 
 def _read_eplist(paramstring, items=True):
@@ -1617,6 +1710,9 @@ def eplist_fresh(paramstring):
 def load_eplist_cache(paramstring, handle, validated=None):
     """Show the saved episode list. Returns the saved data, or None (nothing was added: build as usual).
     validated: when the list was checked against the services (a list saved in an earlier session carries this as its WatchStamp, not its old build time)."""
+    asked = _ASKED.pop(paramstring, None)
+    if asked:
+        _note_no_answer(asked)  # after the ask, so a parallel request does not skip it while the marks are still being synced
     data = _read_eplist(paramstring)
     if data is None:
         return None
@@ -1729,6 +1825,7 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
             'seasons_total': seasons_total,
             'activity_fp': fps,
             'paused': _paused_unanswered(uses, fps),  # 7.5.173: no stamp because the service was paused
+            'signed': _drawn_services(container, uses),  # 7.5.181
             'tmdb_id': tmdb_id,
             'season': season,
             'marks_fp': marks,

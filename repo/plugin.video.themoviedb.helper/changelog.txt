@@ -1,3 +1,19 @@
+v7.5.182
+- Fixed: Refresh Details rebuilds only the saved lists and home rows of that title, not all of them
+
+v7.5.181
+- Fixed: saved season and episode lists are kept when Trakt, MDBList, Simkl or WeTrakr does not answer (daily limit, outage, no connection)
+- Fixed: a video that fails to start, or that TMDb Helper cannot identify, no longer throws away every saved list
+
+v7.5.180
+- Cached items of a list are read in one go
+- A settled film, an ended show or a public TMDb list that has just run out is shown at once and updated in the background
+- The next page of a TMDb list is prepared sooner
+- Fixed: hand-picked artwork could be lost when TMDb could not be reached while an item was being updated
+
+v7.5.179
+- The cache code moved into the jurialmunkey module, now a fork (1.0.0). Nothing changes in how lists and saved data work
+
 v7.5.178
 - Cached data is kept in memory and saved in the background
 - The cache size now grows and shrinks with use: items unused for 30 days are removed

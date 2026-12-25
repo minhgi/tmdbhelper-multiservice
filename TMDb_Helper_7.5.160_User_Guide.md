@@ -1170,7 +1170,7 @@ Calendar windows are opened with `RunPlugin(...)`, not as a folder, because the 
 
 ### Dependency note
 
-If a Kodi build resolves TMDb Helper's modules from another repository, the newest version found wins. `script.module.jurialmunkey` 0.2.41.1 and `script.module.infotagger` 0.0.8 are the versions this repository carries; the add-on asks for 0.2.41 and 0.0.5 or newer.
+If a Kodi build resolves TMDb Helper's modules from another repository, the newest version found wins. `script.module.jurialmunkey` 1.0.3 (a fork) and `script.module.infotagger` 0.0.8 are the versions this repository carries; the add-on asks for 1.0.1 and 0.0.5 or newer.
 
 ### Reporting a problem
 

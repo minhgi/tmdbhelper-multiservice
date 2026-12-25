@@ -1,3 +1,4 @@
+import re
 import time
 from tmdbhelper.lib.addon.plugin import get_mpaa_prefix, get_language, get_setting
 from tmdbhelper.lib.addon.consts import CACHE_SHORT, CACHE_MEDIUM
@@ -169,9 +170,37 @@ class TMDbAPI(RequestAPI):
         return self.get_request(*args, **kwargs)
 
 
+# public lists that may be shown a little old while a new copy is fetched (never account lists, never what is on now or coming)
+OLD_LIST_PATHS = re.compile(r'^(movie|tv)/(popular|top_rated)$|^trending/\w+/(day|week)$|^(movie|tv)/\d+/(recommendations|similar)$|^discover/\w+\?sort_by=(vote_count|revenue)\.desc$')
+OLD_LIST_MAX = 2 * 86400  # past the list's own day
+
+
 class TMDb(TMDbAPI, TMDbMethods):
     append_to_response = 'credits,images,release_dates,content_ratings,external_ids,movie_credits,tv_credits,keywords,reviews,videos,watch/providers'
     api_name = 'TMDb'
+
+    show_old_lists = False  # set around one list build by the list that will refresh afterwards
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.old_requests = []  # this object's own: list pages answered with an old copy
+
+    def get_list_page(self, path, **kwargs):
+        if not self.show_old_lists or not OLD_LIST_PATHS.match(path):
+            return self.get_request_sc(path, **kwargs)
+        with self._cache.allow_old(OLD_LIST_MAX) as old:
+            response = self.get_request_sc(path, **kwargs)
+        if old['used']:
+            self.old_requests.append((path, dict(kwargs)))
+        return response
+
+    def refresh_old_lists(self, limit=5):
+        """ Fetch again what was shown old. A request that fails leaves the stored copy. """
+        requests, self.old_requests = self.old_requests[:limit], []
+        with self._cache.keep_on_failure():
+            for path, kwargs in requests:
+                self.get_request_sc(path, cache_refresh=True, **kwargs)
+        return len(requests)
 
     @property
     def artlang_fallback(self):

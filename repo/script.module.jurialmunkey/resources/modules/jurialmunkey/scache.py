@@ -295,10 +295,6 @@ class SimpleCache(object):
             self.create_database_execute(connection)
         except Exception as error:
             self.kodi_log(f'CACHE: Exception while initializing _database: {error}\n{self._sc_name}', 1)
-        try:
-            connection.execute("CREATE INDEX IF NOT EXISTS idx ON simplecache(id)")
-        except Exception as error:
-            self.kodi_log(f'CACHE: Exception while creating index for _database: {error}\n{self._sc_name}', 1)
 
     def connect(self, timeout=None):
         """Open a connection that the calling thread owns and must close."""

@@ -1,3 +1,4 @@
+import time
 from tmdbhelper.lib.addon.thread import SafeThread
 
 WARMER_POLL_TIME = 15  # seconds between checks
@@ -10,6 +11,7 @@ WARMER_PAUSE = 2  # seconds between two builds
 WARMER_SEED_IDLE = 30  # seconds without input before the lists of pages the user has not opened yet are built
 WARM_NEXT_PROPERTY = 'TMDbHelper.Widgets.WarmNext'
 WARM_NEXT_MEMORY = 200
+WARM_NEXT_AGAIN = 6 * 3600  # seconds before the next page of a TMDb list is warmed again; account lists only once
 WARM_CALENDAR_EVERY = 1800  # seconds between two warm-ups of Your TV Calendar (its TMDb / Trakt data stays cached for 6 hours)
 
 
@@ -27,7 +29,7 @@ class WidgetWarmer(SafeThread):
         self._built = 0
         self._seeding = False
         self._seed_attempts = {}
-        self._warmed_next = []
+        self._warmed_next = {}  # {paramstring: time}
         self._calendar_warmed = 0
         self._search_attempts = {}
         self._recent_text = None
@@ -70,10 +72,36 @@ class WidgetWarmer(SafeThread):
         if not paramstring:
             return
         home.clearProperty(WARM_NEXT_PROPERTY)
-        if paramstring in self._warmed_next:
+        warmed = self._warmed_next.get(paramstring)
+        if warmed and (self._is_account_list(paramstring) or time.time() - warmed < WARM_NEXT_AGAIN):
             return
-        self._warmed_next = (self._warmed_next + [paramstring])[-WARM_NEXT_MEMORY:]
+        self._warmed_next.pop(paramstring, None)
+        self._warmed_next[paramstring] = time.time()
+        while len(self._warmed_next) > WARM_NEXT_MEMORY:
+            del self._warmed_next[next(iter(self._warmed_next))]
         self._build(paramstring)  # fills the item caches; the page itself is built again when the user opens it
+
+    @staticmethod
+    def _is_account_list(paramstring):
+        from urllib.parse import parse_qsl
+        from tmdbhelper.lib.items.container import ACCOUNT_LIST_PREFIXES
+        return str(dict(parse_qsl(paramstring)).get('info')).startswith(ACCOUNT_LIST_PREFIXES)
+
+    def _wait(self, seconds):
+        """ Wait in 1 s steps. A next page asked for meanwhile is warmed at once, unless it comes from an account service
+        (those stay on the normal check, so nothing is asked of them more often). """
+        import xbmcgui
+        ends = time.time() + seconds
+        while not self._should_stop and time.time() < ends:
+            if self.monitor.waitForAbort(1):
+                return
+            paramstring = xbmcgui.Window(10000).getProperty(WARM_NEXT_PROPERTY)
+            if paramstring and not self._is_account_list(paramstring) and not self._paused():
+                try:
+                    self._warm_next()
+                except Exception as exc:
+                    from tmdbhelper.lib.addon.logger import kodi_log
+                    kodi_log(f'WidgetWarmer error: {exc}', 1)
 
     def _warm_calendar(self):
         """Your TV Calendar is built from the TMDb / Trakt caches, which are empty after 6 hours without use (about 6 s to open against 3 s
@@ -305,7 +333,7 @@ class WidgetWarmer(SafeThread):
                 self._tick()
             except Exception as exc:
                 kodi_log(f'WidgetWarmer error: {exc}', 1)
-            self.monitor.waitForAbort(WARMER_PAUSE if (self._built or self._seeding) and not self._should_stop else WARMER_POLL_TIME)
+            self._wait(WARMER_PAUSE if (self._built or self._seeding) and not self._should_stop else WARMER_POLL_TIME)
         try:
             from tmdbhelper.lib.items.widget_cache import persist_recent_searches
             persist_recent_searches(self._recent_text)  # a search settled since the last tick must not be lost on Quit

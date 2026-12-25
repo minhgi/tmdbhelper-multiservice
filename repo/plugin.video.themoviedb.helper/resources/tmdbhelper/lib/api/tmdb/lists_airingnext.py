@@ -87,8 +87,10 @@ class ListAiringNext(ContainerDirectory):
             item['infolabels']['tvshowtitle'] = i.get('showtitle') or i.get('title')
             return item
 
+        _cache.preload([f"{prefix}.{i['tmdb_id']}" for i in seed_items if i.get('tmdb_id')])  # one query for all the shows
         with _ParallelThread(seed_items, _get_nextaired_item_thread) as pt:
             item_queue = pt.queue
+        _cache.drop_preloaded()
 
         self.dialog_progress_bg.update(99, message=f'Sorting items')
 

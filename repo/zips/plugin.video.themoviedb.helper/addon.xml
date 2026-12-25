@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.178"
+version="7.5.182"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -8,7 +8,7 @@ provider-name="jurialmunkey">
   <import addon="script.module.requests" version="2.9.1"/>
   <import addon="script.module.pil" version="1.1.7"/>
   <import addon="script.module.addon.signals" version="0.0.6" />
-  <import addon="script.module.jurialmunkey" version="0.2.41" />
+  <import addon="script.module.jurialmunkey" version="1.0.1" />
   <import addon="script.module.infotagger" version="0.0.5" />
   <import addon="script.module.beautifulsoup4" version="4.9.3" />
 </requires>
@@ -32,7 +32,23 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.178
+  <news>v7.5.182
+  - Fixed: Refresh Details rebuilds only the saved lists and home rows of that title, not all of them
+  
+  v7.5.181
+  - Fixed: saved season and episode lists are kept when Trakt, MDBList, Simkl or WeTrakr does not answer (daily limit, outage, no connection)
+  - Fixed: a video that fails to start, or that TMDb Helper cannot identify, no longer throws away every saved list
+  
+  v7.5.180
+  - Cached items of a list are read in one go
+  - A settled film, an ended show or a public TMDb list that has just run out is shown at once and updated in the background
+  - The next page of a TMDb list is prepared sooner
+  - Fixed: hand-picked artwork could be lost when TMDb could not be reached while an item was being updated
+  
+  v7.5.179
+  - The cache code moved into the jurialmunkey module, now a fork (1.0.0). Nothing changes in how lists and saved data work
+  
+  v7.5.178
   - Cached data is kept in memory and saved in the background
   - The cache size now grows and shrinks with use: items unused for 30 days are removed
   - A damaged cache file is repaired on its own

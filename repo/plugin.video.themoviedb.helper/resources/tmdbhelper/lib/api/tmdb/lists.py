@@ -45,24 +45,31 @@ class ListBasic(ContainerDirectory):
 
         tmdb_api.mapper.imagepath_quality = info_model.get('imagepath_quality', 'IMAGEPATH_ORIGINAL')
 
-        items = tmdb_api.get_basic_list(
-            path=info_model.get('path', '').format(
-                tmdb_type=tmdb_type,
-                tmdb_id=tmdb_id,
-                iso_country=tmdb_api.iso_country,
-                **kwargs),
-            sort_key=sort_key or info_model.get('sort_key'),
-            sort_key_order=sort_key_order or info_model.get('sort_key_order'),
-            stacked=info_model.get('stacked'),
-            tmdb_type=info_tmdb_type,
-            base_tmdb_type=tmdb_type,
-            key=info_model.get('key', 'results'),
-            params=info_model.get('params'),
-            filters=self.filters,
-            icon_path=get_setting(info_model['icon_path'], 'str') if 'icon_path' in info_model else None,
-            limit=limit or info_model.get('limit'),
-            length=length or info_model.get('length'),
-            page=page)
+        if tmdb_api is self.tmdb_api:  # a public list may show a copy a little old: it is fetched again once the list is on screen
+            tmdb_api.show_old_lists = self.show_old_ok
+            self._old_list_api = tmdb_api
+
+        try:
+            items = tmdb_api.get_basic_list(
+                path=info_model.get('path', '').format(
+                    tmdb_type=tmdb_type,
+                    tmdb_id=tmdb_id,
+                    iso_country=tmdb_api.iso_country,
+                    **kwargs),
+                sort_key=sort_key or info_model.get('sort_key'),
+                sort_key_order=sort_key_order or info_model.get('sort_key_order'),
+                stacked=info_model.get('stacked'),
+                tmdb_type=info_tmdb_type,
+                base_tmdb_type=tmdb_type,
+                key=info_model.get('key', 'results'),
+                params=info_model.get('params'),
+                filters=self.filters,
+                icon_path=get_setting(info_model['icon_path'], 'str') if 'icon_path' in info_model else None,
+                limit=limit or info_model.get('limit'),
+                length=length or info_model.get('length'),
+                page=page)
+        finally:
+            tmdb_api.show_old_lists = False
 
         if 'tmdb_cache_only' in info_model:
             self.tmdb_cache_only = info_model['tmdb_cache_only']

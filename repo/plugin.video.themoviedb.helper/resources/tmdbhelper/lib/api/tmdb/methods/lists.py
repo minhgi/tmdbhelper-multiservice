@@ -328,13 +328,17 @@ def get_basic_list(
 
     length = length or self.page_length
 
+    random_page = [False]
+
     def _get_page(page):
         kwargs['page'] = page
-        return self.get_request_sc(path, **kwargs)
+        get_page = None if random_page[0] else getattr(self, 'get_list_page', None)  # TMDb may answer with an old copy; a random page never does
+        return (get_page or self.get_request_sc)(path, **kwargs)
 
     def _get_random():
         import random
 
+        random_page[0] = True
         page_end = int(kwargs.pop('random_page_limit', 10))
         response = _get_page(random.randint(1, page_end))
 

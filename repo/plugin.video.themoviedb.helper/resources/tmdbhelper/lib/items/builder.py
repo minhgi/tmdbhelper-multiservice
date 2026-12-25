@@ -1,8 +1,10 @@
 import re
 import time
 import hashlib
+import datetime
+import xbmc
 from tmdbhelper.lib.items.artselect import _ArtworkSelector
-from tmdbhelper.lib.addon.plugin import get_setting, fanarttv_art_enabled, get_artwork_quality, get_artwork_quality_key
+from tmdbhelper.lib.addon.plugin import get_setting, fanarttv_art_enabled, get_artwork_quality, get_artwork_quality_key, convert_media_type
 from tmdbhelper.lib.items.listitem import ListItem
 from tmdbhelper.lib.files.bcache import BasicCache, BasicCacheService
 from tmdbhelper.lib.api.tmdb.api import TMDb
@@ -44,6 +46,8 @@ def get_artwork_blacklist(poster, fanart):
 
 
 CACHE_DAYS = 10000
+OLD_ITEM_DAYS = 30  # an item that cannot really change may be shown this long after its end, and is rebuilt after the list
+SETTLED_AFTER_DAYS = 60  # a film or an episode this long after its release
 BACKFILL_BLACKLIST = []  # GitHub #20: a season/episode poster now backfills from the show, same as fanart/clearlogo already did
 
 # TheTVDB art follows the same artwork quality setting as TMDb. TVDB only has the full image (fanart 1920 px, logo 800 px)
@@ -85,6 +89,8 @@ class ItemBuilder(_ArtworkSelector):
         self.cache_only = cache_only
         self.timer_lists = timer_lists if isinstance(timer_lists, dict) else {}
         self.log_timers = log_timers
+        self.show_old = False  # set by a list that rebuilds old items once it is on screen
+        self.old_items = {}
 
     def _timestamp(self, days=14):
         return set_timestamp(days * 24 * 3600)
@@ -304,6 +310,10 @@ class ItemBuilder(_ArtworkSelector):
             if base_item and not cache_refresh and not self._mpaa_current(base_item):  # a season / episode copies its mpaa from here (GitHub #19)
                 base_item = self.get_item(tmdb_type, tmdb_id, base_name_season) or base_item
 
+        if item and self.show_old and not cache_refresh and self._may_show_old(item, base_item, tmdb_type, season, episode):
+            self.old_items[name] = (tmdb_type, tmdb_id, season, episode)  # shown as it is now, rebuilt by refresh_old()
+            return item
+
         # Check that our current item hasn't expired and needs refreshing
         if item and get_timestamp(item['expires']) and self._mpaa_current(item):  # Our item hasn't expired (and carries today's MPAA Rating Prefix)
             # Check that our parent item doesn't have newer details that we need to merge
@@ -347,7 +357,117 @@ class ItemBuilder(_ArtworkSelector):
             item_queue = pt.queue
         ftv_art = item_queue[0] if item_queue else None
         item = self.get_artwork(item, tmdb_type, season, episode, base_item, prefix=prefix, ftv_art=ftv_art)
+        if not item:
+            return  # TMDb could not be reached or has nothing: the stored item, hand-picked art included, stays as it is
         return self._cache.set_cache(item, name, cache_days=CACHE_DAYS)
+
+    # ---- reading a whole list at once ----
+
+    def preload(self, items):
+        """ One query for every stored item (and parent) of a list, before it is built item by item """
+        try:
+            names, keys = [], []
+            for i in items:
+                if 'next_page' in i:
+                    continue
+                labels = i.get('infolabels') or {}
+                mediatype = labels.get('mediatype')
+                if not mediatype:
+                    continue
+                tmdb_type = convert_media_type(mediatype, 'tmdb', parent_type=True)
+                ids = i.get('unique_ids') or {}
+                child = mediatype in ['season', 'episode']
+                tmdb_id = ids.get('tvshow.tmdb') if child else ids.get('tmdb')
+                if not tmdb_type or not tmdb_id:
+                    continue
+                season = labels.get('season', 0) if child else None
+                episode = labels.get('episode') if mediatype == 'episode' else None
+                names.append(self.get_cache_name(tmdb_type, tmdb_id, season, episode))
+                if season is not None:
+                    keys.append((tmdb_type, tmdb_id, season, episode))
+                    if not self.parent_tv:
+                        names.append(self.get_cache_name(tmdb_type, tmdb_id))
+                    if episode is not None and not self.parent_season:
+                        names.append(self.get_cache_name(tmdb_type, tmdb_id, season))
+            absent = set(self._cache.preload(names))
+            marks = []
+            for tmdb_type, tmdb_id, season, episode in keys:  # "TMDb has no such season / episode" is looked up for these
+                if self.get_cache_name(tmdb_type, tmdb_id, season, episode) not in absent:
+                    continue
+                marks.append(self._missing_name(tmdb_type, tmdb_id, season, episode))
+                if episode is not None:
+                    marks.append(self._missing_name(tmdb_type, tmdb_id, season, None))
+            if marks:
+                self._cache.preload(marks)
+        except Exception as exc:
+            kodi_log(f'ItemBuilder: preload failed - {exc!r}', 1)
+
+    # ---- showing an old item at once and rebuilding it afterwards ----
+
+    @staticmethod
+    def _released_before(premiered, days):
+        try:
+            text = str(premiered)
+            released = datetime.date(int(text[0:4]), int(text[5:7]), int(text[8:10]))
+        except (ValueError, TypeError, IndexError):
+            return False
+        return (datetime.date.today() - released).days > days
+
+    def _may_show_old(self, item, base_item, tmdb_type, season, episode):
+        """ True only when age is the sole reason to rebuild the item, it ran out less than OLD_ITEM_DAYS ago, and it cannot really change """
+        try:
+            expires = item['expires']
+            if get_timestamp(expires) or not get_timestamp(int(expires) + OLD_ITEM_DAYS * 86400):
+                return False
+            if not self._mpaa_current(item):
+                return False
+            if base_item and self._timeint(base_item['expires']) > self._timeint(item['expires']):
+                return False
+            if self.ftv_api and not item['artwork'].get('fanarttv'):
+                return False
+            if not item['artwork'].get(get_artwork_quality_key()) or self._needs_tvdb(item):
+                return False
+            labels = item['listitem']['infolabels']
+            if (tmdb_type == 'movie' and season is None) or episode is not None:
+                return self._released_before(labels.get('premiered'), SETTLED_AFTER_DAYS)
+            if tmdb_type != 'tv':
+                return False
+            show = labels if season is None else base_item['listitem']['infolabels']
+            return show.get('status') in ('Ended', 'Canceled')
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return False
+
+    def refresh_old(self, seconds=15, limit=40):
+        """ Rebuild what was shown old: shows and films first, then seasons, then episodes. Stops on time, shutdown or playback.
+        True when everything that was shown old is current now. """
+        items = list(self.old_items.values())[:limit]
+        self.old_items = {}
+        self.show_old = False
+        self.parent_tv = {}
+        self.parent_season = {}
+        self._cache.drop_preloaded()
+        if not items:
+            return True
+        monitor = xbmc.Monitor()
+        ends = time.monotonic() + seconds
+        done = []
+
+        def rebuild(key):
+            if time.monotonic() > ends or monitor.abortRequested() or xbmc.getCondVisibility('Player.HasVideo'):
+                return
+            item = self.get_item(*key)
+            if item and get_timestamp(item.get('expires')):
+                done.append(key)
+
+        class _Rebuild(ParallelThread):
+            thread_max = 4
+
+        for level in (lambda k: k[2] is None, lambda k: k[2] is not None and k[3] is None, lambda k: k[3] is not None):
+            batch = [k for k in items if level(k)]
+            if batch:
+                with _Rebuild(batch, rebuild):
+                    pass
+        return len(done) == len(items)  # False: something is still old or missing
 
     def get_item_artwork(self, artwork, art_dict=None, is_season=False):
         def set_artwork(details=None, blacklist=None):

@@ -1,4 +1,7 @@
+import sys
+import threading
 import xbmc
+from collections import deque
 from threading import Thread
 
 
@@ -33,34 +36,34 @@ class ParallelThread():
         item_queue[x]  # to get returned items
         """
         self._mon = xbmc.Monitor()
-        thread_max = self.thread_max or len(items)
         self.queue = [None] * len(items)
-        self._pool = [None] * thread_max
+        self._pool = []
         self._exit = False
+        todo = deque(enumerate(items))
 
-        threading_enabled = True
-        for x, i in enumerate(items):
-            if threading_enabled:
-                n = x
-                while n >= thread_max and not self._mon.abortRequested():  # Hit our thread limit so look for a spare spot in the queue
-                    for y, j in enumerate(self._pool):
-                        if j.is_alive():
-                            continue
-                        n = y
-                        break
-                    if n >= thread_max:
-                        self._mon.waitForAbort(0.025)
-                try:
-                    t = Thread(target=self._threadwrapper, args=[x, i, func, *args], kwargs=kwargs)
-                    t.start()
-                    self._pool[n] = t  # Only add thread to pool if it successfully starts
-                except IndexError:
-                    self.kodi_log(f'ParallelThread: INDEX {n} OUT OF RANGE {thread_max}', 1)
-                except RuntimeError as exc:
-                    self.kodi_log(f'ParallelThread: RUNTIME ERROR: UNABLE TO SPAWN {n} THREAD {thread_max}\nREDUCE MAX THREAD COUNT\n{exc}', 1)
-                    threading_enabled = False
-            if not threading_enabled:  # Execute rest of queue in series if threading disabled due to RuntimeError
+        for _ in range(min(self.thread_max or len(items), len(items))):
+            if not todo:  # the threads already running have taken everything
+                break
+            try:
+                t = Thread(target=self._work, args=[todo, func, args, kwargs])
+                t.start()
+                self._pool.append(t)
+            except RuntimeError as exc:
+                self.kodi_log(f'ParallelThread: RUNTIME ERROR: UNABLE TO SPAWN THREAD {len(self._pool) + 1}\nREDUCE MAX THREAD COUNT\n{exc}', 1)
+                self._work(todo, func, args, kwargs)  # this thread does what is left, next to those that did start
+                break
+
+    def _work(self, todo, func, args, kwargs):
+        """ Take the next item until none is left. An item that fails is reported and leaves None; the others go on. """
+        while not self._mon.abortRequested():
+            try:
+                x, i = todo.popleft()
+            except IndexError:
+                return
+            try:
                 self._threadwrapper(x, i, func, *args, **kwargs)
+            except BaseException:
+                threading.excepthook(threading.ExceptHookArgs((*sys.exc_info(), threading.current_thread())))
 
     def _threadwrapper(self, x, i, func, *args, **kwargs):
         self.queue[x] = func(i, *args, **kwargs)
@@ -77,7 +80,4 @@ class ParallelThread():
         for i in self._pool:
             if self._exit or self._mon.abortRequested():
                 break
-            try:
-                i.join()
-            except AttributeError:  # is None
-                pass
+            i.join()

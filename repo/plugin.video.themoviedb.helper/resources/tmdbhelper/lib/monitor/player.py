@@ -1660,9 +1660,11 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         # PlayerInfoString outlives the play that wrote it. These survive stops (so not in reset_properties):
         self._own_nonce = None  # nonce of the marker last bound to a playing item
         self._own_item = None  # (tmdb type, tmdb id, season, episode) it was bound to
+        self._av_started = bool(self.isPlaying())  # the service can start during a video
         self.reset_properties()
 
     def onAVStarted(self):
+        self._av_started = True
         self._hold_started()
         self._open_stop_window()
         self.get_playingitem()
@@ -1714,8 +1716,8 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
     def _drop_episode_lists(shows=None):
         """Saved episode lists (widget_cache) hold watched marks and resume points: none from before this moment is shown.
         The saved season lists stay while the stop window is open (7.5.131): the reload after the watch services synced (or the guard) drops them."""
-        from tmdbhelper.lib.items.widget_cache import drop_eplists, stop_window_open
-        drop_eplists(keep_seasons=stop_window_open(), shows=shows)
+        from tmdbhelper.lib.items.widget_cache import drop_played, stop_window_open
+        drop_played(shows, keep_seasons=stop_window_open())
 
     @staticmethod
     def _open_stop_window():
@@ -1726,6 +1728,11 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
             kodi_log(f'EpList: stop window not opened: {exc}', 1)
 
     def _stop_and_reset(self):
+        started, self._av_started = self._av_started, bool(self.isPlaying())  # True again when the next video is already up (late stop of the last one)
+        if not started and not self.scrobbler:  # 7.5.181: nothing was played, so nothing changed
+            kodi_log('EpList: the video never started, saved lists kept', 1)
+            self.reset_properties()
+            return
         try:
             from tmdbhelper.lib.items.widget_cache import note_play_stop, STOP_AT, PLAY_AT, _home_float
             kept = note_play_stop()
@@ -1766,6 +1773,7 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         self.previous_item = None
         self.current_item = None
         self.playerstring = None
+        self._lists_identity = None  # 7.5.181: a later play that fails must not count as this one
         self.scrobbler = None
         self.mdb_scrobbler = None
         self.simkl_scrobbler = None

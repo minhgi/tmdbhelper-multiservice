@@ -1,4 +1,4 @@
-# TMDb Helper 7.5.178 — Install Instructions
+# TMDb Helper 7.5.182 — Install Instructions
 
 Covers four pieces: the **TMDb Helper** add-on (this fork), its two required script modules **script.module.jurialmunkey** and **script.module.infotagger**, the **players**, and connecting your **Trakt / MDBList / Simkl / WeTrakr** accounts.
 
@@ -10,7 +10,7 @@ There are three separate steps, for three kinds of thing:
 
 Do Part 1 first, then Part 2, then Part 3.
 
-> **This is a personal fork, not in the official Kodi repository.** It uses the same add-on ID as the stock TMDb Helper (`plugin.video.themoviedb.helper`), so it replaces the stock one. The version numbers are above the other builds' (7.5.178 here; 5.4.16 in Kodi's official repository when checked on 2026-10-17, 6.17.9 in the signde repository and 6.18.0 in the upstream source), so Kodi will not offer to "update" you back to any of them.
+> **This is a personal fork, not in the official Kodi repository.** It uses the same add-on ID as the stock TMDb Helper (`plugin.video.themoviedb.helper`), so it replaces the stock one. The version numbers are above the other builds' (7.5.182 here; 5.4.16 in Kodi's official repository when checked on 2026-10-17, 6.17.9 in the signde repository and 6.18.0 in the upstream source), so Kodi will not offer to "update" you back to any of them.
 
 ---
 
@@ -27,7 +27,7 @@ Do Part 1 first, then Part 2, then Part 3.
 
 ### Option A — Install from the repository (recommended)
 
-The repository serves TMDb Helper 7.5.178 **and** the two script modules it needs, which are not in Kodi's official repository.
+The repository serves TMDb Helper 7.5.182 **and** the two script modules it needs, which are not in Kodi's official repository.
 
 1. **Settings → File Manager → Add source**. Enter this address and name it anything (for example "TMDb Helper Multiservice"), then select **OK**:
 
@@ -48,19 +48,21 @@ Use this if you cannot reach GitHub Pages, or want a specific version. Install t
 
 | Order | Zip | Address |
 |---|---|---|
-| 1 | `script.module.jurialmunkey-0.2.41.1.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/script.module.jurialmunkey/script.module.jurialmunkey-0.2.41.1.zip` |
+| 1 | `script.module.jurialmunkey-1.0.3.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/script.module.jurialmunkey/script.module.jurialmunkey-1.0.3.zip` |
 | 2 | `script.module.infotagger-0.0.8.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/script.module.infotagger/script.module.infotagger-0.0.8.zip` |
-| 3 | `plugin.video.themoviedb.helper-7.5.178.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-7.5.178.zip` |
+| 3 | `plugin.video.themoviedb.helper-7.5.182.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-7.5.182.zip` |
 
 Download each file (or paste the address where your Kodi build accepts a web location) and select it. The add-on will still need the four modules that Kodi's official repository supplies; Kodi fetches those itself when it can. Installing from the repository (Option A) avoids chasing these by hand.
 
 ### Replacing an existing TMDb Helper
 
+When updating by hand from 7.5.178 or earlier, install row 1 even though a `script.module.jurialmunkey` is already there: the add-on needs 1.0.1 or newer.
+
 Installing over the stock TMDb Helper is an upgrade, and your settings are kept. After the install, restart Kodi once so the new service starts cleanly.
 
 ### Other repositories that carry TMDb Helper
 
-Some skins point you to another repository with its own TMDb Helper (Arctic Fuse 3 uses the signde repository, version 6.17.9). Kodi installs the highest version it can see, and this fork is numbered 7.5.178, above those, so it is not replaced and automatic updates can stay on. Arctic Fuse 3 3.4.0 asks for TMDb Helper 6.17.9 or newer, which 7.x satisfies. Do not install the other build over this one: it is an older version and has none of this fork's features.
+Some skins point you to another repository with its own TMDb Helper (Arctic Fuse 3 uses the signde repository, version 6.17.9). Kodi installs the highest version it can see, and this fork is numbered 7.5.182, above those, so it is not replaced and automatic updates can stay on. Arctic Fuse 3 3.4.0 asks for TMDb Helper 6.17.9 or newer, which 7.x satisfies. Do not install the other build over this one: it is an older version and has none of this fork's features.
 
 ---
 
@@ -171,7 +173,7 @@ In **Settings → Accounts → Cross-service sync**:
 | Symptom | What to do |
 |---|---|
 | **Add source** says "Unable to connect" | The address needs the trailing slash and no typos. If it still fails, use **Install from zip file → Web Location…** with the zip address, or Option B. |
-| Install fails on a missing add-on | Install `script.module.jurialmunkey` and `script.module.infotagger` first (Option B, rows 1–2), then TMDb Helper. |
+| Install fails on a missing add-on or version | Install `script.module.jurialmunkey` (1.0.1 or newer, also when an older one is already installed) and `script.module.infotagger` first (Option B, rows 1–2), then TMDb Helper. |
 | Lists show no watched marks | Turn on **Get watched indicators and episode counts** for each service (Part 3, Step 4). |
 | Nothing syncs between services | Turn on **Mirror actions across enabled services** and sign in to at least two services (Part 3, Step 5). **Copy removals made elsewhere** and **MDBList and Simkl resume points** ship as *Log only*, which changes nothing on the other services. |
 | A player is missing from the list | Install the player's add-on; install or update the pack (Part 2); check **Configure players**. |

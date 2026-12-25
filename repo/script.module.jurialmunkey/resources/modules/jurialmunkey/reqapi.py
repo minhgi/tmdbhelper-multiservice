@@ -1,4 +1,6 @@
+import os
 import re
+import threading
 
 from xbmc import getCondVisibility, Monitor
 from xbmcgui import Dialog
@@ -81,6 +83,51 @@ def translate_xml(request):
         return dictify(parseString(request.text))
     except ExpatError:
         return
+
+
+_contexts = {}  # {(CA file, its time, its size): SSLContext with that file loaded}
+_contexts_lock = threading.Lock()
+
+
+def _get_context(ca_file):
+    """ One verifying SSLContext per CA file: loading the file takes 7-10 ms and requests does it again for every connection """
+    info = os.stat(ca_file)
+    key = (ca_file, info.st_mtime, info.st_size)
+    with _contexts_lock:
+        if key not in _contexts:
+            from urllib3.util.ssl_ import create_urllib3_context, ALPN_PROTOCOLS
+            context = create_urllib3_context()  # what urllib3 makes per connection: CERT_REQUIRED, host name checked, TLS 1.2+
+            context.load_verify_locations(ca_file)
+            context.set_alpn_protocols(ALPN_PROTOCOLS)
+            context.set_alpn_protocols = lambda protocols: None  # urllib3 repeats this per connection: not safe while another thread connects
+            context.load_verify_locations = lambda *args, **kwargs: None  # trust is fixed once loaded, for the same reason
+            _contexts[key] = context
+        return _contexts[key]
+
+
+def get_adapter(requests, **kwargs):
+    """ HTTPAdapter that gives the plain case (verify against a CA file, no client certificate, no proxy) the shared context.
+    requests decides everything first; any other case, or any failure here, stays exactly as requests left it. """
+
+    class SharedContextAdapter(requests.adapters.HTTPAdapter):
+        def cert_verify(self, conn, url, verify, cert):
+            super().cert_verify(conn, url, verify, cert)
+            try:
+                if (
+                        url.lower().startswith('https') and verify and not cert and conn.cert_reqs == 'CERT_REQUIRED'
+                        and conn.ca_certs and not conn.ca_cert_dir and conn.proxy is None):
+                    context = _get_context(conn.ca_certs)
+                    if context.check_hostname:
+                        conn.conn_kw['ssl_context'] = context  # first the context, then no file: never a moment without either
+                        conn.ca_certs = None
+                        return
+            except Exception:
+                pass
+            kw = getattr(conn, 'conn_kw', {})  # take back only our own context, never one that requests put there
+            if any(kw.get('ssl_context') is c for c in list(_contexts.values())):
+                kw.pop('ssl_context', None)
+
+    return SharedContextAdapter(**kwargs)
 
 
 def json_loads(obj):
@@ -166,7 +213,7 @@ class RequestAPI(object):
             return self._session
         except AttributeError:
             self._session = self.requests.Session()
-            self._session.mount(self.req_api_url, self.requests.adapters.HTTPAdapter(pool_maxsize=100))
+            self._session.mount(self.req_api_url, get_adapter(self.requests, pool_maxsize=100))
             return self._session
 
     @staticmethod

@@ -78,6 +78,9 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         self.container_update = ''  # Add path to call Containr.Update({}) at end of directory
         self.container_refresh = False  # True call Container.Refresh at end of directory
         self.library = None  # TODO: FIX -- Currently broken -- SetInfo(library, info)
+        self.show_old_ok = False  # True for a list on screen that may show old data and fetch the new afterwards
+        self._ib_built = None
+        self._old_list_api = None
         self.sort_methods = []  # List of kwargs dictionaries [{'sortMethod': SORT_METHOD_UNSORTED}]
         self.sort_by_dbid = False
         self.row_build = None  # True: built by the service for the skin-row cache (always a single page)
@@ -225,9 +228,11 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
     @cached_property
     def ib(self):
         from tmdbhelper.lib.items.builder import ItemBuilder
-        return ItemBuilder(
+        ib = self._ib_built = ItemBuilder(
             tmdb_api=self.tmdb_api, ftv_api=self.ftv_api, trakt_api=self.trakt_api, tvdb_art_api=self.tvdb_art_api,
             log_timers=self.log_timers, timer_lists=self.timer_lists, ftv_art_forced=self.is_fanarttv == 'true')
+        ib.show_old = self.show_old_ok
+        return ib
 
     @property
     def page_length(self):
@@ -615,7 +620,15 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 claim_eplist, release_eplist)
             if not prewarm_enabled():
                 return
-            for paramstring in eplist_neighbours(self.paramstring, seasons_total):
+            self._prewarm_lists(eplist_neighbours(self.paramstring, seasons_total), token, seasons_total)
+        except Exception as exc:
+            kodi_log(f'EpList: pre-warm failed: {exc}', 1)
+
+    def _prewarm_lists(self, paramstrings, token, seasons_total=None):
+        """ Build and save episode / season lists in the background, giving up as soon as another one is asked for """
+        try:
+            from tmdbhelper.lib.items.widget_cache import eplist_still_latest, eplist_fresh, save_eplist_cache, activity_snapshot, claim_eplist, release_eplist
+            for paramstring in paramstrings:
                 if eplist_fresh(paramstring):
                     continue
                 if not eplist_still_latest(token, EPLIST_PREWARM_WAIT):
@@ -636,6 +649,24 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                     release_eplist(claim)
         except Exception as exc:
             kodi_log(f'EpList: pre-warm failed: {exc}', 1)
+
+    def _used_old(self):
+        return bool((self._ib_built and self._ib_built.old_items) or (self._old_list_api and self._old_list_api.old_requests))
+
+    def _refresh_old(self, token=None):
+        """ The list is on screen with some old data: fetch the new, so the next visit shows it (no refresh of this one) """
+        try:
+            if self._old_list_api and self._old_list_api.old_requests:
+                self._old_list_api.refresh_old_lists()
+            if self._ib_built and self._ib_built.old_items:
+                kodi_log(f'Showed {len(self._ib_built.old_items)} old item(s), rebuilding: {self.paramstring}', 2)
+                if not self._ib_built.refresh_old():
+                    return  # not all of it could be fetched: the list is not saved, the next visit builds it again
+            if token:  # a season / episode list is saved: build it once more from the new data
+                self.show_old_ok = False
+                self._prewarm_lists([self.paramstring], token, self._eplist_seasons_total() if self.params.get('info') == 'episodes' else None)
+        except Exception as exc:
+            kodi_log(f'Refresh of old data failed: {exc}', 1)
 
     def _revalidate_search(self, token):
         """A stale search list was just served: rebuild it in the background and save it, unless another search
@@ -837,6 +868,9 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             import time
             self._built_at = time.time()
 
+        # never a widget or a skin row (they have their own show-old-then-rebuild), a search, or a background build
+        self.show_old_ok = bool(self.handle != -1 and build_items and not items_only and not search_cache and not self.is_widget and not self.is_skin_row)
+
         with TimerList(self.timer_lists, 'total', logging=self.log_timers):
             if not self.is_fastsearch:
                 # 7.5.140: fastsearch skips the watch-service pre-sync -- search tiles show watched marks from the
@@ -883,7 +917,7 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 elif self.is_skin_row and not (self.container_update or self.container_refresh):
                     from tmdbhelper.lib.items.widget_cache import save_cache
                     save_cache(self.paramstring, items, self.plugin_category, self.container_content, row=True, **self._row_info())
-                elif eplist:
+                elif eplist and not self._used_old():  # old data is never saved: it is rebuilt and saved after the list
                     from tmdbhelper.lib.items.widget_cache import save_eplist_cache
                     save_eplist_cache(self.paramstring, items, eplist_built, self, self._eplist_seasons_total() if self.params.get('info') == 'episodes' else None, eplist_before)
                 marks = self._stale_kodi_marks(items)  # normally []: only items Kodi still holds a resume point for that no service has one for
@@ -907,6 +941,8 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
             executebuiltin('Container.Refresh')
         if marks:
             self._reset_kodi_marks(marks, 'AFTER_LIST')  # last of all: the list is already shown, the rest of the resets hold nothing up
+        if self._used_old():
+            self._refresh_old(eplist_token if eplist else None)
         if eplist and self.params.get('info') == 'episodes':
             self._prewarm_neighbours(eplist_token, self._eplist_seasons_total())
 
@@ -915,9 +951,11 @@ class ContainerDirectoryItemBuilder(ContainerDirectoryCommon):
     @cached_property
     def ib(self):
         from tmdbhelper.lib.items.builder import ItemBuilder
-        return ItemBuilder(
+        ib = self._ib_built = ItemBuilder(
             tmdb_api=self.tmdb_api, ftv_api=self.ftv_api, trakt_api=self.trakt_api, tvdb_art_api=self.tvdb_art_api,
             log_timers=self.log_timers, timer_lists=self.timer_lists, ftv_art_forced=self.is_fanarttv == 'true')
+        ib.show_old = self.show_old_ok
+        return ib
 
     def precache_parent(self, tmdb_id, season=None):
         self.ib.get_parents(tmdb_type='tv', tmdb_id=tmdb_id, season=season)
@@ -936,8 +974,12 @@ class ContainerDirectoryItemBuilder(ContainerDirectoryCommon):
         self.ib.cache_only = self.tmdb_cache_only
         self.ib.parent_params = self.parent_params
         with TimerList(self.timer_lists, '--build', log_threshold=0.05, logging=self.log_timers):
-            with ParallelThread(items, self.build_detailed_item) as pt:
-                item_queue = pt.queue
+            self.ib.preload(items)
+            try:
+                with ParallelThread(items, self.build_detailed_item) as pt:
+                    item_queue = pt.queue
+            finally:
+                self.ib._cache.drop_preloaded()
         return [i for i in item_queue if i]
 
 

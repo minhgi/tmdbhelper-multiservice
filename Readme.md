@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.177 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.182 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -29,7 +29,7 @@ If the source cannot be browsed, use **Install from zip file → Web Location…
 
 This fork replaces the stock add-on (same add-on id, `plugin.video.themoviedb.helper`), so remove the original or let it be overwritten. The repository also carries `script.module.jurialmunkey` and `script.module.infotagger`, which the add-on needs and which are not in Kodi's official repository.
 
-**Manual install:** download `repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-<version>.zip` and use **Install from zip file**. Install `script.module.jurialmunkey` and `script.module.infotagger` the same way from `repo/zips/` if they are missing.
+**Manual install:** download `repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-<version>.zip` and use **Install from zip file**. Install `script.module.jurialmunkey` and `script.module.infotagger` the same way from `repo/zips/` first if they are missing. `script.module.jurialmunkey` must be 1.0.1 or newer, so when updating by hand from 7.5.178 or earlier, install the new module zip before the add-on zip.
 
 **Guides:** [`TMDb_Helper_7.5.160_Install_Instructions.md`](TMDb_Helper_7.5.160_Install_Instructions.md) (full step-by-step install, players, accounts) and [`TMDb_Helper_7.5.160_User_Guide.md`](TMDb_Helper_7.5.160_User_Guide.md) (menus, calendars, players, sync, settings; also as [`.docx`](TMDb_Helper_7.5.150_User_Guide.docx)).
 
@@ -165,6 +165,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.179–7.5.182 | Now needs `script.module.jurialmunkey` 1.0.1 or newer, a fork that holds the cache code (1.0.3 is included in this repository). Saved season and episode lists are kept when a watch service does not answer; a video that fails to start no longer discards saved lists; Refresh Details rebuilds only that title; a settled film, ended show or public TMDb list that just ran out shows at once and updates in the background; fixed: hand-picked artwork could be lost when TMDb was unreachable |
 | 7.5.178 | The add-on's data cache keeps recently used items in memory and saves in the background; its size grows and shrinks with use (items unused for 30 days are removed, limit 20–200 MB by free space) and a damaged cache file is rebuilt |
 | 7.5.175–7.5.177 | Saved lists are kept longer (older seasons up to 14 days), stored compressed and limited to 50 MB; home rows stay saved across a Kodi restart, and watching or marking a title rebuilds only the rows that hold it and your personal rows. With Hide Watched off, trending and popular rows up to 3 days old show at once after a start and are then renewed. A mark made on another device can take longer to appear on a row you did not touch |
 | 7.5.174 | Playback starts about 2 seconds sooner with players that open a direct address (Seren, POV and others); the next episode is prepared for Up Next only when Up Next is installed and enabled |

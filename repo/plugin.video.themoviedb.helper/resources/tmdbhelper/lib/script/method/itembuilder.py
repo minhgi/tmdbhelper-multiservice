@@ -44,5 +44,7 @@ def refresh_details(tmdb_id=None, tmdb_type=None, season=None, episode=None, con
         details = details.get('listitem')
     if details and confirm:
         Dialog().ok('TMDbHelper', get_localized(32234).format(tmdb_type, tmdb_id))
-        container_refresh()
+        from tmdbhelper.lib.items.widget_cache import lists_scope, title_scope  # 7.5.182: only this title's saved lists and rows, not every one
+        container_refresh(shows=() if tmdb_type in ('collection', 'person') else lists_scope([(tmdb_type, tmdb_id)]),
+                          titles=title_scope([(tmdb_type, tmdb_id)]))
     return details
