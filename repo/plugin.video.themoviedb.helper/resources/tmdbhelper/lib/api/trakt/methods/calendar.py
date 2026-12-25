@@ -262,8 +262,18 @@ def merge_my_anime_rows(response, mine):
     return sorted(response + extra, key=lambda i: (i.get('first_aired') or '')[:10])   # by day only: the All calendar keeps its own order inside a day, the added episodes follow it
 
 
+def local_time_key():
+    """ What the built calendar rows take from this device: the UTC offsets (winter and summer) and the region's date / time formats.
+    Part of the rows' cache key, so a new time zone or region is shown at once, not after the six hours the rows are kept. """
+    import datetime
+    from xbmc import getRegion
+    year = datetime.date.today().year
+    offsets = [datetime.datetime(year, month, 1, tzinfo=datetime.timezone.utc).astimezone().utcoffset() for month in (1, 7)]
+    return '|'.join([str(int(i.total_seconds())) for i in offsets] + [getRegion(i) for i in ('dateshort', 'datelong', 'time')])
+
+
 @use_simple_cache(cache_days=0.25)
-def get_calendar_episodes_listitems(self, startdate=0, days=1, user=True, kodi_db=None, stack=True, endpoint=None, stack_info='episodes', countries=None, calendar_filter=None, genres=None, source=None, wide=False, mine_anime=False):
+def get_calendar_episodes_listitems(self, startdate=0, days=1, user=True, kodi_db=None, stack=True, endpoint=None, stack_info='episodes', countries=None, calendar_filter=None, genres=None, source=None, wide=False, mine_anime=False, local_time=None):  # local_time: cache key only
     # Get response (countries / genres / calendar_filter are passed on only when set, so the unfiltered TV calendar keeps its cache keys)
     if source == 'simkl':   # Asian Drama calendars: Simkl's CDN file (api/simkl/calendar_cdn.py), already filtered to Asian dramas
         from tmdbhelper.lib.api.simkl.calendar_cdn import episodes as simkl_episodes
@@ -317,7 +327,7 @@ def get_calendar_episodes_list(self, startdate=0, days=1, user=True, kodi_db=Non
         extra['wide'] = True
     if genres == 'anime' and not calendar_filter and not user and 'source' not in extra:   # the Anime TV Calendar days Trakt serves: add the user's own anime episodes Trakt's All calendar leaves out
         extra['mine_anime'] = True
-    response_items = get_calendar_episodes_listitems(self, startdate, days, user, kodi_db, stack=stack, endpoint=endpoint, stack_info=stack_info, **extra)
+    response_items = get_calendar_episodes_listitems(self, startdate, days, user, kodi_db, stack=stack, endpoint=endpoint, stack_info=stack_info, local_time=local_time_key(), **extra)
     response = PaginatedItems(response_items, page=page, limit=limit)
     if response and response.items:
         return response.items + response.next_page
@@ -424,7 +434,7 @@ def get_calendar_movies_tmdb(startdate=0, days=1, countries=None):
 
 
 @use_simple_cache(cache_days=0.25)
-def get_calendar_movies_listitems(self, startdate=0, days=1, user=True, endpoint=None, countries=None, calendar_filter=None, genres=None, source=None):
+def get_calendar_movies_listitems(self, startdate=0, days=1, user=True, endpoint=None, countries=None, calendar_filter=None, genres=None, source=None, local_time=None):  # local_time: cache key only
     if source == 'tmdb':
         response = get_calendar_movies_tmdb(startdate, days, countries)
     else:
@@ -446,7 +456,7 @@ def get_calendar_movies_list(self, startdate=0, days=1, user=True, page=1, limit
     extra = {k: v for k, v in (('calendar_filter', calendar_filter), ('genres', genres)) if v}   # only when set: earlier movie calendars keep their cache keys
     if calendar_filter == 'asian_movie':
         extra['source'] = 'tmdb'   # also a new cache key, so rows cached from Trakt before 6.0.207 are not served
-    response_items = get_calendar_movies_listitems(self, startdate, days, user, endpoint=endpoint, countries=countries, **extra)
+    response_items = get_calendar_movies_listitems(self, startdate, days, user, endpoint=endpoint, countries=countries, local_time=local_time_key(), **extra)
     response = PaginatedItems(response_items, page=page, limit=limit)
     if response and response.items:
         return response.items + response.next_page

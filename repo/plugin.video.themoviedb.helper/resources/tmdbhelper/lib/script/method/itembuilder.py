@@ -45,6 +45,11 @@ def refresh_details(tmdb_id=None, tmdb_type=None, season=None, episode=None, con
     if details and confirm:
         Dialog().ok('TMDbHelper', get_localized(32234).format(tmdb_type, tmdb_id))
         from tmdbhelper.lib.items.widget_cache import lists_scope, title_scope  # 7.5.182: only this title's saved lists and rows, not every one
-        container_refresh(shows=() if tmdb_type in ('collection', 'person') else lists_scope([(tmdb_type, tmdb_id)]),
-                          titles=title_scope([(tmdb_type, tmdb_id)]))
+        from tmdbhelper.lib.window.calendar_menu import mark_artwork_changed, calendar_open
+        from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
+        mark_artwork_changed()  # an open calendar window redraws its page only when this mark (or a watch mark) moved
+        scope = {'shows': () if tmdb_type in ('collection', 'person') else lists_scope([(tmdb_type, tmdb_id)]),
+                 'titles': title_scope([(tmdb_type, tmdb_id)])}
+        # a Container.Refresh would re-run the path under the modal calendar window (as in artselect)
+        (reload_widgets if calendar_open() else container_refresh)(**scope)
     return details

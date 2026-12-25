@@ -1,3 +1,8 @@
+v7.5.183
+- Fixed: a new time zone or date / time format shows at once on the calendars, not up to six hours later
+- Fixed: a season or episode list is saved even when an earlier service reading had expired
+- Fixed: Refresh Details used in a calendar window redraws its page
+
 v7.5.182
 - Fixed: Refresh Details rebuilds only the saved lists and home rows of that title, not all of them
 

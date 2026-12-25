@@ -1801,8 +1801,8 @@ def save_eplist_cache(paramstring, items, built, container, seasons_total=None, 
         info = (getattr(container, 'params', None) or {}).get('info')
         uses = activity_uses(info)
         fps = activity_fps(uses)
-        if any(use != 'off' and old and _activity_fp(old, name) != new for old, new, use, name in zip(before or [], fps, uses, _ACTIVITY_SERVICES)):
-            return  # a service's data moved while the list was built: it may hold the older answer
+        if any(use != 'off' and old and not _activity_expired(old) and _activity_fp(old, name) != new for old, new, use, name in zip(before or [], fps, uses, _ACTIVITY_SERVICES)):
+            return  # a service's data moved while the list was built: it may hold the older answer (an expired one was asked again first)
         tmdb_id = (getattr(container, 'params', None) or {}).get('tmdb_id')
         season = eplist_season(getattr(container, 'params', None))
         marks = marks_fp(tmdb_id, info, season)
