@@ -8,6 +8,10 @@ WARMER_MAX_ATTEMPTS = 2  # per widget per cycle: building can itself trigger a s
 WARMER_BACKOFF_FAILED = 1800  # seconds a widget is left alone after a build that raised or came back empty
 WARMER_BACKOFF_BUSY = 600  # ... after the caches kept being invalidated while it was building
 WARMER_PAUSE = 2  # seconds between two builds
+WARMER_LOST_RETRY = 15  # seconds before a list that could not be saved is built again
+WARMER_LOST_TRIES = 3  # builds of one list in WARMER_LOST_WINDOW
+WARMER_LOST_WINDOW = 600
+WARMER_MOVED_QUIET = 20  # seconds after the services' answer or a sync before the saved lists' marks are compared
 WARMER_SEED_IDLE = 30  # seconds without input before the lists of pages the user has not opened yet are built
 WARM_NEXT_PROPERTY = 'TMDbHelper.Widgets.WarmNext'
 WARM_NEXT_MEMORY = 200
@@ -33,6 +37,13 @@ class WidgetWarmer(SafeThread):
         self._calendar_warmed = 0
         self._search_attempts = {}
         self._recent_text = None
+        self._lost = {}  # {key of a saved list to build again: not before this time}
+        self._lost_tries = {}  # {key: times of the last builds}
+        self._lost_refused = {}  # {key: builds in a row that could not be saved}
+        self._lost_stamp = None
+        self._lost_since = 0.0
+        self._moved_seen = None
+        self._moved_at = 0.0
 
     @property
     def _should_stop(self):
@@ -87,6 +98,54 @@ class WidgetWarmer(SafeThread):
         from tmdbhelper.lib.items.container import ACCOUNT_LIST_PREFIXES
         return str(dict(parse_qsl(paramstring)).get('info')).startswith(ACCOUNT_LIST_PREFIXES)
 
+    def _rebuild_lost(self):
+        """7.5.184: one saved season / episode list that a stop, a mark or a sync ended is built again, so opening it is instant. Every second."""
+        import xbmcgui
+        from tmdbhelper.lib.items.widget_cache import SHOW_DROPPED, eplist_enabled, lost_eplists, rebuild_lost_list, rebuild_wait
+        stamp = xbmcgui.Window(10000).getProperty(SHOW_DROPPED)
+        if stamp == self._lost_stamp and not self._lost:
+            return
+        if self._paused() or not eplist_enabled() or rebuild_wait():
+            return
+        now = time.time()
+        if stamp != self._lost_stamp:
+            self._lost_stamp = stamp  # first: an error here is not repeated every second
+            found = lost_eplists(self._lost_since)
+            self._lost_since = now - 1
+            for k in found:
+                self._lost_refused.pop(k, None)
+            self._lost = {**{k: 0 for k in found}, **{k: v for k, v in self._lost.items() if k not in found}}  # the newest drop first
+        key = next((k for k, after in self._lost.items() if after <= now), None)
+        if not key or rebuild_wait(key):
+            return
+        tries = [t for t in self._lost_tries.get(key, ()) if now - t < WARMER_LOST_WINDOW]
+        if len(tries) >= WARMER_LOST_TRIES:
+            self._lost[key] = tries[0] + WARMER_LOST_WINDOW  # it keeps being dropped: leave it for a while
+            return
+        self._lost_tries[key] = tries + [now]
+        self._lost.pop(key)  # an error must not bring it back at once
+        if rebuild_lost_list(key) != 'retry':
+            self._lost_refused.pop(key, None)
+            return
+        refused = self._lost_refused.get(key, 0) + 1
+        if refused < WARMER_LOST_TRIES:
+            self._lost_refused[key] = refused
+            self._lost[key] = time.time() + WARMER_LOST_RETRY
+        else:  # it cannot be saved: left until a new drop or new marks queue it again
+            self._lost_refused.pop(key, None)
+
+    def _look_for_moved(self):
+        """After the services answered something new, or a sync ran: which saved lists show other marks now?"""
+        from tmdbhelper.lib.items.widget_cache import activity_fps, eplist_enabled, get_last_invalidated, moved_eplists
+        state = (activity_fps(), get_last_invalidated())
+        if state != self._moved_seen:
+            self._moved_seen, self._moved_at = state, time.time()
+        elif self._moved_at and time.time() - self._moved_at >= WARMER_MOVED_QUIET and eplist_enabled():
+            self._moved_at = 0.0
+            for key in moved_eplists(lambda: self._should_stop or self._paused()):
+                self._lost_refused.pop(key, None)
+                self._lost.setdefault(key, 0)
+
     def _wait(self, seconds):
         """ Wait in 1 s steps. A next page asked for meanwhile is warmed at once, unless it comes from an account service
         (those stay on the normal check, so nothing is asked of them more often). """
@@ -95,6 +154,11 @@ class WidgetWarmer(SafeThread):
         while not self._should_stop and time.time() < ends:
             if self.monitor.waitForAbort(1):
                 return
+            try:
+                self._rebuild_lost()
+            except Exception as exc:  # the failed list is already taken out of the queue; the others go on
+                from tmdbhelper.lib.addon.logger import kodi_log
+                kodi_log(f'WidgetWarmer: list rebuild failed: {exc}', 1)
             paramstring = xbmcgui.Window(10000).getProperty(WARM_NEXT_PROPERTY)
             if paramstring and not self._is_account_list(paramstring) and not self._paused():
                 try:
@@ -241,6 +305,11 @@ class WidgetWarmer(SafeThread):
         if self._paused():
             self._seeding = False
             return
+        try:
+            self._look_for_moved()
+        except Exception as exc:
+            from tmdbhelper.lib.addon.logger import kodi_log
+            kodi_log(f'WidgetWarmer: saved lists not compared: {exc}', 1)
         self._warm_next()
         if self._should_stop:
             return

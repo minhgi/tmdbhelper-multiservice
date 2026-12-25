@@ -1,3 +1,6 @@
+v7.5.184
+- Changed: after you watch or mark an episode, the saved season and episode lists it ended are built again in the background (not while a video plays), so they open at once
+
 v7.5.183
 - Fixed: a new time zone or date / time format shows at once on the calendars, not up to six hours later
 - Fixed: a season or episode list is saved even when an earlier service reading had expired

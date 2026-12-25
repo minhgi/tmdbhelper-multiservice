@@ -787,7 +787,7 @@ def seed_needs_warm(paramstring, row):
 # (drop_eplists, also written to the floor file so a restart still knows), a settings change (the key), a new add-on version, the end of the list's life
 # (`_eplist_life`: an ended show 30 days; a show still airing until its next air date, at most 14 days; otherwise the day it was built), or a changed
 # "last activities" answer of a watch service (compared by content, `_activity_fp`). A saved list is shown only after that check, so it is never less
-# right than a fresh build. Not in the widget index, so the service never rebuilds these on its own. Expired files are removed once every 24 hours
+# right than a fresh build. Not in the widget index; the service builds again only the ones a drop or new marks ended (rebuild_lost_list). Expired files are removed once every 24 hours
 # (`run_eplist_cleanup`, cronjob); the cronjob's age-based widget cache cleanup skips `ep_*.json`.
 EPLIST_SAME_DAY_MAX_AGE = 24 * 3600  # no longer life can be given (no next air date known): the day it was built, at most 24 h
 EPLIST_AIRING_MAX_AGE = 14 * 24 * 3600  # a show still airing: until its next air date, but no longer than this
@@ -1655,7 +1655,11 @@ def _list_dead(data, search):
     built = (data.get('built') or 0) + LIST_DEAD_MARGIN
     if search:
         return built < _search_floor()
-    return built < max(_eplist_floor(), _floor_of(data))
+    import time
+    if built < _eplist_floor():
+        return True
+    floor = _floor_of(data)  # a list just dropped is what the background rebuild goes by: kept for a day after the drop
+    return built < floor and time.time() - floor > LIST_DEAD_MARGIN
 
 
 def _read_eplist_raw(paramstring):
@@ -1966,6 +1970,154 @@ def rebuild_seasons_list(paramstring):
     except Exception as exc:
         kodi_log(f'EpList: rebuild after the stop failed: {exc}', 1)
         return False
+
+
+# ---- 7.5.184: lists lost to a drop of their show, or to marks that moved, are built again by the service (monitor/widget_warmer.py).
+REBUILD_QUIET = 4.0  # seconds after the last drop: one stop drops two or three times
+REBUILD_FLOOR_AGE = 24 * 3600  # a drop older than this is not followed up (after a restart)
+REBUILD_MAX = 12  # lists per show and per look; the others are built when opened
+REBUILD_USER_WAIT = 3.0  # the user is moving through lists: leave the device to that
+MOVED_LOOK_MAX = 40  # most recently shown lists whose marks are compared after a sync
+MOVED_USED_WITHIN = 7 * 24 * 3600
+
+
+def _read_list_head(path):
+    """The fields of a saved list without its items, else None."""
+    from json import loads as json_loads
+    try:
+        with open(path, 'rb') as f:
+            data = json_loads(f.readline().decode('utf-8'))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def _head_paramstring(data):
+    """The request a saved list was built for, from the parameters it holds (without the reload stamps)."""
+    return _strip_stamps('&'.join(f'{k[6:]}={v}' for k, v in (data.get('params') or {}).items() if k.startswith('Param.')))
+
+
+def _saved_heads(shows=None):
+    """[(key, last used, head)] of the saved season / episode lists of the current format and settings (shows: only these ids)."""
+    state, found = settings_state(), []
+    with os.scandir(_get_cache_dir()) as entries:
+        files = [(e.name[:-len(LIST_EXT)], e.path, e.stat().st_mtime) for e in entries if e.name.startswith('ep_') and e.name.endswith(LIST_EXT)]
+    for key, path, used in files:
+        data = _read_list_head(path)
+        if data and data.get('n') and data.get('fmt') == LIST_FORMAT and data.get('state') == state and (shows is None or str(data.get('tmdb_id')) in shows):
+            found.append((key, used, data))
+    return found
+
+
+def _rebuild_order(entries, seasons):
+    """Keys: the season list first, then the season just watched, the next, the previous, and so on; last used first when no season is known."""
+    def rank(entry):
+        _, used, data = entry
+        if data.get('info') == 'seasons':
+            return (0, 0, False, -used)
+        near, own = seasons.get(str(data.get('tmdb_id'))), str(data.get('season') or '')
+        if not (near and own.isdigit()):
+            return (1, 0, False, -used)
+        gap = int(own) - int(near)
+        return (1, abs(gap), gap < 0, -used)
+    count, kept = {}, []
+    for entry in sorted(entries, key=rank):
+        show = str(entry[2].get('tmdb_id'))
+        count[show] = count.get(show, 0) + 1
+        if count[show] <= REBUILD_MAX:
+            kept.append(entry[0])
+    return kept
+
+
+def _lost(data):
+    return _eplist_dropped(data) in ('show', 'stop-window')
+
+
+def _marks_moved(data):
+    marks = marks_fp(data.get('tmdb_id'), data.get('info'), data.get('season') or '')
+    return marks is not None and marks != data.get('marks_fp')
+
+
+def lost_eplists(after):
+    """Keys of the saved lists ended by a drop of their show noted since `after`, in the order to build them. A drop of everything is not followed up."""
+    import time
+    after = max(after, time.time() - REBUILD_FLOOR_AGE)
+    shows, seasons, newest = set(), {}, {}
+    with os.scandir(_get_cache_dir()) as entries:
+        for entry in entries:
+            if not (entry.name.startswith('epfloor_') and entry.name.endswith('.dat')):
+                continue
+            when = entry.stat().st_mtime
+            if when < after:
+                continue
+            tmdb_id, _, part = entry.name[8:-4].partition('_')
+            shows.add(tmdb_id)
+            if part.isdigit() and when > newest.get(tmdb_id, 0):
+                newest[tmdb_id], seasons[tmdb_id] = when, part
+    if not shows:
+        return []
+    return _rebuild_order([e for e in _saved_heads(shows) if _lost(e[2])], seasons)
+
+
+def moved_eplists(stop):
+    """Keys of the lists shown lately whose show has other marks in the local copy now (another device, a sync). Nothing is asked of a service.
+    stop: a callable, True ends the look."""
+    import time
+    now, found = time.time(), []
+    heads = sorted((e for e in _saved_heads() if now - e[1] < MOVED_USED_WITHIN), key=lambda e: -e[1])[:MOVED_LOOK_MAX]
+    for entry in heads:
+        if stop():
+            return []
+        if not _eplist_dropped(entry[2]) and _marks_moved(entry[2]) and not _eplist_expired(entry[2]):
+            found.append(entry)
+    return _rebuild_order(found, {})[:REBUILD_MAX]
+
+
+def rebuild_wait(key=''):
+    """True while a rebuild has to wait: a stop still being reported, a drop just made, or the user moving through lists."""
+    import time
+    now = time.time()
+    if stop_window_open() and _home_float(STOP_AT) >= _home_float(PLAY_AT):  # (a video that never started leaves the window open: not waited for)
+        return True
+    if 0 <= now - _home_float(SHOW_DROPPED) < REBUILD_QUIET:
+        return True
+    asked, _, paramstring = xbmcgui.Window(10000).getProperty(EPLIST_LATEST).partition('|')
+    try:
+        age = now - float(asked or 0)
+    except ValueError:
+        return False
+    return 0 <= age < REBUILD_USER_WAIT or bool(key and 0 <= age < EPLIST_CLAIM_MAX and eplist_key(paramstring) == key)
+
+
+def rebuild_lost_list(key):
+    """Build and save one lost list. 'saved', 'skip' (nothing to do any more) or 'retry'."""
+    import time
+    from tmdbhelper.lib.monitor.widget_warmer import WidgetWarmer
+    path = _list_path(key)
+    head = _read_list_head(path)
+    if not head or not (_lost(head) or (not _eplist_dropped(head) and _marks_moved(head))):
+        return 'skip'  # cleared, dropped with everything else, or built again meanwhile
+    paramstring = _head_paramstring(head)
+    if eplist_key(paramstring) != key:
+        kodi_log(f'EpList: not rebuilt, the request cannot be told from the file: {key} {paramstring}', 2)
+        return 'skip'
+    claim = claim_eplist(paramstring)
+    if not claim:
+        return 'retry'
+    try:
+        built, before = time.time(), activity_snapshot()
+        items, container = WidgetWarmer._build(paramstring)
+        if not items:
+            return 'skip'
+        used = os.path.getmtime(path)  # the file time says when the USER last saw it (size limit, moved_eplists): kept over the save
+        save_eplist_cache(paramstring, items, built, container, head.get('seasons_total'), before)
+        if (_read_list_head(path) or {}).get('built') != built:
+            return 'retry'
+        os.utime(path, (used, used))
+        kodi_log(f'EpList: rebuilt in the background {key} {paramstring} ({time.time() - built:.1f} s)', 2)
+        return 'saved'
+    finally:
+        release_eplist(claim)
 
 
 def eplist_neighbours(paramstring, seasons_total=None):
