@@ -1,3 +1,6 @@
+v7.5.186
+- Fixed: the Play button on a show's info page could offer a late episode instead of the next unwatched one
+
 v7.5.185
 - Changed: saved season and episode lists you used in the last 7 days are built again in the background after a settings change, a watch service switch, a sign-in or sign-out, or when they run out, so they open at once
 - Changed: after Kodi starts, the watch services are asked in the background, so the first season or episode list need not wait for them

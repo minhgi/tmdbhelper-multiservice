@@ -1,5 +1,6 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
+from jurialmunkey.parser import try_int
 from tmdbhelper.lib.files.ftools import cached_property
 from collections import namedtuple
 from tmdbhelper.lib.addon.thread import ParallelThread
@@ -397,9 +398,11 @@ class ItemListSyncDataUpNext(ItemListSyncData):
         return sd
 
     def get_presorted_items(self):
-        return [
+        items = [
             self.namedtuple_episode(i, 'episode', i['upnext_episode_id'].split('.')[2], i['upnext_episode_id'].split('.')[3], )
             for i in self.syncdata_getter.items]
+        # Rows come back in stored order: without this a show's first Up Next item can be any unwatched episode
+        return sorted(items, key=lambda x: (try_int(x.season_number), try_int(x.episode_number)))
 
     def get_items(self):
         return [self.make_item(i) for i in self.sort_data(self.presorted_items) if i]
