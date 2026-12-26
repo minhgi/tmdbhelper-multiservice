@@ -76,6 +76,9 @@ def _to_date(value):
         return None
 
 
+MIN_DATES = 3     # air dates that must agree before an entry is placed by its dates alone
+
+
 def _alternative(tmdb_id, anilist_id, season, offset, tmdb_api, cache):
     """Where the index's (season, offset) of an entry is wrong, the placement the episode counts imply:
     ('ok', (season, offset, AniZip episodes of the entry)), ('later', None) when AniZip could not be asked, else ('none', None).
@@ -103,9 +106,36 @@ def _alternative(tmdb_id, anilist_id, season, offset, tmdb_api, cache):
     if not eps:
         return 'none', None
     new = total - max(eps)
-    if new < (0 if target == season else 1) or (target == season and new == offset):
+    if target == season:
+        return ('none', None) if new < 0 or new == offset else ('ok', (target, new, eps))
+    dates = _airdates(tmdb_api, cache, tmdb_id, target)
+    if dates is None:
+        return 'later', None
+    if new >= 1 and any(_confirm(tmdb_api, cache, tmdb_id, target, new + n, n, eps) for n in eps):
+        return 'ok', (target, new, eps)
+    return _by_air_dates(tmdb_id, anilist_id, target, eps, dates, tmdb_api, cache)
+
+
+def _by_air_dates(tmdb_id, anilist_id, target, eps, dates, tmdb_api, cache):
+    """The entry does not end the season (Jujutsu Kaisen: it starts after 24 episodes, not 59 - 23): place it by its air dates. At least
+    MIN_DATES episodes must agree, and it must not run into another entry the index places in that season."""
+    start = _run_start(eps, dates) if dates else None
+    if not start or sum(_confirm(tmdb_api, cache, tmdb_id, target, start + n, n, eps) for n in eps) < MIN_DATES:
         return 'none', None
-    return 'ok', (target, new, eps)
+    from tmdbhelper.lib.api.anilist import fribb
+    for other, other_season, other_offset in fribb.tv_entries(tmdb_id):
+        if other == anilist_id or other_season != target:
+            continue
+        other_offset = other_offset or 0
+        if start <= other_offset < start + max(eps):
+            return 'none', None
+        if other_offset < start:
+            before = _entry_episodes(other)
+            if before is None:
+                return 'later', None
+            if before and other_offset + max(before) > start:
+                return 'none', None
+    return 'ok', (target, start, eps)
 
 
 def _confirm(tmdb_api, cache, tmdb_id, season, tmdb_episode, number, eps):
@@ -252,14 +282,83 @@ def forward_entry(tmdb_id, season, episode, tmdb_api=None, cache=None):
     status, found = episodes.entry_status(tmdb_id, season, episode, dates.get(int(episode)))
     if status == 'none':
         status, found = _forward_alternative(tmdb_id, int(season), int(episode), tmdb_api, cache)
+    unanswered = (any(s and s > int(season) for _a, s, _o in fribb.tv_entries(tmdb_id))
+                  and _season_counts(tmdb_api, cache, tmdb_id) is None)
+    if status == 'none' and unanswered:
+        status = 'later'
     if status != 'ok':
         return status, None
     anilist_id, number = found
     back, _stats = map_entries({anilist_id: {'tmdb': tmdb_id, 'eps': {number: ''}}}, tmdb_api, cache)
     if f'{tmdb_id}:{int(season)}:{int(episode)}' not in back:
-        return 'none', None
+        return ('later' if unanswered else 'none'), None
     ids = {'anilist': anilist_id}
     mal_id = next((r.get('m') for r in fribb.score_records(tmdb_id) or [] if r.get('a') == anilist_id and r.get('m')), None)
     if mal_id:
         ids['mal'] = mal_id
     return 'ok', {'anilist': anilist_id, 'number': number, 'ids': ids}
+
+
+MAX_LONG_ENTRIES = 6
+
+
+def _run_start(eps, dates):
+    """How many episodes of the TMDb season come before this entry: the one position where the entry's AniZip dates and TMDb's agree
+    (at least 80 % of the dates that can be compared). None when there is none, or when two positions fit equally well."""
+    fits = []
+    for start in range(1, max(dates)):
+        gaps = []
+        for number, data in eps.items():
+            aired, tmdb_date = _to_date(data.get('airdate')), _to_date(dates.get(start + number))
+            if aired and tmdb_date:
+                gaps.append(abs((aired - tmdb_date).days))
+        good = [gap for gap in gaps if gap <= DATE_TOLERANCE]
+        if good and len(good) * 5 >= len(gaps) * 4:
+            fits.append((len(good), -sum(good), start))
+    fits.sort(reverse=True)
+    if not fits or (len(fits) > 1 and fits[0][:2] == fits[1][:2]):
+        return None
+    return fits[0][2]
+
+
+def long_season_entry(tmdb_id, season, episode, tmdb_api=None, cache=None):
+    """The entry of an episode of a show TMDb keeps as one long season while the index files a later entry under a season TMDb does not
+    have (Jujutsu Kaisen S1E29 = episode 5 of the entry filed under season 2). For the player's Simkl reports only.
+
+    ('ok', {'anilist': id, 'mal': id or None, 'number': n}), ('none', None) when this is no such show or the episode lies before those
+    entries, ('unsure', None) when it is such a show but no single entry is confirmed, ('later', None) when TMDb or AniZip gave no answer."""
+    from tmdbhelper.lib.api.anilist import episodes, fribb
+    episodes._expire_state()   # a reused interpreter keeps the fetch limit for hours
+    cache = {} if cache is None else cache
+    season, episode = int(season), int(episode)
+    later = sorted((s, a) for a, s, offset in fribb.tv_entries(tmdb_id) if s is not None and s > season and not offset)
+    if not later:
+        return 'none', None                       # offline answer for most titles: no request made
+    counts = _season_counts(tmdb_api, cache, tmdb_id)
+    if counts is None:
+        return 'later', None
+    missing = [a for s, a in later if s not in counts][:MAX_LONG_ENTRIES]
+    if not missing or season != max((s for s in counts if s), default=0):
+        return 'none', None
+    dates = _airdates(tmdb_api, cache, tmdb_id, season)
+    if not dates:
+        return 'later', None
+    state, starts, found = 'unsure', [], []
+    for anilist_id in missing:
+        eps = _entry_episodes(anilist_id)
+        if eps is None:
+            state = 'later'
+            continue
+        start = _run_start(eps, dates)
+        if start is None:
+            continue
+        starts.append(start)
+        number = episode - start
+        if number in eps and _confirm(tmdb_api, cache, tmdb_id, season, episode, number, eps):
+            found.append((anilist_id, number))
+    if len(found) == 1:
+        anilist_id, number = found[0]
+        return 'ok', {'anilist': anilist_id, 'mal': next((r.get('m') for r in fribb.score_records(tmdb_id) or [] if r.get('a') == anilist_id and r.get('m')), None), 'number': number}
+    if not found and len(starts) == len(missing) and episode <= min(starts):
+        return 'none', None
+    return state, None

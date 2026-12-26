@@ -1084,8 +1084,12 @@ class SimklScrobbler(PlayerScrobbler):
         season = TMDb().get_request_sc('tv', self.tmdb_id, 'season', self.season) or {}
         airdate = next((e.get('air_date') for e in season.get('episodes') or [] if e.get('episode_number') == self.episode), None)
         found = episodes.entry_for_episode(self.tmdb_id, self.season, self.episode, airdate)
-        if not found:
-            return None
+        if not found:   # one long TMDb season with a later entry filed under a season TMDb does not have
+            from tmdbhelper.lib.api.anilist.entry_map import long_season_entry
+            state, entry = long_season_entry(self.tmdb_id, self.season, self.episode, TMDb())
+            if state != 'ok':
+                return None
+            found = entry['anilist'], entry['number']
         anilist_id, number = found
         ids = {'anilist': anilist_id}
         mal_id = next((r.get('m') for r in fribb.score_records(self.tmdb_id) or [] if r.get('a') == anilist_id and r.get('m')), None)

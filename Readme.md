@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.186 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.188 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -165,6 +165,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.186–7.5.188 | The Play button on a show's info page offers the next unwatched episode. Anime numbered as one long season (Jujutsu Kaisen episodes 25 to 47) is tracked on the right season and episode in Simkl, including by Cross-Service Sync |
 | 7.5.184–7.5.185 | Saved season and episode lists are built again in the background (not while a video plays) after you watch or mark a title and, for lists used in the last 7 days, after a settings change, a watch service switch, a sign-in or sign-out, or when they run out, so More Episodes and season lists open at once |
 | 7.5.179–7.5.183 | Now needs `script.module.jurialmunkey` 1.0.1 or newer, a fork that holds the cache code (1.0.3 is included in this repository). Saved season and episode lists are kept when a watch service does not answer; a video that fails to start no longer discards saved lists; Refresh Details rebuilds only that title; a settled film, ended show or public TMDb list that just ran out shows at once and updates in the background; fixed: hand-picked artwork could be lost when TMDb was unreachable. Calendars follow a new time zone or date / time format at once, and Refresh Details redraws an open calendar window |
 | 7.5.178 | The add-on's data cache keeps recently used items in memory and saves in the background; its size grows and shrinks with use (items unused for 30 days are removed, limit 20–200 MB by free space) and a damaged cache file is rebuilt |
