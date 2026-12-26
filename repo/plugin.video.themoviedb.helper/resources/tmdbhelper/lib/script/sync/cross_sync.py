@@ -1008,10 +1008,13 @@ def _wetrakr_menu_log(message, level=1):
     kodi_log(f'cross_sync (WeTrakr menu): {message}', level)
 
 
-def _wetrakr_write(api, path, body, what):
-    """One write. Returns 'ok' (something changed), 'unchanged' or 'failed'. A 2xx answer is not enough, see read_outcome."""
+def _wetrakr_write(api, path, body, what, replies=None):
+    """One write. Returns 'ok' (something changed), 'unchanged' or 'failed'. A 2xx answer is not enough, see read_outcome.
+    replies = a list the response is appended to."""
     from tmdbhelper.lib.script.sync.wetrakr_sync import read_outcome
     response = api.user_request('POST', path, body=body)
+    if replies is not None:
+        replies.append(response)
     if getattr(response, 'status_code', None) == 420:
         _wetrakr_menu_log(f'{what}: the WeTrakr library is full for this account plan', 2)
         return 'failed'
@@ -1150,6 +1153,67 @@ def mirror_bulk_unwatched_to_wetrakr(tmdb_id, seasons, episodes):
     except Exception as exc:
         kodi_log(f'cross_sync mirror_bulk_unwatched_to_wetrakr error: {type(exc).__name__}: {exc}', 2)
         return False, 'failed'
+
+
+@_drops_episode_lists
+def mirror_bulk_watched_to_wetrakr(tmdb_id, episodes):
+    """The ticked episodes {season: [numbers]} of the Watched episodes picker, in one request. Never a whole show. allow_rewatch False:
+    an episode already watched there gets no second play. Returns (ok, text) for the result dialog, or None."""
+    try:
+        mode = _wetrakr_menu_mode()
+        if not mode:
+            return None
+        nested = _wetrakr_nested(episodes)
+        api = _wetrakr_client() if nested else None
+        if not api:
+            return None
+        if mode == 1:
+            _wetrakr_menu_log(f'log only: On would send the watched marks for picked episodes of tv {tmdb_id} to WeTrakr: {nested}')
+            return None
+        return send_bulk_watched_to_wetrakr(api, tmdb_id, episodes)[:2]
+    except Exception as exc:
+        kodi_log(f'cross_sync mirror_bulk_watched_to_wetrakr error: {type(exc).__name__}: {exc}', 2)
+        return False, 'failed'
+
+
+def _wetrakr_nested(episodes):
+    return [{'number': int(s), 'episodes': [{'number': int(n)} for n in sorted(numbers, key=int)]}
+            for s, numbers in sorted(episodes.items(), key=lambda pair: int(pair[0])) if numbers]
+
+
+@_drops_episode_lists
+def send_bulk_watched_to_wetrakr(api, tmdb_id, episodes):
+    """One request marking {season: [numbers]} watched on WeTrakr. Returns (ok, text, changed): changed is False when nothing new was logged."""
+    try:
+        nested = _wetrakr_nested(episodes)
+        if not nested:
+            return False, 'failed', False
+        body = {'shows': [{'ids': {'tmdb': int(tmdb_id)}, 'status': 'watched', 'seasons': nested}], 'allow_rewatch': False}
+        replies = []
+        status = _wetrakr_write(api, '/sync/tracking', body, f'watched marks for picked episodes of tv {tmdb_id}', replies)
+        if status == 'failed':
+            from tmdbhelper.lib.addon import outbox
+            if outbox.saved_recently('wetrakr'):
+                return False, 'saved - it will be sent when WeTrakr answers again', False
+            return False, 'failed', False
+        _wetrakr_refresh_local(api)
+        _wetrakr_resync_watched(api)
+        from tmdbhelper.lib.script.sync.wetrakr_sync import clear_local_resume_point
+        sd = api.wetrakr_syncdata
+        for season, numbers in episodes.items():
+            for number in numbers:
+                clear_local_resume_point(sd, sd.get_name('tv', int(tmdb_id), int(season), int(number)))
+        if status != 'ok':
+            return True, 'already watched there', False
+        try:
+            plays = replies[0].json()['added']['plays']
+            text = f'{len(plays)} marked as watched' if isinstance(plays, list) and plays else 'done'
+        except Exception:
+            text = 'done'
+        return True, text, True
+    except Exception as exc:
+        kodi_log(f'cross_sync send_bulk_watched_to_wetrakr error: {type(exc).__name__}: {exc}', 2)
+        return False, 'failed', False
 
 
 def _wetrakr_list_holding(api, kind, tmdb_id):

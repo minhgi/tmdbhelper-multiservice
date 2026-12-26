@@ -8,6 +8,8 @@ from xbmcgui import Dialog
 Trakt:   POST /users/hidden/dropped (drop) and /users/hidden/dropped/remove (restore); list GET /users/hidden/dropped?type=show.
 MDBList: POST /sync/dropped (drop) and /sync/dropped/remove; list GET /sync/dropped (any known show can be dropped; not_found = unknown id).
 The title menu offers Drop or Remove from dropped from the local copy; restoring several at once is done from the Dropped Shows list.
+Simkl:   restoring several at once only (the title menu has the single 'Remove from dropped'). Simkl has no call that only clears a status:
+         a show with any watch history or rating goes to Watching (add-to-list); only a show with neither leaves Simkl (history/remove).
 The bulk pickers always read the server live (never a cached list).
 """
 
@@ -18,6 +20,7 @@ MAX_PAGES = 50
 HEADER_TRAKT_RESTORE = ('trakt_dropped_restore', 32575, 'trakt/watchlist.png')
 HEADER_TRAKT_DROP = ('trakt_watchlist_drop', 32576, 'trakt/watchlist.png')
 HEADER_MDBLIST_RESTORE = ('mdblist_dropped_restore', 32575, 'mdblist/dropped.png')
+HEADER_SIMKL_RESTORE = ('simkl_dropped_restore', 32575, 'simkl/dropped.png')
 HEADER_WETRAKR_DROPPED_RESTORE = ('wetrakr_dropped_restore', 32575, 'wetrakr/dropped.png')
 HEADER_WETRAKR_HOLD_RESTORE = ('wetrakr_hold_restore', 32830, 'wetrakr/onhold.png')
 HEADER_WETRAKR_DROPPED_MOVIES_RESTORE = ('wetrakr_dropped_movies_restore', 32844, 'wetrakr/dropped.png')
@@ -401,11 +404,116 @@ def wetrakr_restore_hold():
     wetrakr_restore('hold', 32830, 32831)
 
 
+# ---------------------------------------------------------------- Simkl
+
+def simkl_dropped_rows(api):
+    """The dropped shows and anime series from a live read, or None when either list could not be read. Rows are checked by status:
+    asked with the wrong word Simkl answers the WHOLE library."""
+    from tmdbhelper.lib.api.simkl.lists import ListDropped
+    rows = []
+    for bucket in ('shows', 'anime'):
+        url = f'https://api.simkl.com/sync/all-items/{bucket}/notinteresting?client_id={api.client_id}'
+        response = api.get_api_request(url, headers=api.auth_headers)
+        if response is None or not 200 <= int(getattr(response, 'status_code', 200)) < 300:
+            return None
+        try:
+            reply = response.json()      # null is Simkl's answer for an empty list
+        except ValueError:
+            return None
+        rows += [r for r in (reply or {}).get(bucket) or [] if (r or {}).get('status') in ListDropped.DROPPED and r.get('anime_type') != 'movie']
+    return rows
+
+
+def simkl_is_empty(row):
+    """True only when the row SAYS there is nothing to lose. A missing field counts as something to lose."""
+    keys = ('watched_episodes_count', 'last_watched_at', 'user_rating')
+    return (all(k in row for k in keys) and row['watched_episodes_count'] == 0
+            and row['last_watched_at'] is None and row['user_rating'] is None)
+
+
+def _simkl_write(api, parts, body):
+    """(number restored, request worked) for one POST."""
+    url = f"https://api.simkl.com/{'/'.join(parts)}?client_id={api.client_id}"
+    response = api.get_api_request(url, postdata=body, method='json', headers=api.auth_headers)
+    status = getattr(response, 'status_code', None)
+    if response is None or (status is not None and not 200 <= int(status) < 300):
+        return 0, False
+    try:
+        missing = response.json().get('not_found') or {}
+        lost = sum(count_of(v) for v in missing.values())
+    except (ValueError, AttributeError):
+        lost = 0
+    return max(0, len(body['shows']) - lost), True
+
+
+def _simkl_local(api, restored):
+    """restored = [(tmdb id, kept)]. Clear the dropped mark; a kept show is 'watching' now."""
+    try:
+        from datetime import datetime, timezone
+        ts = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+        cache = api.simkl_syncdata.cache
+        for tmdb_id, kept in restored:
+            cache.execute_sql('UPDATE simplecache SET dropped_at=NULL, watching_at=? WHERE id=?', (ts if kept else None, f'tv.{tmdb_id}'))
+        api.simkl_syncdata.reset_lastactivities()
+    except Exception as exc:
+        from tmdbhelper.lib.addon.logger import kodi_log
+        kodi_log(f'Simkl restore: local update failed - {type(exc).__name__}', 1)
+
+
+def simkl_restore_dropped():
+    from tmdbhelper.lib.api.simkl.api import SimklAPI
+    api = SimklAPI()
+    if not api.user_token.value:
+        Dialog().ok('Simkl', get_localized(32586))
+        return
+    with BusyDialog():
+        rows = simkl_dropped_rows(api)
+    if rows is None:
+        Dialog().ok('Simkl', get_localized(32585))
+        return
+    choices = []
+    for row in rows:
+        show = row.get('show') or {}
+        simkl_id = (show.get('ids') or {}).get('simkl')
+        if simkl_id:
+            choices.append((int(simkl_id), label_of(show), row, (show.get('ids') or {}).get('tmdb')))
+    choices.sort(key=lambda c: c[1].lower())
+    if not choices:
+        Dialog().ok('Simkl', get_localized(32581))
+        return
+    picked = Dialog().multiselect(get_localized(32575), [c[1] for c in choices])
+    if not picked:
+        return
+    keep = [choices[i] for i in picked if not simkl_is_empty(choices[i][2])]
+    empty = [choices[i] for i in picked if simkl_is_empty(choices[i][2])]
+    total, failed, restored = 0, False, []
+    with BusyDialog():
+        if keep:      # these have history or a rating: never history/remove, which would wipe it
+            count, ok = _simkl_write(api, ('sync', 'add-to-list'), {'shows': [{'to': 'watching', 'ids': {'simkl': c[0]}} for c in keep]})
+            total, failed = total + count, not ok
+            if ok and count == len(keep):
+                restored += [(c[3], True) for c in keep if c[3]]
+        if empty:
+            from tmdbhelper.lib.addon import outbox
+            with outbox.list_change():      # never to be saved as a whole-show unwatch if Simkl pauses right here
+                count, ok = _simkl_write(api, ('sync', 'history', 'remove'), {'shows': [{'ids': {'simkl': c[0]}} for c in empty]})
+            total, failed = total + count, failed or not ok
+            if ok and count == len(empty):
+                restored += [(c[3], False) for c in empty if c[3]]
+    if total:
+        _simkl_local(api, restored)
+        Dialog().notification('TMDbHelper', get_localized(32583).format(total))
+    if failed or not total:
+        Dialog().ok('Simkl', get_localized(32585))
+    refresh_containers()
+
+
 # Router: info routes that run an action instead of building a directory (items/router.py)
 ACTIONS = {
     'trakt_dropped_restore': trakt_restore_dropped,
     'trakt_watchlist_drop': trakt_drop_from_watchlist,
     'mdblist_dropped_restore': mdblist_restore_dropped,
+    'simkl_dropped_restore': simkl_restore_dropped,
     'wetrakr_dropped_restore': wetrakr_restore_dropped,
     'wetrakr_dropped_movies_restore': wetrakr_restore_dropped_movies,
     'wetrakr_hold_restore': wetrakr_restore_hold,

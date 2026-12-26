@@ -18,6 +18,7 @@ from tmdbhelper.lib.script.sync.wetrakr_sync import (
 from tmdbhelper.lib.script.sync.unwatch_lists import (
     ItemTraktUnwatchedSeasons, ItemTraktUnwatchedEpisodes, ItemMDbListUnwatchedSeasons, ItemMDbListUnwatchedEpisodes,
     ItemSimklUnwatchedSeasons)
+from tmdbhelper.lib.script.sync.watch_lists import ItemTraktWatchedEpisodes, ItemMDbListWatchedEpisodes, ItemSimklWatchedEpisodes, ItemWeTrakrWatchedEpisodes
 from xbmcgui import Dialog
 
 
@@ -57,6 +58,7 @@ class MenuAttributes:
 class Menu(MenuAttributes):
     items = {
         'watched': ItemWatched,
+        'watched_episodes': ItemTraktWatchedEpisodes,
         'unwatched': ItemUnwatched,
         'unwatched_seasons': ItemTraktUnwatchedSeasons,
         'unwatched_episodes': ItemTraktUnwatchedEpisodes,
@@ -100,6 +102,7 @@ def sync_trakt_item(tmdb_type, tmdb_id, season=None, episode=None, sync_type=Non
 class MDbListMenu(MenuAttributes):
     items = {
         'mdblist_watched': ItemMDbListWatched,
+        'mdblist_watched_episodes': ItemMDbListWatchedEpisodes,
         'mdblist_unwatched': ItemMDbListUnwatched,
         'mdblist_unwatched_seasons': ItemMDbListUnwatchedSeasons,
         'mdblist_unwatched_episodes': ItemMDbListUnwatchedEpisodes,
@@ -142,6 +145,7 @@ def sync_mdblist_item(tmdb_type, tmdb_id, season=None, episode=None, sync_type=N
 class SimklMenu(MenuAttributes):
     items = {
         'simkl_watched': ItemSimklWatched,
+        'simkl_watched_episodes': ItemSimklWatchedEpisodes,
         'simkl_unwatched': ItemSimklUnwatched,
         'simkl_unwatched_seasons': ItemSimklUnwatchedSeasons,
         'simkl_watching': ItemSimklWatching,
@@ -186,6 +190,7 @@ def sync_simkl_item(tmdb_type, tmdb_id, season=None, episode=None, sync_type=Non
 class WeTrakrMenu(MenuAttributes):
     items = {
         'wetrakr_watched': ItemWeTrakrWatched,
+        'wetrakr_watched_episodes': ItemWeTrakrWatchedEpisodes,
         'wetrakr_unwatched': ItemWeTrakrUnwatched,
         'wetrakr_watchlist': ItemWeTrakrPlanning,
         'wetrakr_hold': ItemWeTrakrHold,

@@ -124,16 +124,19 @@ class WeTrakrDataType:
 
     @mutexlock
     def sync(self, forced=False):
+        """ True when the local rows are current, False when WeTrakr could not be read. """
         self._forced = forced
         if forced:
             self.clear_timerlock()
         elif not self.is_expired:
-            return
+            return self.current_stamp() is not None
         stamp = self.current_stamp() or NO_ACTIVITY  # before the fetch (see the class docstring)
         if self.timerlocked_sync() is not None:
             if self._stamp_cap and self._stamp_cap < stamp:
                 stamp = self._stamp_cap  # the change that moved the stamp is not in the journal yet: the next sync must read it
             self.cache.set_activity(self.item_type, self.method, stamp)
+            return True
+        return False
 
     @timerlock
     @progress_bg

@@ -1,3 +1,10 @@
+v7.5.190
+- New: "Watched episodes" now also in the Simkl and WeTrakr menus, below Mark as watched; the Simkl list includes anime, marked by its Simkl entry
+
+v7.5.189
+- New: "Watched episodes" in the Trakt and MDBList menus, below Mark as watched: tick several episodes and mark them watched at once
+- New: "Restore Dropped Shows" at the top of the Simkl Dropped Shows list; shows with watch history or a rating move to Watching
+
 v7.5.188
 - Fixed: Cross-Service Sync now copies anime numbered as one long season (Jujutsu Kaisen episodes 25 to 47) to and from Simkl
 

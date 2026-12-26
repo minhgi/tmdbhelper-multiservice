@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <addons><addon id="plugin.video.themoviedb.helper"
-version="7.5.188"
+version="7.5.190"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,12 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.188
+  <news>v7.5.190
+  - New: "Watched episodes" now also in the Simkl and WeTrakr menus, below Mark as watched; the Simkl list includes anime, marked by its Simkl entry
+v7.5.189
+  - New: "Watched episodes" in the Trakt and MDBList menus, below Mark as watched: tick several episodes and mark them watched at once
+  - New: "Restore Dropped Shows" at the top of the Simkl Dropped Shows list; shows with watch history or a rating move to Watching
+v7.5.188
   - Fixed: Cross-Service Sync now copies anime numbered as one long season (Jujutsu Kaisen episodes 25 to 47) to and from Simkl
 v7.5.187
   - Fixed: Simkl tracking for anime numbered as one long season (Jujutsu Kaisen episodes 25 to 47) now goes to the right season and episode

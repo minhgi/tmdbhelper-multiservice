@@ -580,6 +580,9 @@ class ListDropped(ContainerDirectory):
         self.tmdb_cache_only = False
         self.set_mixed_content(response.paginated_items_dict)
         self.library = 'video'
+        if tmdb_type != 'movie' and normalized.get('shows'):   # 'Restore Dropped Shows' on top, as the other services have
+            from tmdbhelper.lib.script.sync.dropped import with_header, HEADER_SIMKL_RESTORE
+            return with_header(response.items, HEADER_SIMKL_RESTORE, self.is_widget, page) + response.next_page
         return response.items + response.next_page
 
 
