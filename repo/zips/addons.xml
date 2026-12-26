@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <addons><addon id="plugin.video.themoviedb.helper"
-version="7.5.190"
+version="7.5.192"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.190
+  <news>v7.5.192
+  - Changed: after Kodi starts, the list items used last are loaded into memory in the background
+v7.5.190
   - New: "Watched episodes" now also in the Simkl and WeTrakr menus, below Mark as watched; the Simkl list includes anime, marked by its Simkl entry
 v7.5.189
   - New: "Watched episodes" in the Trakt and MDBList menus, below Mark as watched: tick several episodes and mark them watched at once
@@ -1491,7 +1493,7 @@ v6.0.27
     </assets>
   </extension>
 
-</addon><addon id="script.module.jurialmunkey" name="jurialmunkey common" provider-name="jurialmunkey" version="1.0.3">
+</addon><addon id="script.module.jurialmunkey" name="jurialmunkey common" provider-name="jurialmunkey" version="1.0.4">
   <requires>
     <import addon="xbmc.python" version="3.0.1"/>
     <import addon="script.module.requests" version="2.9.1"/>
@@ -1502,7 +1504,10 @@ v6.0.27
     <summary lang="en_GB">Common code for jurialmunkey add-ons</summary>
     <description lang="en_GB">Common code required by TMDbHelper and other related jurialmunkey add-ons. Fork of jurialmunkey's module 0.2.41, packaged with the TMDb Helper fork.</description>
     <license>GPL-3.0-or-later</license>
-    <news>v1.0.3
+    <news>v1.0.4
+- fastcache: a service can put the items used last into memory after Kodi starts. No change for add-ons that do not use it
+
+v1.0.3
 - Locks now hold: only one run at a time gets through (before, several could). A run that gave up waiting no longer removes another run's lock, and a lock left by a killed run ends after 10 minutes
 
 v1.0.2

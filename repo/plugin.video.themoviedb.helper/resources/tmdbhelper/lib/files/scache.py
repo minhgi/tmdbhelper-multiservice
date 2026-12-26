@@ -2,6 +2,8 @@
 # -*- coding: utf-8 -*-
 """ TMDb Helper's cache: the jurialmunkey module's FastCache (memory cache, background saving, size limit, repair) with this
 add-on's folder, file lists and the protection of hand-picked artwork. """
+import time
+import os
 import jurialmunkey.fastcache
 from jurialmunkey.fastcache import flush, hold, _unpack  # noqa: F401  flush and hold are used through this file
 from tmdbhelper.lib.addon.logger import kodi_log
@@ -53,3 +55,42 @@ class _InlineCleanupCache(SimpleCache):
 
 def run_deferred_cleanups(abort=None, busy=None):
     jurialmunkey.fastcache.run_deferred_cleanups(_InlineCleanupCache, abort=abort, busy=busy)
+
+
+PRELOAD = (('ItemBuilder.db', 120), ('TMDb.db', 40))  # finished list items first; 512 memory slots are shared by all files
+PRELOAD_CHARS = 1000000
+
+
+class _PreloadCache(SimpleCache):
+    """ Only reads: creating, cleaning and repairing a file is left to the first real use """
+
+    def check_cleanup(self):
+        pass
+
+    def _recover(self, exc):
+        return False
+
+
+def preload_at_start(monitor, delay=3):
+    """ Service thread, once per Kodi run: the items used last answer from memory when the first lists open """
+    if monitor.waitForAbort(delay):
+        return
+    started, waited, chars, found = time.monotonic(), [0.0], 0, []
+
+    def _pause():
+        begun = time.monotonic()
+        stop = monitor.waitForAbort(0.05)
+        waited[0] += time.monotonic() - begun
+        return stop
+
+    try:
+        for filename, limit in PRELOAD:
+            count, size = _PreloadCache(filename=filename).preload_recent(limit, PRELOAD_CHARS - chars, _pause)
+            chars += size
+            found.append(f'{filename} {count}')
+            if monitor.abortRequested():
+                return
+        took = int((time.monotonic() - started - waited[0]) * 1000)
+        kodi_log(f'CACHE: startup preload: {sum(int(i.split()[-1]) for i in found)} items, {chars // 1024} KB, {took} ms ({", ".join(found)})', 1)
+    except Exception as exc:  # a speed-up must never disturb the service
+        kodi_log(f'CACHE: startup preload failed - {exc!r}', 1)

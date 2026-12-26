@@ -564,6 +564,52 @@ class FastCache(jurialmunkey.scache.SimpleCache):
     def drop_preloaded(self):
         self._ahead.clear()
 
+    # ---- filling memory after Kodi starts ----
+
+    def _slot_free(self, endpoint):
+        raw = self.get_window_property(self._slot(endpoint))
+        if not raw:
+            return True
+        try:
+            return json.loads(raw.split('\n', 1)[0])[3] <= time.time()
+        except (ValueError, IndexError, TypeError):
+            return True
+
+    def preload_recent(self, limit, max_chars, pause=None):
+        """ For a service, once after Kodi starts: put the items used last into free memory slots. Only reads the file.
+        pause() is called before each group of rows; True = stop. Returns (items, characters). """
+        if not self._memory or time.time() < CLOCK_FLOOR or not os.path.exists(self._db_file):
+            return 0, 0
+        items = chars = 0
+        try:
+            with self.session(read_only=True):
+                ids = [row[0] for row in self.fetch_all(
+                    'SELECT id FROM simplecache WHERE expires > ? AND length(data) <= ? ORDER BY checksum DESC, rowid DESC LIMIT ?',
+                    (int(time.time()), MEM_MAX * 3 // 4 - 500, limit), read_only=True) or []]
+                for start in range(0, len(ids), 20):
+                    if pause and pause():
+                        break
+                    generation = self._generation()
+                    keys = [key for key in ids[start:start + 20] if self._slot_free(key)]
+                    if not keys:
+                        continue
+                    marks = ','.join('?' * len(keys))
+                    rows = {row[0]: row[1:] for row in self.fetch_all(
+                        f'SELECT id, expires, data FROM simplecache WHERE id IN ({marks})', tuple(keys), read_only=True) or []}
+                    for key in keys:
+                        expires, blob = rows.get(key, (0, None))
+                        if not isinstance(blob, bytes) or not self._slot_free(key):
+                            continue  # gone, or somebody saved or read an item there meanwhile
+                        size = len(blob) * 4 // 3
+                        if chars + size > max_chars or generation != self._generation():
+                            return items, chars
+                        self._mem_put(key, int(expires), blob)
+                        items += 1
+                        chars += size
+        except sqlite3.Error as exc:  # a damaged or busy file: the next real use deals with it
+            _log(f'CACHE: {self._filename}: not preloaded - {exc!r}', 1)
+        return items, chars
+
     def set(self, endpoint, data, cache_days=30):
         """ set data in cache: memory at once, the database in the background (at once for user data and deletes) """
         self._ahead.pop(endpoint, None)

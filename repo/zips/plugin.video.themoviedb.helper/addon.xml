@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.190"
+version="7.5.192"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -8,7 +8,7 @@ provider-name="jurialmunkey">
   <import addon="script.module.requests" version="2.9.1"/>
   <import addon="script.module.pil" version="1.1.7"/>
   <import addon="script.module.addon.signals" version="0.0.6" />
-  <import addon="script.module.jurialmunkey" version="1.0.1" />
+  <import addon="script.module.jurialmunkey" version="1.0.4" />
   <import addon="script.module.infotagger" version="0.0.5" />
   <import addon="script.module.beautifulsoup4" version="4.9.3" />
 </requires>
@@ -32,7 +32,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.190
+  <news>v7.5.192
+  - Changed: after Kodi starts, the list items used last are loaded into memory in the background
+v7.5.190
   - New: "Watched episodes" now also in the Simkl and WeTrakr menus, below Mark as watched; the Simkl list includes anime, marked by its Simkl entry
 v7.5.189
   - New: "Watched episodes" in the Trakt and MDBList menus, below Mark as watched: tick several episodes and mark them watched at once

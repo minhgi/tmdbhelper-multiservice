@@ -1,3 +1,6 @@
+v7.5.192
+- Changed: after Kodi starts, the list items used last are loaded into memory in the background
+
 v7.5.190
 - New: "Watched episodes" now also in the Simkl and WeTrakr menus, below Mark as watched; the Simkl list includes anime, marked by its Simkl entry
 

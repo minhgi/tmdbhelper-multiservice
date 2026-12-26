@@ -24,6 +24,7 @@ class ServiceMonitor(Poller):
         self.mutex_lock = Lock()
 
         preload_requests()  # before the threads below start: their first requests must not import it at the same moment
+        from tmdbhelper.lib.files.scache import preload_at_start  # here, not in the thread: two threads importing at once can deadlock
 
         self.update_monitor = UpdateMonitor()
         self.player_monitor = PlayerMonitor()
@@ -43,6 +44,9 @@ class ServiceMonitor(Poller):
         self.menu_monitor = MenuStaleMonitor(self)
         self.menu_monitor.setName('Menu Thread')
         self.menu_monitor.start()
+        if not get_property('CachePreloaded'):  # not again when only this service restarts
+            get_property('CachePreloaded', 'True')
+            SafeThread(target=preload_at_start, args=(self.update_monitor,)).start()
 
         self.listitem_funcs = ListItemMonitorFunctions(self)
 
