@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.192 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.194 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -165,6 +165,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.194 | Episode lists show the rating followed by the duration on the right |
 | 7.5.192 | After Kodi starts, recently used list items are loaded into memory in the background. Needs `script.module.jurialmunkey` 1.0.4 (included in this repository) |
 | 7.5.189–7.5.190 | "Watched episodes" in the Trakt, MDBList, Simkl and WeTrakr menus: tick several episodes and mark them watched at once. Restore Dropped Shows for Simkl (a show with no watch history or rating is removed from Simkl) |
 | 7.5.186–7.5.188 | The Play button on a show's info page offers the next unwatched episode. Anime numbered as one long season (Jujutsu Kaisen episodes 25 to 47) is tracked on the right season and episode in Simkl, including by Cross-Service Sync |

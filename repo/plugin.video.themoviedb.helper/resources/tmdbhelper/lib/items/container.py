@@ -504,7 +504,11 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         from xbmcplugin import setPluginCategory, setContent, endOfDirectory, addSortMethod
         setPluginCategory(self.handle, self.plugin_category)  # Container.PluginCategory
         setContent(self.handle, self.container_content)  # Container.Content
-        for i in self.sort_methods:
+        sort_methods = self.sort_methods
+        if self.container_content == 'episodes':
+            from tmdbhelper.lib.items.widget_cache import list_sort_methods
+            sort_methods = list_sort_methods(self.container_content, sort_methods)
+        for i in sort_methods:
             addSortMethod(self.handle, **i)
         self._stamp_watched()
         endOfDirectory(self.handle, updateListing=self.update_listing, cacheToDisc=self._keep_saved_copy())

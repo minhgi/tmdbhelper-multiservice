@@ -1719,6 +1719,15 @@ def eplist_fresh(paramstring):
     return _read_eplist(paramstring, items=False) is not None
 
 
+def list_sort_methods(container_content, sort_methods):
+    """The list's own sort methods; an episode list without any shows its rating on the right (Kodi's default is the duration).
+    labelMask %L keeps the built label ('1x01. Title'): without it Kodi shows the bare title."""
+    if sort_methods or container_content != 'episodes':
+        return sort_methods or []
+    from xbmcplugin import SORT_METHOD_NONE
+    return [{'sortMethod': SORT_METHOD_NONE, 'labelMask': '%L', 'label2Mask': '%R  %D'}]
+
+
 def load_eplist_cache(paramstring, handle, validated=None):
     """Show the saved episode list. Returns the saved data, or None (nothing was added: build as usual).
     validated: when the list was checked against the services (a list saved in an earlier session carries this as its WatchStamp, not its old build time)."""
@@ -1743,7 +1752,7 @@ def load_eplist_cache(paramstring, handle, validated=None):
     addDirectoryItems(handle, kodi_items)
     setPluginCategory(handle, data.get('plugin_category', ''))
     setContent(handle, data.get('container_content', ''))
-    for i in data.get('sort_methods') or []:
+    for i in list_sort_methods(data.get('container_content'), data.get('sort_methods')):
         addSortMethod(handle, **i)
     # 7.5.151 (GitHub issue #22): kept by Kodi like any list; a TV show / season list carries its build time (WatchStamp, container._stamp_watched)
     keep = data.get('cache_to_disc', True)
