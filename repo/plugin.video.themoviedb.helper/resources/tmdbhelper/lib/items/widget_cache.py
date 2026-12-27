@@ -2052,9 +2052,18 @@ def _lost(data):
     return _eplist_dropped(data) in ('show', 'stop-window')
 
 
-def _marks_moved(data):
+def _marks_why(data):
+    """'' while the show's marks are what the list was built with (or cannot be read), else 'marks:' and the services whose marks differ."""
     marks = marks_fp(data.get('tmdb_id'), data.get('info'), data.get('season') or '')
-    return marks is not None and marks != data.get('marks_fp')
+    saved = data.get('marks_fp')
+    if marks is None or marks == saved:
+        return ''
+    names = [name for name, before, after in zip(_ACTIVITY_SERVICES, saved or [], marks) if before != after]
+    return f'marks:{",".join(names) or "format"}'
+
+
+def _marks_moved(data):
+    return bool(_marks_why(data))
 
 
 def lost_eplists(after):
@@ -2175,17 +2184,40 @@ def _plain_request(head):
     return _strip_stamps('&'.join(f'{k}={v}' for k, v in params.items()))
 
 
-def _eplist_usable(head):
-    """Would this copy be shown if it were opened now? The rules of _eplist_valid for a list of an earlier moment, without its log lines."""
-    if not head or not head.get('n') or not head.get('tmdb_id') or not isinstance(head.get('marks_fp'), list):
-        return False
-    if _eplist_expired(head) or _eplist_dropped(head) or _marks_moved(head):
-        return False
+def _eplist_unusable(head):
+    """'' when this copy would be shown if it were opened now, else why not. The rules of _eplist_valid for a list of an earlier moment, without
+    its log lines."""
+    if not head:
+        return 'no-copy'
+    if not head.get('n') or not head.get('tmdb_id') or not isinstance(head.get('marks_fp'), list):
+        return 'format'
+    reason = _eplist_expired(head) or _eplist_dropped(head) or _marks_why(head)
+    if reason:
+        return reason
     uses = activity_uses(head.get('info'))
     now, signed, saved = activity_fps(uses), signed_in(), head.get('activity_fp') or []
     if len(saved) != len(now):
-        return False
-    return not any(use == 'asked' and _service_reason(head, i, saved[i], now[i], signed) for i, use in enumerate(uses))
+        return 'format'
+    for i, use in enumerate(uses):
+        reason = _service_reason(head, i, saved[i], now[i], signed) if use == 'asked' else ''
+        if reason:
+            return reason
+    return ''
+
+
+def _eplist_usable(head):
+    return not _eplist_unusable(head)
+
+
+def _log_wanted(key, head, why):
+    """7.5.195: why a recent list is built again ahead of time. head = the copy saved under the current settings; for no-copy, the newest one saved
+    under any settings."""
+    import time
+    info = ''
+    if head:
+        season = f' season {head.get("season")}' if head.get('season') else ''
+        info = f' tmdb {head.get("tmdb_id")} {head.get("info")}{season}, {"other copy saved" if why == "no-copy" else "saved"} {time.strftime("%m-%d %H:%M:%S", time.localtime(head.get("built") or 0))}'
+    kodi_log(f'EpList: to rebuild {key} ({why}){info}', 2)
 
 
 def recent_requests():
@@ -2218,16 +2250,20 @@ def wanted_eplists(stop, recent=None):
     """{key: (paramstring, last used, seasons_total)} of the recent lists with no usable copy, in build order.
     stop: a callable, True ends the look."""
     recent = recent_requests() if recent is None else recent
-    wanted = []
+    wanted, reasons = [], {}
     for key, (used, _, head) in recent.items():
         if stop():
             return {}
-        if not _eplist_usable(_read_list_head(_list_path(key))):
+        copy = _read_list_head(_list_path(key))
+        why = _eplist_unusable(copy)
+        if why:
             wanted.append((key, used, head))
+            reasons[key] = (copy or head, why)
     result = {}
     for key in _rebuild_order(wanted, {})[:WANTED_MAX]:
         used, paramstring, head = recent[key]
         result[key] = (paramstring, used, head.get('seasons_total'))
+        _log_wanted(key, *reasons[key])
     return result
 
 

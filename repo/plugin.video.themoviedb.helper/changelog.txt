@@ -1,3 +1,25 @@
+v7.5.201
+- Changed: the rating popup is now shown between videos by default; the second switch is "Hold rating questions until I stop watching" (off)
+
+v7.5.200
+- Changed: the scrobble notification covers videos played by Seren whether or not Seren's own notification is on
+
+v7.5.199
+- Fixed: a video Seren played was sent to Simkl twice (by Seren and by TMDb Helper): Seren's current Simkl sign-in was not recognised
+
+v7.5.198
+- New: "Show a notification on scrobble" (off by default): on start, pause, resume and stop; names a watch service that failed (at most 3 failure notices per Kodi session)
+
+v7.5.197
+- Change: "Ask for a rating after watching" is off by default
+
+v7.5.196
+- New: asks you to rate a movie or episode after watching it (Settings, Accounts, Ask for a rating after watching)
+- New: optionally shows that popup while the next video starts (off by default); an unrated video is asked about again later
+
+v7.5.195
+- Debug log: it now says why a recently used season or episode list is built again ahead of time
+
 v7.5.194
 - New: episode lists show the rating followed by the duration on the right (in skins that show that column, such as Estuary)
 

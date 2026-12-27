@@ -1668,6 +1668,47 @@
                     <control type="toggle"/>
                 </setting>
             </group>
+			<group id="9" label="32882">
+			    <setting id="scrobble_notice" type="boolean" label="32882" help="32883">
+			        <level>0</level>
+			        <default>false</default>
+			        <control type="toggle"/>
+			    </setting>
+			</group>
+			<group id="8" label="32872">
+				<setting id="rate_after_watching" type="boolean" label="32872" help="32877">
+					<level>0</level>
+					<default>false</default>
+					<control type="toggle" />
+				</setting>
+				<setting id="rate_after_minimum" type="integer" label="32873" help="32878" parent="rate_after_watching">
+					<level>0</level>
+					<default>80</default>
+					<constraints>
+						<minimum>50</minimum>
+						<step>5</step>
+						<maximum>100</maximum>
+					</constraints>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="rate_after_watching">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="slider" format="integer">
+						<popup>false</popup>
+					</control>
+				</setting>
+				<setting id="rate_hold_until_stop" type="boolean" label="32879" help="32880">
+					<level>0</level>
+					<default>false</default>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="rate_after_watching">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="toggle" />
+				</setting>
+			</group>
             <group id="6" label="32792">
                 <setting id="kodi_marks_follow_services" type="boolean" label="32793" help="32794">
                     <level>0</level>

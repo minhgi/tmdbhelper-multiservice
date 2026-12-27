@@ -108,7 +108,17 @@ class UpdateMonitor(xbmc.Monitor):
         except Exception:
             return False
 
+    player_monitor = None  # set by the service: takes Seren's scrobble results for the one scrobble notice
+
     def onNotification(self, sender, method, data):
+        if method == 'Other.scrobble_result' and sender == 'plugin.video.seren':
+            if self.player_monitor:
+                from json import loads as json_loads
+                try:
+                    self.player_monitor.notice_from_player(json_loads(data))
+                except ValueError:
+                    pass
+            return
         # 7.5.163: a scan or clean starting / finishing changes nothing by itself (every added or removed item has its own OnUpdate / OnRemove), and
         # skins and widget add-ons run an empty scan just to refresh widgets: that threw every saved list away
         if method in ('VideoLibrary.OnScanStarted', 'VideoLibrary.OnScanFinished', 'VideoLibrary.OnCleanStarted', 'VideoLibrary.OnCleanFinished'):

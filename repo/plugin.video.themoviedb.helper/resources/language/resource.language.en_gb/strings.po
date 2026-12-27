@@ -4340,3 +4340,67 @@ msgstr ""
 msgctxt "#32871"
 msgid "Shows the Choose default player entry in the item context menu."
 msgstr ""
+
+msgctxt "#32872"
+msgid "Ask for a rating after watching"
+msgstr ""
+
+msgctxt "#32873"
+msgid "Ask after watching at least (%)"
+msgstr ""
+
+msgctxt "#32874"
+msgid "How would you rate this movie?"
+msgstr ""
+
+msgctxt "#32875"
+msgid "Rated {0}/10 on {1}"
+msgstr ""
+
+msgctxt "#32876"
+msgid "Rating {0} was not sent"
+msgstr ""
+
+msgctxt "#32877"
+msgid "Shows a 1 to 10 rating popup after a movie or episode. Between videos it shows for 15 seconds; the switch below can hold it until you stop watching. Not shown when the Trakt add-on's own rating popup will ask. While on, it also covers videos played by Seren."
+msgstr ""
+
+msgctxt "#32878"
+msgid "How much of the video must have been watched before a rating is asked."
+msgstr ""
+
+msgctxt "#32879"
+msgid "Hold rating questions until I stop watching"
+msgstr ""
+
+msgctxt "#32880"
+msgid "Off: when one episode finishes and the next one starts, the popup is shown over it for 15 seconds; with no answer it stays queued and is asked again later. On: nothing is shown between videos, the questions are queued and asked when you stop watching. Back or Backspace drops that video. While it is up the remote controls the popup."
+msgstr ""
+
+msgctxt "#32881"
+msgid "How would you rate this episode?"
+msgstr ""
+
+msgctxt "#32882"
+msgid "Show a notification on scrobble"
+msgstr ""
+
+msgctxt "#32883"
+msgid "A short notice each time a video is scrobbled: when it starts, pauses, resumes and stops. With one watch service it is named; with several, only a service that failed is named. It covers videos played by Seren too. After 3 failure notices, no more are shown until Kodi restarts."
+msgstr ""
+
+msgctxt "#32884"
+msgid "Scrobbled"
+msgstr ""
+
+msgctxt "#32885"
+msgid "Scrobbled to {0}"
+msgstr ""
+
+msgctxt "#32886"
+msgid "Scrobble failed: {0}"
+msgstr ""
+
+msgctxt "#32887"
+msgid "Saved for later: {0}"
+msgstr ""

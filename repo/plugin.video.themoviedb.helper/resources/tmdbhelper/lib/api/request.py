@@ -26,8 +26,13 @@ class RequestAPI(jurialmunkey.reqapi.RequestAPI):
         if wait:
             self._refusal.service = api_limit.service_for(request)
             self._refusal.wait = None
+            self._refusal.status = 429
             return api_limit.paused_response(request, wait)
         response = super().get_simple_api_request(request=request, postdata=postdata, headers=headers, method=method)
+        status = getattr(response, 'status_code', None)
+        if status == 400 and 'RATE_LIMIT' in str(getattr(response, 'text', '')):
+            status = 'locked'  # Simkl's 20 s one-scrobble-at-a-time lock: a double fire, not a failure
+        self._refusal.status = status
         api_limit.observe(request, response)
         read_hold.observe(request, response, method=method, postdata=postdata)
         self._note_refusal(request, response)
@@ -54,9 +59,11 @@ class RequestAPI(jurialmunkey.reqapi.RequestAPI):
         returns None for every refused write. A watched mark that got no answer while a request limit is in force is kept here (addon/outbox.py),
         which sees every write whichever way it failed. The caller still gets None.
         A read of an address whose last read failed is not sent either (addon/read_hold.py). """
+        self._refusal.status = self._refusal.last_status = None
         if read_hold.holds(request, method=method, postdata=postdata):
             return
         response = super().get_api_request(request=request, postdata=postdata, headers=headers, method=method)
+        status = getattr(self._refusal, 'status', None)
         if response is not None and postdata and self.req_api_name in self.limit_notice_apis and 200 <= getattr(response, 'status_code', 0) < 300:
             service = api_limit.service_for(request)
             if service:   # a newer change reached the service: an older saved one of the same thing must not follow it
@@ -69,7 +76,12 @@ class RequestAPI(jurialmunkey.reqapi.RequestAPI):
                 with_token = getattr(self, '_with_token', None)    # MDBList signed in without a key: the account is the token's
                 outbox.capture(service, 'POST', request, postdata, account=outbox.account_from_headers(
                     with_token(request, headers) if with_token else headers, request))
+        self._refusal.last_status = status  # after the outbox work above, which may make requests of its own
         return response
+
+    def last_status(self):
+        """ HTTP status of this thread's last get_api_request, which answers None for every refusal (409 = already scrobbled) """
+        return getattr(self._refusal, 'last_status', None)
 
     def connection_error(self, err, wait_time=15, msg_affix='', check_status=False):
         if err == 429 and self.req_api_name in self.limit_notice_apis:

@@ -28,6 +28,7 @@ class ServiceMonitor(Poller):
 
         self.update_monitor = UpdateMonitor()
         self.player_monitor = PlayerMonitor()
+        self.update_monitor.player_monitor = self.player_monitor
 
         self.cron_job = CronJobMonitor(self, update_hour=get_setting('library_autoupdate_hour', 'int'))
         self.cron_job.setName('Cron Thread')
@@ -90,6 +91,7 @@ class ServiceMonitor(Poller):
         self._on_idle(POLL_MID_INCREMENT)
 
     def _on_exit(self):
+        self.player_monitor._rate('close')
         self.cron_job.exit = True
         self.widget_warmer.exit = True
         self.images_monitor.exit = True

@@ -20,7 +20,7 @@ EXTERNAL_OWNERS = {
     'plugin.video.seren': {
         'trakt': lambda s: bool(s('trakt.auth')) and s('trakt.enabled') == 'true' and s('trakt.scrobbling') != 'false',
         'mdblist': lambda s: bool(s('mdblist.auth') or s('mdblist.apikey')) and s('mdblist.enabled') == 'true' and s('mdblist.scrobbling') != 'false',
-        'simkl': lambda s: bool(s('simkl.auth')) and s('simkl.enabled') != 'false' and s('simkl.scrobbling') != 'false',
+        'simkl': lambda s: bool(s('simkl.v2.auth') or s('simkl.v2.refresh')) and s('simkl.enabled') != 'false' and s('simkl.scrobbling') != 'false',
     },
     'plugin.video.elementum': {
         'trakt': lambda s: bool(s('trakt_token')) and (s('trakt_scrobble') == 'true' or s('trakt_sync_watched') != 'false'),
@@ -181,6 +181,43 @@ class PlayerScrobbler():
     _baseline_thread = None
     _own_stamps = {}  # {service:media type: watched stamp left by our own last watched post}, shared so back-to-back episodes do not mistake it for another add-on's
 
+    notice_key = 'trakt'  # this service in the scrobble notice
+    notice_sink = None  # set by the monitor: takes (service, outcome)
+    notice_muted = False  # a re-post after a skip says nothing
+
+    @property
+    def _notice_login(self):
+        return self._watched_ready
+
+    @property
+    def notice_ready(self):
+        """ This service is in use for this video (signed in, scrobbling on, video identified) """
+        return bool(self.tmdb_type and self.tmdb_id and self.total_time
+                    and (self.tmdb_type == 'movie' or (self.season and self.episode)) and self._notice_login)
+
+    def _notice(self, action, response, matched=None):
+        """ Hand the service's answer to the scrobble notice. Runs inside the posting code: it must never raise """
+        try:
+            if not self.notice_sink or self.notice_muted:
+                return
+            if self.notice_key == 'simkl' and action == 'watched' and matched is None:
+                return  # not the final answer yet: the retry by other ids follows
+            from tmdbhelper.lib.addon import outbox
+            status = getattr(response, 'status_code', None)
+            if status is None and self.notice_key != 'wetrakr':  # these three answer None for every refusal
+                status = getattr(self, f'{self.notice_key}_api').last_status()
+            if status == 'locked' or (self.notice_key == 'trakt' and action == 'pause' and (status == 422 or self.progress >= 80)):
+                return  # expected refusals
+            taken = status == 409 or (status is not None and 200 <= status < 300)  # 409: already scrobbled
+            if matched is not None:
+                taken = matched
+            elif taken and action == 'watched' and SimklScrobbler._not_found(response):
+                taken = False
+            queued = not taken and outbox.saved_recently(self.notice_key, 15)
+            self.notice_sink(self.notice_key, 'ok' if taken else 'queued' if queued else 'failed')
+        except Exception as exc:
+            kodi_log(f'ScrobbleNotice: {self.service_name} - {type(exc).__name__}: {exc}', 1)
+
     def __init__(self, trakt_api, total_time, playerstring=None):
         if playerstring is not None:  # Identity handed in by the monitor: {} makes the scrobbler inert
             self._playerstring = playerstring
@@ -310,6 +347,7 @@ class PlayerScrobbler():
         """ One log line per post to a service: what was sent and whether it was accepted (a refused or dropped post is otherwise silent) """
         result = f'HTTP {response.status_code}' if response is not None else 'not accepted - no usable response (see the log lines before this)'
         kodi_log(f'Scrobble {self.service_name} {action} {self._item_label} at {self.progress:.1f}%: {result}', 1)
+        self._notice(action, response)
 
     def _nothing_played(self, action):
         """ True (and logged) while no playing time has been measured. Kodi reports a pause as playback starts, and a pause or stop
@@ -530,7 +568,11 @@ class PlayerScrobbler():
             with self._seek_lock:  # a stop that begins now waits for this post, one that began already is seen here
                 if self.stopped or self._stopping or get_condvisibility('Player.Paused'):
                     return  # a pause post already holds the position; resuming posts start; after a stop no start must follow
-                self.trakt_scrobbling('start')
+                self.notice_muted = True
+                try:
+                    self.trakt_scrobbling('start')
+                finally:
+                    self.notice_muted = False
             if self._seek_stamp == stamp:
                 return
 
@@ -633,6 +675,8 @@ class MDbListScrobbler(PlayerScrobbler):
     service_name = 'MDBList'
     _refreshes_on_report = True  # _mark_watched reloads the lists itself
     _start_pending = False  # a start is owed: posted once a playing time is measured (see _post_start)
+
+    notice_key = 'mdblist'
 
     def _refresh_after_stop(self):
         self._reload_lists()  # MDBList's lists read the server live and the resume row was written locally by the pause post
@@ -891,6 +935,8 @@ class SimklScrobbler(PlayerScrobbler):
     _start_pending = False  # a start is owed: posted once a playing time is measured (see _post_start)
     _refreshes_on_report = True  # _mark_watched reloads the lists itself
 
+    notice_key = 'simkl'
+
     def _refresh_after_stop(self):
         self._reload_lists()  # Simkl's lists read the server live and the resume row was written locally by the pause post
 
@@ -1054,6 +1100,7 @@ class SimklScrobbler(PlayerScrobbler):
             if not matched:
                 response = self._retry_watched_by_other_ids(url, payload)
                 matched = response is not None and not self._not_found(response)
+        self._notice('watched', response, matched)
         if matched:  # a mark Simkl did not take must not show as watched in the lists
             item.update_watched_in_db(True, force=True)
         self._clear_progress_in_db()
@@ -1274,6 +1321,12 @@ class WeTrakrScrobbler(PlayerScrobbler):
     service_name = 'WeTrakr'
     MIN_PROGRESS = 75  # same watched threshold as TMDb Helper's other services
     _start_pending = False  # a start is owed: posted once a playing time is measured (see _post_start)
+
+    notice_key = 'wetrakr'
+
+    @property
+    def _notice_login(self):
+        return self._ready
 
     def __init__(self, wetrakr_api, total_time, playerstring=None):
         # Mirrors PlayerScrobbler.__init__ but stores wetrakr_api instead of trakt_api.
@@ -1665,7 +1718,28 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         self._own_nonce = None  # nonce of the marker last bound to a playing item
         self._own_item = None  # (tmdb type, tmdb id, season, episode) it was bound to
         self._av_started = bool(self.isPlaying())  # the service can start during a video
+        self.rate_watch = self._new_rate_watch()
+        self._notices = self._new_notices()
+        self._notice_info = {}
         self.reset_properties()
+
+    @staticmethod
+    def _new_rate_watch():
+        try:
+            from tmdbhelper.lib.monitor.rate_watch import RateWatch
+            return RateWatch()
+        except Exception as exc:
+            kodi_log(f'RatePopup: not available - {type(exc).__name__}: {exc}', 1)
+
+    def _rate(self, step, *args):
+        """Rating popup: a fault there never reaches scrobbling."""
+        watch = getattr(self, 'rate_watch', None)
+        if not watch:
+            return
+        try:
+            getattr(watch, step)(*args)
+        except Exception as exc:
+            kodi_log(f'RatePopup: {step} failed - {type(exc).__name__}: {exc}', 1)
 
     def onAVStarted(self):
         self._av_started = True
@@ -1677,14 +1751,17 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
         self.get_playingitem()
 
     def onPlayBackEnded(self):
+        self._rate('stopped', True)
         self._hold_quiet()
         self._stop_and_reset()
 
     def onPlayBackStopped(self):
+        self._rate('stopped', False)
         self._hold_quiet()
         self._stop_and_reset()
 
     def onPlayBackError(self):
+        self._rate('discard')
         self._hold_quiet()
 
     def _hold_started(self):
@@ -1828,6 +1905,71 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
             if token:
                 RELOAD_GATE.release(token)
 
+    def _new_notices(self):
+        try:
+            from tmdbhelper.lib.monitor import scrobble_notice
+            return scrobble_notice.Collector(self._notice_show)
+        except Exception:
+            return None
+
+    def _notice_started(self, own):
+        """ Scrobble notice: give this video's scrobblers their own title (the next item's stop arrives after self.query changed) """
+        try:
+            from functools import partial
+            import time
+            from tmdbhelper.lib.monitor import scrobble_notice
+            if not self._notices or not get_setting('scrobble_notice'):
+                return
+            scrobblers = [s for s in (self.scrobbler, self.mdb_scrobbler, self.simkl_scrobbler, self.wetrakr_scrobbler) if s]
+            used = [s.notice_key for s in scrobblers if s.notice_ready]
+            if not used:
+                return
+            title = f'{self.query or ""}'
+            # the Trakt scrobbler is empty for a Seren play (Seren does Trakt itself), so take the numbers from any that has them
+            ep = next((s for s in scrobblers if s.tmdb_type == 'tv' and s.season and s.episode), None)
+            if ep:
+                title = f'{title} {int(ep.season)}x{int(ep.episode):02d}'.strip()
+            if time.time() - self._notice_info.get('last', ('', 0))[1] > scrobble_notice.REPEAT:
+                self._notice_info = {}  # a new play: a failure that goes on is said again, a double start still is not
+            info = self._notice_context(title)
+            info.setdefault('used', set()).update(used)  # Seren's post comes first: it must not count as the only service
+            for s in scrobblers:
+                s.notice_sink = partial(self._notices.add, context=info, used=used)
+        except Exception as exc:  # the notice must never reach scrobbling
+            kodi_log(f'ScrobbleNotice: start - {type(exc).__name__}: {exc}', 1)
+
+    def _notice_context(self, title):
+        """ One per title, so that Seren's results and ours for the same play end up in one notice """
+        if self._notice_info.get('title') != title:
+            self._notice_info = {'title': title}
+        return self._notice_info
+
+    def notice_from_player(self, data):
+        """ Seren hands over its own scrobble results while our notice is on: one notice then speaks for both """
+        try:
+            if self._notices and data.get('service') in ('trakt', 'mdblist', 'simkl', 'wetrakr') and data.get('outcome') in ('ok', 'queued', 'failed'):
+                self._notices.add(data['service'], data['outcome'], self._notice_context(f'{data.get("title") or ""}'), data.get('used') or [])
+        except Exception as exc:
+            kodi_log(f'ScrobbleNotice: handover - {type(exc).__name__}: {exc}', 1)
+
+    def _notice_show(self, info, results, used):
+        try:
+            from tmdbhelper.lib.monitor import scrobble_notice
+            from tmdbhelper.lib.addon.plugin import get_localized, ADDONPATH
+            text = scrobble_notice.message(results, used, [get_localized(n) for n in (32884, 32885, 32886, 32887)])
+            if not text:
+                return
+            if scrobble_notice.repeated(info, text, results):
+                kodi_log(f'ScrobbleNotice: {info["title"]} {results} -> not repeated', 1)
+                return
+            if scrobble_notice.over_limit(results):
+                kodi_log(f'ScrobbleNotice: {info["title"]} {results} -> failure limit reached', 1)
+                return
+            kodi_log(f'ScrobbleNotice: {info["title"]} {results} -> {text}', 1)
+            scrobble_notice.show(info['title'] or 'TMDb Helper', text, f'{ADDONPATH}/icon.png')
+        except Exception as exc:
+            kodi_log(f'ScrobbleNotice: show - {type(exc).__name__}: {exc}', 1)
+
     def _stop_scrobblers(self, scrobblers):
         was_stopped = [s.stopped for s in scrobblers]
         self.scrobbler.stop(self.tmdb_type, self.tmdb_id)
@@ -1845,6 +1987,7 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
             self.scrobbler.refresh_after_stop()
 
     def update_time(self):
+        self._rate('tick', self)
         if not self.scrobbler:
             return
         try:
@@ -2175,13 +2318,16 @@ class PlayerMonitor(Player, CommonMonitorFunctions):
 
         # Update scrobbler
         self.scrobbler_stop()
-        external = self.get_external_playerstrings(self.is_own_playback())
+        own = self.is_own_playback()
+        external = self.get_external_playerstrings(own)
         self.scrobbler = PlayerScrobbler(trakt_api=self.trakt_api, total_time=self.getTotalTime(), playerstring=external.get('trakt'))
         self.mdb_scrobbler = MDbListScrobbler(mdblist_api=self.mdblist_scrobble_api, total_time=self.getTotalTime(), playerstring=external.get('mdblist'))
         self.simkl_scrobbler = SimklScrobbler(simkl_api=self.simkl_api, total_time=self.getTotalTime(), playerstring=external.get('simkl'))
         self.wetrakr_scrobbler = WeTrakrScrobbler(wetrakr_api=self.wetrakr_api, total_time=self.getTotalTime(), playerstring=external.get('wetrakr'))
         self.log_external_plan()
         self.log_scrobble_plan()
+        self._rate('started', self, own)
+        self._notice_started(own)
 
         # Clear properties and store the last cleared item
         self.previous_item = self.current_item
