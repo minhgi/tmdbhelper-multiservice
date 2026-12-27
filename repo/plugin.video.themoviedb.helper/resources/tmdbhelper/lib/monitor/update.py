@@ -111,6 +111,8 @@ class UpdateMonitor(xbmc.Monitor):
     player_monitor = None  # set by the service: takes Seren's scrobble results for the one scrobble notice
 
     def onNotification(self, sender, method, data):
+        if method == 'Player.OnStop' and self.player_monitor:  # onPlayBackEnded comes only after the next playlist item was resolved
+            self.player_monitor._rate('stopped', '"end":true' in data.replace(' ', ''))
         if method == 'Other.scrobble_result' and sender == 'plugin.video.seren':
             if self.player_monitor:
                 from json import loads as json_loads

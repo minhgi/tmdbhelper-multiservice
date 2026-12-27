@@ -13,13 +13,15 @@ def log(text):
 class RateWatch:
     def __init__(self):
         from tmdbhelper.lib.script.sync import rate_send
-        self.runner = rate_popup.RateRunner(self.ask, rate_send.is_rated, rate_send.send, log)
+        self.runner = rate_popup.RateRunner(self.ask, rate_send.rated, rate_send.send, log,
+                                            lambda: get_setting('rate_rerate'), rate_send.notice)
         self.item = None
 
     def ask(self, item, subline, during):
         heading = get_localized(32874 if item['kind'] == 'movie' else 32881)
         line = '   '.join(p for p in (item['title'], subline) if p)
-        return rate_popup.show_dialog(ADDONPATH, 'default', heading, line, during)
+        current = next(iter(item.get('rated', {}).values()), 0)
+        return rate_popup.show_dialog(ADDONPATH, 'default', heading, line, during, current, get_localized(32892))
 
     def started(self, monitor, own):
         if self.item:
@@ -44,7 +46,7 @@ class RateWatch:
             'key': key, 'kind': kind, 'tmdb_id': f'{identity["tmdb_id"]}',
             'season': int(identity['season']) if kind == 'episode' else None,
             'episode': int(identity['episode']) if kind == 'episode' else None,
-            'title': show or tag.getTitle(), 'total': total, 'position': 0, 'next': False}
+            'title': show or tag.getTitle(), 'name': tag.getTitle(), 'year': tag.getYear(), 'total': total, 'position': 0, 'next': False}
         if kind == 'episode':
             number = f'{self.item["season"]}x{self.item["episode"]:02d}'
             self.item['subline'] = f'{number}  {tag.getTitle()}' if show else number

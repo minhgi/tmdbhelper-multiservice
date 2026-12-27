@@ -1698,6 +1698,16 @@
 						<popup>false</popup>
 					</control>
 				</setting>
+				<setting id="rate_rerate" type="boolean" label="32890" help="32891">
+					<level>0</level>
+					<default>false</default>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="rate_after_watching">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="toggle"/>
+				</setting>
 				<setting id="rate_hold_until_stop" type="boolean" label="32879" help="32880">
 					<level>0</level>
 					<default>false</default>

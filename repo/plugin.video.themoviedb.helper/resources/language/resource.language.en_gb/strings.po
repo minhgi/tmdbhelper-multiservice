@@ -4354,15 +4354,15 @@ msgid "How would you rate this movie?"
 msgstr ""
 
 msgctxt "#32875"
-msgid "Rated {0}/10 on {1}"
+msgid "{0} - Rating submitted successfully"
 msgstr ""
 
 msgctxt "#32876"
-msgid "Rating {0} was not sent"
+msgid "{0} - Problem submitting rating"
 msgstr ""
 
 msgctxt "#32877"
-msgid "Shows a 1 to 10 rating popup after a movie or episode. Between videos it shows for 15 seconds; the switch below can hold it until you stop watching. Not shown when the Trakt add-on's own rating popup will ask. While on, it also covers videos played by Seren."
+msgid "Shows a 1 to 10 rating popup after a movie or episode. It opens as soon as the video ends and stays for 15 seconds, also while the next one starts; the switch below can hold it until you stop watching. Not shown when the Trakt add-on's own rating popup will ask. While on, it also covers videos played by Seren."
 msgstr ""
 
 msgctxt "#32878"
@@ -4374,7 +4374,7 @@ msgid "Hold rating questions until I stop watching"
 msgstr ""
 
 msgctxt "#32880"
-msgid "Off: when one episode finishes and the next one starts, the popup is shown over it for 15 seconds; with no answer it stays queued and is asked again later. On: nothing is shown between videos, the questions are queued and asked when you stop watching. Back or Backspace drops that video. While it is up the remote controls the popup."
+msgid "Off: the popup opens as soon as an episode ends and stays for 15 seconds while the next one loads and starts; with no answer it stays queued and is asked again later. On: nothing is shown between videos, the questions are queued and asked when you stop watching. Back or Backspace drops that video. While it is up the remote controls the popup."
 msgstr ""
 
 msgctxt "#32881"
@@ -4403,4 +4403,24 @@ msgstr ""
 
 msgctxt "#32887"
 msgid "Saved for later: {0}"
+msgstr ""
+
+msgctxt "#32888"
+msgid "{0} - Already rated"
+msgstr ""
+
+msgctxt "#32889"
+msgid "{0} - Already has the same rating"
+msgstr ""
+
+msgctxt "#32890"
+msgid "Allow re-rating of media"
+msgstr ""
+
+msgctxt "#32891"
+msgid "On: a video you have already rated is asked about again, with your current rating selected. Picking the same rating changes nothing. Off: it is not asked, only a short notice is shown."
+msgstr ""
+
+msgctxt "#32892"
+msgid "Your current rating"
 msgstr ""
