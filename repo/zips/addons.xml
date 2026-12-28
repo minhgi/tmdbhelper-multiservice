@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.223" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.224" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -29,7 +29,9 @@
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.223
+  <news>v7.5.224
+  - Changelog tidy-up. No change to how the add-on works
+v7.5.223
   - Genre message says "found in the pages checked" when later pages were not checked
 v7.5.222
   - One Back returns home after a Sort by or Genre pick; a genre list is filled from the following pages
@@ -41,12 +43,8 @@ v7.5.219
   - New: the Asian genres also on Asian Movies
 v7.5.218
   - New: Genre on the Asian drama lists and their home rows
-v7.5.217
-  - Removed the Adult entry from the Genre list
 v7.5.216
   - The Genre and Sort by context menu switches are now in Settings, Other, below TMDb user options
-v7.5.215
-  - Genre: Adult, last in the movie and TV list, only while OpenInfo's "Include adult?" is on
 v7.5.214
   - Genre on the anime lists, 62 choices (same switch as movie and TV Genre)
 v7.5.213

@@ -1,3 +1,6 @@
+v7.5.224
+- Changelog tidy-up. No change to how the add-on works
+
 v7.5.223
 - Changed: when a "Genre" pick finds nothing and the list has pages that were not checked, the message now says "No <genre> titles found in the pages checked". A list checked in full still says "No <genre> titles in this list"
 
@@ -17,14 +20,8 @@ v7.5.219
 v7.5.218
 - New: Genre on the Asian drama lists and their home rows: Romance, Romantic Comedy, Costume & Historical, Wuxia & Martial Arts, Fantasy, Crime, Mystery, Thriller & Suspense, Action, Comedy, Family, Youth & School, Medical & Law. Same "Show Genre in the context menu" switch (off by default). Trending and Most Watched rows show the matching titles of each page, so a rare genre can show only a few
 
-v7.5.217
-- Removed: the "Adult" entry at the end of the movie and TV show Genre list (added in 7.5.215)
-
 v7.5.216
 - Changed: "Show Genre in the context menu" and "Show Sort by in the context menu" moved from Settings, Widgets to Settings, Other, below "TMDb user options". Your choices are kept
-
-v7.5.215
-- New: Adult, last in the movie and TV Genre list, only while OpenInfo's "Include adult?" setting is on. It shows TMDb's adult titles (no animation) instead of the list; All genres brings the list back
 
 v7.5.214
 - New: Genre on the anime lists (Airing seasons, Trending, Popular, Top 100, Genres & Tags) and their home rows, above Sort by. 62 choices from AniList, MyAnimeList, MDBList and Simkl groups; AniList does the filtering. Same switch as movie and TV Genre (off by default)

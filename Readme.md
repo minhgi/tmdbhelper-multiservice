@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.223 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.224 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -166,7 +166,7 @@ Note for writing your own player files: `tmdb_type` is the correct key for the m
 
 ## Changelog
 
-Main changes only, newest first. Every version is listed in [`changelog.txt`](repo/plugin.video.themoviedb.helper/changelog.txt), which Kodi also shows under **Tools → Changelog**.
+Main changes only, newest first. Notes by version are in [`changelog.txt`](repo/plugin.video.themoviedb.helper/changelog.txt), which Kodi also shows under **Tools → Changelog**.
 
 | Versions | Main changes |
 |----------|--------------|
