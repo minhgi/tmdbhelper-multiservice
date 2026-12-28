@@ -102,6 +102,14 @@ class Script(object):
             lambda **kwargs: importmodule('tmdbhelper.lib.script.method.trakt', 'rename_list')(**kwargs),
         'sync_trakt':
             lambda **kwargs: importmodule('tmdbhelper.lib.script.method.trakt', 'sync_trakt')(**kwargs),
+        'genre_current_list':
+            lambda **kwargs: importmodule('tmdbhelper.lib.items.listgenre', 'genre_current_list')(**kwargs),
+        'genre_widget_row':
+            lambda **kwargs: importmodule('tmdbhelper.lib.items.listgenre', 'genre_widget_row')(**kwargs),
+        'sort_current_list':
+            lambda **kwargs: importmodule('tmdbhelper.lib.items.listsort', 'sort_current_list')(**kwargs),
+        'sort_widget_row':
+            lambda **kwargs: importmodule('tmdbhelper.lib.items.listsort', 'sort_widget_row')(**kwargs),
         'sort_list':
             lambda **kwargs: importmodule('tmdbhelper.lib.script.method.trakt', 'sort_list')(**kwargs),
         'refresh_trakt_sync':

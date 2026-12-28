@@ -9,7 +9,8 @@ from tmdbhelper.lib.addon.plugin import get_setting, fresh_settings
 CONTEXT_MENU_SWITCHES = (
     'contextmenu_select_player', 'contextmenu_choose_default_player', 'contextmenu_related_lists', 'contextmenu_sync_trakt',
     'contextmenu_sync_mdblist', 'contextmenu_sync_simkl', 'contextmenu_sync_wetrakr', 'contextmenu_sync_tmdb',
-    'contextmenu_manage_artwork', 'contextmenu_refresh_details', 'contextmenu_add_to_library', 'contextmenu_make_node')
+    'contextmenu_manage_artwork', 'contextmenu_refresh_details', 'contextmenu_add_to_library', 'contextmenu_make_node',
+    'contextmenu_show_genre', 'contextmenu_show_sort_by')
 
 
 def menu_switch(setting, switches=None):
@@ -107,6 +108,23 @@ CONTEXT_MENU_ITEMS = {
     }
 
 }
+
+
+def add_sort_menu(li, command, genre_command=''):
+    """ 'Genre' and 'Sort by', in that order, just below the watch service entries (Trakt Options and so on), or at the end
+    when none is shown. Each has its own switch """
+    from tmdbhelper.lib.items.listsort import MEDIATYPES, STRING_MENU
+    mediatype = li.infolabels.get('mediatype')
+    if mediatype not in MEDIATYPES:
+        return
+    entries = []
+    if genre_command and mediatype in ('movie', 'tvshow') and menu_switch('contextmenu_show_genre', li.menu_switches):
+        entries.append(('$LOCALIZE[515]', genre_command))
+    if command and menu_switch('contextmenu_show_sort_by', li.menu_switches):
+        entries.append((f'$ADDON[plugin.video.themoviedb.helper {STRING_MENU}]', command))
+    after = [n for n, (_, i) in enumerate(li.context_menu) if ',sync_' in i]
+    x = after[-1] + 1 if after else len(li.context_menu)
+    li.context_menu[x:x] = entries
 
 
 class ContextMenu():

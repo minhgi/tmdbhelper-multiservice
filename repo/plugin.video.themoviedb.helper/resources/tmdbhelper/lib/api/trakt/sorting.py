@@ -1,7 +1,12 @@
 from tmdbhelper.lib.addon.plugin import get_localized
 
 
-def get_sort_methods(info=None):
+def get_sort_methods(info=None, tmdb_type=None):
+    """The entries of "Browse sorted list". For a list that also has "Sort by" (items/listsort) only the sorts that work there."""
+    from tmdbhelper.lib.items.listsort import OPTIONS, SUPPORT, get_options
+    works = None
+    if info in SUPPORT:
+        works = {(OPTIONS[k][1], OPTIONS[k][2]) for k in get_options({'info': info, 'tmdb_type': tmdb_type})}
     items = [
         {
             'name': f'{get_localized(32287)}: {get_localized(32451)} {get_localized(32286)}',
@@ -84,4 +89,5 @@ def get_sort_methods(info=None):
         if (
             ('allowlist' not in i or info in i['allowlist'])
             and ('blocklist' not in i or info not in i['blocklist'])
+            and (works is None or (i['params']['sort_by'], i['params'].get('sort_how')) in works)
         )]

@@ -78,7 +78,11 @@ class ItemListSyncDataMethods:
             return data
         if not self.additional_keys:
             return data
-        return sorted(data, key=lambda x: x[0][self.sort_key] if x[0][self.sort_key] is not None else self.nonetype, reverse=self.reverse)
+        def _value(x):
+            value = x[0][self.sort_key] if x[0][self.sort_key] is not None else self.nonetype
+            return value.casefold() if self.sort_key == 'title' else value  # capitals do not decide title order
+
+        return sorted(data, key=_value, reverse=self.reverse)
 
     def make_detailed_item(self, i, item_type='show'):
         if not i['id']:
@@ -128,6 +132,7 @@ class ItemListSyncData(ItemListSyncDataProperties, ItemListSyncDataMethods):
         'title': ('title', True, '', ),
         'watched': ('last_watched_at', True, '', ),
         'votes': ('trakt_votes', True, 0, ),
+        'percentage': ('trakt_rating', True, 0, ),
         'plays': ('plays', True, 0, ),
         'runtime': ('runtime', True, 0, ),
         'collected': ('collection_last_collected_at', True, '', ),

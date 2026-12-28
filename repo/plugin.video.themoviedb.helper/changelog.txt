@@ -1,3 +1,68 @@
+v7.5.223
+- Changed: when a "Genre" pick finds nothing and the list has pages that were not checked, the message now says "No <genre> titles found in the pages checked". A list checked in full still says "No <genre> titles in this list"
+
+v7.5.222
+- Fixed: after a "Sort by" or "Genre" pick on a list opened straight from the home screen, one Back returns there (it took two). A list opened from the Bingie information window behaves as before
+- Changed: an opened list filtered by "Genre" that comes up short is filled from the pages after it, and "Next page" goes on from where that stopped. It stops after 10 more pages or about 6 seconds, so a rare genre can still leave only a few titles. Home rows are filtered as before
+
+v7.5.221
+- New: "Sort by" and "Genre" on every list of movies and TV shows, opened lists as well as home rows: Popular, Trending, Similar, Recommendations, Collection, cast and crew lists, searches, Discover, the anime and Asian lists, the Anime and Asian In Progress lists and the rest. Your own lists (watchlist, history, collection, user lists) are sorted and filtered as a whole; on the other lists it is the titles of each page, so a genre can leave only a few. Episode and season lists, the search-as-you-type rows and most rows inside the information dialog have neither
+
+v7.5.220
+- Changed: "Sort by" and "Genre" are on the home screen only with the Bingie Mod and Bingie skins. On other skins they are in opened lists only; picks saved for home rows are kept but not applied there
+
+v7.5.219
+- New: the same Genre choices on the Asian Movies lists and their home rows. Its Most Watched rows now offer them instead of the general movie genres. No other list offers them
+
+v7.5.218
+- New: Genre on the Asian drama lists and their home rows: Romance, Romantic Comedy, Costume & Historical, Wuxia & Martial Arts, Fantasy, Crime, Mystery, Thriller & Suspense, Action, Comedy, Family, Youth & School, Medical & Law. Same "Show Genre in the context menu" switch (off by default). Trending and Most Watched rows show the matching titles of each page, so a rare genre can show only a few
+
+v7.5.217
+- Removed: the "Adult" entry at the end of the movie and TV show Genre list (added in 7.5.215)
+
+v7.5.216
+- Changed: "Show Genre in the context menu" and "Show Sort by in the context menu" moved from Settings, Widgets to Settings, Other, below "TMDb user options". Your choices are kept
+
+v7.5.215
+- New: Adult, last in the movie and TV Genre list, only while OpenInfo's "Include adult?" setting is on. It shows TMDb's adult titles (no animation) instead of the list; All genres brings the list back
+
+v7.5.214
+- New: Genre on the anime lists (Airing seasons, Trending, Popular, Top 100, Genres & Tags) and their home rows, above Sort by. 62 choices from AniList, MyAnimeList, MDBList and Simkl groups; AniList does the filtering. Same switch as movie and TV Genre (off by default)
+
+v7.5.213
+- Changed: Simkl lists keep what Simkl sent for up to 10 minutes, so going to the next page does not ask Simkl for the whole list again (Simkl has a daily limit). A change made in this add-on shows at once; one made on simkl.com or another device can take 10 minutes to show on later pages
+
+v7.5.212
+- Fixed: Simkl lists sorted by title (Sort by, or Widgets "List sort order") follow the titles shown on screen, not Simkl's own titles; the first title sort of a long list takes about 15 seconds longer for 400 titles while they are read, once every 30 days
+
+v7.5.211
+- Added: "Genre" above "Sort by" in the menu of movies and TV shows in lists and widget rows (not on anime or Asian drama lists)
+- Added: Widgets settings to show "Genre" and "Sort by" in that menu; both are off until you turn them on
+
+v7.5.210
+- Fixed: title sort on Trakt lists no longer puts all-capital titles first
+
+v7.5.209
+- Fixed: a sorted Trending-type row keeps its sort on page 2 and later
+
+v7.5.208
+- Added: "Sort by" on Trending, Popular, Because you watched, anime and Asian widget rows: rearranges the titles the row shows
+
+v7.5.207
+- Added: "Sort by" on widget rows that show your own lists; the row keeps its sort until you pick Default order
+
+v7.5.206
+- "Sort by": added Rating on Trakt lists and Date added on the MDBList watchlist and collection; Year, reversed rank and fewest plays left out; most used first
+
+v7.5.205
+- Fixed: sorting a Trakt user list by Recently watched or Plays, or showing only what is in progress, no longer fails
+
+v7.5.204
+- Fixed: "Browse sorted list" on Trakt lists no longer offers sorts that do nothing or fail
+
+v7.5.203
+- Added: "Sort by" in the menu of titles inside your Trakt, MDBList, Simkl and WeTrakr lists; Widgets, "Remember sort choice" (off)
+
 v7.5.202
 - Changed: the rating popup opens as soon as a video ends
 - Added: "Allow re-rating of media" (off)

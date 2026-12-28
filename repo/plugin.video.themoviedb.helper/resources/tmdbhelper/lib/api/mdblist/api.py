@@ -529,7 +529,8 @@ class MDbList(RequestAPI):
 
     def get_custom_list(self, list_id, page=1, limit: int = None):
         path = f'lists/{list_id}/items'
-        response = self.get_request_sc(path, cache_refresh=True if page == 1 else False)
+        from tmdbhelper.lib.items.listgenre import request_params
+        response = self.get_request_sc(path, cache_refresh=True if page == 1 else False, **request_params())
         response = self.get_paginated(response, page=page, limit=limit)
         return response
 

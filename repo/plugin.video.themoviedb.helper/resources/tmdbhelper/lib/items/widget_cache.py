@@ -90,6 +90,8 @@ def _get_settings_salt(row=False):
         from tmdbhelper.lib.items.context import menu_switches_off
         off = menu_switches_off()
         sort += f'|cmoff={off}' if off else ''  # a saved row holds its context menu
+        from tmdbhelper.lib.items.listsort import skin_has_menus
+        sort += '' if skin_has_menus() else '|nomenu'  # no Sort by / Genre there: a row saved on Bingie is not replayed
     except Exception:
         pass
     if not row:
@@ -254,6 +256,21 @@ def forget(key):
             kodi_log(f'WidgetCache: index update failed: {exc}', 1)
 
 
+def forget_row_sorts(same_row):
+    """Sort by on a widget row: the row's other sorts leave the usage index, or each one tried would be rebuilt for a day.
+    The files stay; the row's next load records itself again."""
+    from json import dumps as json_dumps
+    index = read_index()
+    if not index:
+        return
+    keep = {k: v for k, v in index.items() if not same_row(v.get('ps') or '')}
+    if len(keep) != len(index):
+        try:
+            _write_atomic(_index_path(), json_dumps(keep))
+        except Exception as exc:
+            kodi_log(f'WidgetCache: index update failed: {exc}', 1)
+
+
 def note_used(paramstring, row=False):
     """Remember that this widget (or skin row) was opened (the service only rebuilds those used in the last 24 h)."""
     if not prewarm_enabled():
@@ -326,7 +343,7 @@ def needs_warm(key, entry):
 # ---- Home rows (7.5.177): a widget or skin row is a list file (`<key>.lst`) that says when it was built, which titles it holds and whether it is
 # personal. A change of the user is noted on disk (`rowfloor_*.dat`, the file time is the moment), so it also holds after a restart: a change of
 # one title ends only the rows holding it and the personal rows; an unknown change ends all; a background sync ('soft') leaves rows stale.
-ROW_FORMAT = 1
+ROW_FORMAT = 4
 PERSONAL_ROW_START_MAX_AGE = 48 * 3600  # 7.5.185, same for a personal row without Hide watched
 PUBLIC_ROW_START_MAX_AGE = 3 * 24 * 3600  # after a restart a public row this young is shown at once and built again in the background
 ROW_FLOOR_SLACK = 0.05  # clock granularity only: the skin asks again within a second of a change
@@ -525,7 +542,7 @@ def _cached_listitems(data, trim=None, path_infolabel=False):
     return kodi_items
 
 
-def load_cache(paramstring, handle, row=False):
+def load_cache(paramstring, handle, row=False, order='', genre=''):
     """Load cached widget items and add them to the Kodi directory listing.
     Returns True if cache was served, False if cache miss."""
     from xbmcplugin import addDirectoryItems, setPluginCategory, setContent, endOfDirectory
@@ -536,6 +553,12 @@ def load_cache(paramstring, handle, row=False):
         return False
     try:
         _unpack_items(data)
+        if genre:  # Genre on a Trending-type row: the saved titles of that genre
+            from tmdbhelper.lib.items.listgenre import filter_shown
+            data['items'] = filter_shown(data['items'], genre, first_page='page=' not in paramstring)
+        if order:  # Sort by on a Trending-type row: the saved titles, rearranged
+            from tmdbhelper.lib.items.listsort import sort_shown
+            data['items'] = sort_shown(data['items'], order)
         kodi_items = _cached_listitems(data)
     except Exception as exc:
         kodi_log(f'WidgetCache: saved row not usable: {exc}', 1)
@@ -665,7 +688,7 @@ def is_random_list(paramstring):
     parts = dict(i.split('=', 1) for i in (paramstring or '').split('&') if '=' in i)
     if parts.get('info', '').startswith('random'):
         return True
-    return 'random' in (parts.get('sort_by'), parts.get('sort_how'), parts.get('page'))
+    return 'random' in (parts.get('sort_by'), parts.get('sort_how'), parts.get('page'), parts.get('list_sort'))
 
 
 def cacheable_info(info):
@@ -768,8 +791,9 @@ def is_skin_row(paramstring, info):
 
 def seed_entries():
     """[(paramstring, row)] of every list the skin could show, for the service to pre-build."""
+    from tmdbhelper.lib.items.listsort import row_paramstring
     data = read_skin_rows() or {}
-    return [(i, False) for i in data.get('widgets', [])] + [(i, True) for i in data.get('rows', [])]
+    return [(row_paramstring(i), False) for i in data.get('widgets', [])] + [(row_paramstring(i), True) for i in data.get('rows', [])]
 
 
 def seed_needs_warm(paramstring, row):

@@ -559,7 +559,7 @@ class ListSortBy(ContainerDirectory):
             return item
 
         kwargs['info'] = kwargs.pop('parent_info', None)
-        items = get_sort_methods(kwargs['info'])
+        items = get_sort_methods(kwargs['info'], kwargs.get('tmdb_type'))
         items = [_listsortby_item(i, **kwargs) for i in items]
         self.library = 'video'
         return items

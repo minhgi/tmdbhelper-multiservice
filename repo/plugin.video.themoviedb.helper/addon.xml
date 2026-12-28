@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.202"
+version="7.5.223"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,49 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.202
+  <news>v7.5.223
+  - Genre message says "found in the pages checked" when later pages were not checked
+v7.5.222
+  - One Back returns home after a Sort by or Genre pick; a genre list is filled from the following pages
+v7.5.221
+  - New: Sort by and Genre on every list of movies and TV shows, opened lists as well as home rows, anime and Asian included
+v7.5.220
+  - Changed: on skins other than Bingie Mod and Bingie, Sort by and Genre are in opened lists only, not on the home screen
+v7.5.219
+  - New: the Asian genres also on Asian Movies
+v7.5.218
+  - New: Genre on the Asian drama lists and their home rows
+v7.5.217
+  - Removed the Adult entry from the Genre list
+v7.5.216
+  - The Genre and Sort by context menu switches are now in Settings, Other, below TMDb user options
+v7.5.215
+  - Genre: Adult, last in the movie and TV list, only while OpenInfo's "Include adult?" is on
+v7.5.214
+  - Genre on the anime lists, 62 choices (same switch as movie and TV Genre)
+v7.5.213
+  - Simkl lists: going to the next page no longer asks Simkl for the whole list again
+v7.5.212
+  - Fix: Simkl lists sorted by title now follow the titles shown on screen
+v7.5.211
+  - New: "Genre" above "Sort by" on movie and TV show lists and widget rows; off until turned on in Widgets settings
+v7.5.210
+  - Title sort on Trakt lists ignores capitals
+v7.5.209
+  - A sorted Trending-type row keeps its sort on page 2 and later
+v7.5.208
+  - "Sort by" on Trending, Popular, Because you watched, anime and Asian widget rows
+v7.5.207
+  - "Sort by" also in the menu of titles in widget rows of your own lists
+v7.5.206
+  - "Sort by": Rating on Trakt lists, Date added on MDBList watchlist and collection, shorter menu
+v7.5.205
+  - Fixed: Recently watched, Plays and In progress on Trakt user lists no longer fail
+v7.5.204
+  - Fixed: "Browse sorted list" no longer offers sorts that do nothing or fail
+v7.5.203
+  - New: "Sort by" in the menu of titles inside your Trakt, MDBList, Simkl and WeTrakr lists
+v7.5.202
   - The rating popup opens as soon as a video ends; optional re-rating (off by default); Trakt add-on style rating notices
 v7.5.198
   - New: optional notification on scrobble, as the Trakt add-on has (off by default)

@@ -73,7 +73,7 @@ def get_sorted_list(
         genres=None, years=None, query=None, languages=None, countries=None, runtimes=None, studio_ids=None
 ):
     response = self.get_response(
-        path, extended=extended, limit=4095, cache_only=cache_only,
+        path, extended='full' if extended == 'inprogress' else extended, limit=4095, cache_only=cache_only,  # the in-progress view is sorted too
         genres=genres, years=years, query=query, languages=languages, countries=countries, runtimes=runtimes, studio_ids=studio_ids
     )
 
@@ -219,6 +219,9 @@ def get_custom_list(
     # Refresh cache on first page for user list because it might've changed
     from jurialmunkey.parser import try_int
     cache_refresh = list_cache_refresh(path, page, always_refresh, cache_only, api=self)
+    by_watched = extended in ('sync', 'inprogress')  # the saved copy holds the watched data it was sorted with
+    if by_watched and not cache_only and try_int(page, fallback=1) == 1:
+        cache_refresh = True
 
     sorted_items = self.get_sorted_list(
         path, sort_by, sort_how, extended,
@@ -227,8 +230,13 @@ def get_custom_list(
     ) or {}
 
     from tmdbhelper.lib.items.pages import PaginatedItems
-    paginated_items = PaginatedItems(
-        items=sorted_items.get('items', []), page=page, limit=limit)
+    items = sorted_items.get('items', [])
+    if by_watched:  # watched titles sort first: with Hide watched on they must go before the list is cut into pages
+        items = drop_watched(self, items)
+    from tmdbhelper.lib.items.listgenre import filter_rows
+    items = filter_rows(items)  # the genre picked for this list, before it is cut into pages
+
+    paginated_items = PaginatedItems(items=items, page=page, limit=limit)
 
     return {
         'items': paginated_items.items,
@@ -374,22 +382,52 @@ def get_list_of_lists(self, path, page: int = 1, limit: int = 250, authorize=Fal
     return items + get_next_page(response.headers)
 
 
+def drop_watched(self, items):
+    """ With Hide watched on: leave out watched movies and shows with every aired episode watched (built list items) """
+    from tmdbhelper.lib.addon.plugin import get_setting
+    syncdata = self.trakt_syncdata
+    if not syncdata or not get_setting('widgets_hidewatched'):
+        return items
+    done = set()
+    for item_type, mediatype in (('movie', 'movie'), ('show', 'tvshow')):
+        sd = syncdata.get_all_watched_getter(item_type)
+        sd.additional_keys = ('plays', 'aired_episodes', 'watched_episodes', )
+        for i in sd.items or []:
+            if item_type == 'show' and not (i['aired_episodes'] and (i['watched_episodes'] or 0) >= i['aired_episodes']):
+                continue
+            done.add((mediatype, str(i['tmdb_id'])))
+    return [
+        i for i in items
+        if ((i.get('infolabels') or {}).get('mediatype'), str((i.get('unique_ids') or {}).get('tmdb'))) not in done]
+
+
 def merge_sync_sort(self, items):
-    """ Get sync dict sorted by slugs then merge slug into list """
-    sync = {}
-    sync.update(self.get_sync('watched', 'show', 'slug', extended='full'))
-    sync.update(self.get_sync('watched', 'movie', 'slug'))
-    return [dict(i, **sync.get(i.get(i.get('type'), {}).get('ids', {}).get('slug'), {})) for i in items]
+    """ Add plays and last_watched_at from the local watched sync to each movie / show of a list, for sorting """
+    syncdata = self.trakt_syncdata
+    if not syncdata:
+        return items
+    watched = {}
+    for item_type in ('movie', 'show'):
+        sd = syncdata.get_all_watched_getter(item_type)
+        sd.additional_keys = ('plays', )
+        for i in sd.items or []:
+            watched[(item_type, str(i['tmdb_id']))] = {'plays': i['plays'], 'last_watched_at': i['last_watched_at']}
+
+    def _merge(i):
+        item_type = i.get('type')
+        tmdb_id = ((i.get(item_type) or {}).get('ids') or {}).get('tmdb')
+        return dict(i, **watched.get((item_type, str(tmdb_id)), {}))
+
+    return [_merge(i) for i in items]
 
 
 def filter_inprogress(self, items):
     """ Filter list so that it only returns inprogress shows """
-    inprogress = self.get_inprogress_shows() or []
-    inprogress = [i['show']['ids']['slug'] for i in inprogress if i.get('show', {}).get('ids', {}).get('slug')]
-    if not inprogress:
-        return
-    items = [i for i in items if i.get('show', {}).get('ids', {}).get('slug') in inprogress]
-    return items
+    syncdata = self.trakt_syncdata
+    if not syncdata:
+        return []
+    inprogress = {str(i['tmdb_id']) for i in syncdata.get_all_unhidden_shows_inprogress_getter().items or []}
+    return [i for i in items if str(((i.get('show') or {}).get('ids') or {}).get('tmdb')) in inprogress]
 
 
 @use_simple_cache(cache_days=CACHE_SHORT)

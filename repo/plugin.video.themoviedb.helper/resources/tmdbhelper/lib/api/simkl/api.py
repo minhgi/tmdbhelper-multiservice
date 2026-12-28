@@ -5,6 +5,13 @@ from tmdbhelper.lib.api.request import RequestAPI
 from tmdbhelper.lib.api.api_keys.simkl import V2_CLIENT_ID, USER_TOKEN, REFRESH_TOKEN, TOKEN_EXPIRES, AUTH_VERSION
 from tmdbhelper.lib.addon.plugin import ADDONPATH
 from tmdbhelper.lib.addon.logger import kodi_log
+from tmdbhelper.lib.addon import simkl_pages
+
+def saved_pages_folder():
+    """Where the list answers kept for later pages are (addon/simkl_pages.py)."""
+    import xbmcvfs
+    return xbmcvfs.translatePath('special://profile/addon_data/plugin.video.themoviedb.helper/simkl_pages')
+
 
 BASE_URL = 'https://api.simkl.com'
 APP_NAME = 'tmdbhelper'
@@ -195,7 +202,18 @@ class SimklAPI(RequestAPI):
         return {**(headers or {}), 'Authorization': f'Bearer {token}', 'simkl-api-key': self.client_id}
 
     def get_simple_api_request(self, request=None, postdata=None, headers=None, method=None):
-        """ Every request to Simkl passes here. A V2 request that answers 401 is repaired once: invalid_client / user_token_required are
+        """ Every request to Simkl passes here. A change (postdata or a method) throws away the list answers kept for later pages,
+        unless Simkl refused it for too many requests: then nothing changed. """
+        response = None
+        try:
+            response = self._send(request=request, postdata=postdata, headers=headers, method=method)
+            return response
+        finally:
+            if (postdata or method) and getattr(response, 'status_code', None) != 429:
+                simkl_pages.note_change(saved_pages_folder())
+
+    def _send(self, request=None, postdata=None, headers=None, method=None):
+        """ One request, repaired once on a 401. A V2 request that answers 401 is repaired once: invalid_client / user_token_required are
         configuration problems (never touched), anything else means the access token was replaced or has run out, so it is renewed (or the
         renewed one another process stored is used) and the request is sent again. The login is never cleared by a 401 itself. """
         headers = self._with_token(request, headers)
@@ -286,6 +304,7 @@ class SimklAPI(RequestAPI):
                 self._oauth_post('/oauth2/revoke', {'client_id': V2_CLIENT_ID, 'token': token})
         self.user_token.value = ''
         self._clear_v2_login()
+        simkl_pages.note_change(saved_pages_folder())
         self.simkl_syncdata.clear_all()  # Nothing of this account may survive into the next login
         kodi_log('Simkl logged out', 1)
         from tmdbhelper.lib.script.method.kodi_utils import container_refresh
@@ -306,7 +325,8 @@ class SimklAPI(RequestAPI):
         if isinstance(response, dict):
             response = {k: v for k, v in response.items() if isinstance(v, list)}
         return ItemListPagination(response or {}, page=page, limit=limit,
-                                  permitted_types=permitted_types, trakt_style=trakt_style, global_sort=not trakt_style)
+                                  permitted_types=permitted_types, trakt_style=trakt_style, global_sort=not trakt_style,
+                                  shown_titles=True)  # Simkl's titles are not always the ones shown
 
     def get_account_info(self):
         if not self.user_token.value:

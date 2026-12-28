@@ -220,6 +220,11 @@ def _get_user_endpoint(mdblist_api, *path_parts, **params):
         return None
 
 
+def _genre_params():
+    from tmdbhelper.lib.items.listgenre import request_params
+    return request_params()
+
+
 def _normalize_collection(response):
     """GET /sync/collection or /sync/dropped → {"movies": [...], "shows": [...]}
     Movies: {"movie": {"title": "...", "year": N, "ids": {"tmdb": N}}, "collected_at": "..."}
@@ -232,7 +237,8 @@ def _normalize_collection(response):
         {'id': (i.get('movie') or {}).get('ids', {}).get('tmdb'),
          'mediatype': 'movie',
          'title': (i.get('movie') or {}).get('title'),
-         'release_year': (i.get('movie') or {}).get('year')}
+         'release_year': (i.get('movie') or {}).get('year'),
+         'added_at': i.get('collected_at')}
         for i in (response.get('movies') or [])
         if (i.get('movie') or {}).get('ids', {}).get('tmdb')
     ]
@@ -243,7 +249,8 @@ def _normalize_collection(response):
         {'id': (i.get('show') or {}).get('ids', {}).get('tmdb'),
          'mediatype': 'show',
          'title': (i.get('show') or {}).get('title'),
-         'release_year': (i.get('show') or {}).get('year')}
+         'release_year': (i.get('show') or {}).get('year'),
+         'added_at': i.get('collected_at')}
         for i in (response.get('shows') or [])
         if (i.get('show') or {}).get('ids', {}).get('tmdb')
     ]
@@ -260,7 +267,7 @@ class ListWatchlist(ContainerDirectory):
     """
 
     def get_items(self, tmdb_type=None, page=None, **kwargs):
-        raw = _get_user_endpoint(self.mdblist_api, 'watchlist', 'items')
+        raw = _get_user_endpoint(self.mdblist_api, 'watchlist', 'items', **_genre_params())
         if not raw:
             return
         # Flat list → filter by mediatype if requested, then wrap for paginator
@@ -278,6 +285,9 @@ class ListWatchlist(ContainerDirectory):
                 raw = {k: ([i for i in v if i.get('mediatype') in wanted] if k == 'items' else v) for k, v in raw.items() if k in keep + ('items',)}
         else:
             return
+        for rows in raw.values():  # the date the "Date added" sorts read
+            for i in rows if isinstance(rows, list) else ():
+                i['added_at'] = i.get('watchlist_at') or i.get('listed_at')
         response = self.mdblist_api.get_paginated(raw, page=page or 1)
         self.tmdb_cache_only = False
         self.set_mixed_content(response.paginated_items_dict)

@@ -510,6 +510,8 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **Restore Dropped Shows for Simkl (7.5.189).** The Simkl Dropped Shows list has a Restore Dropped Shows row at the top, like the other services, when "Show Restore and Drop rows at the top of lists" is on (Settings -> Navigation, off by default). A show you pick that has watch history or a rating moves to Watching. A show with neither is removed from your Simkl lists, so check what you pick.
 - **Rating popup after watching (7.5.196–7.5.202).** Settings → Accounts → Ask for a rating after watching (off by default). After a movie or episode watched at least 80% (you can set 50–100), a popup with 10 hearts asks for a 1 to 10 rating and sends it to your watch services. It opens as soon as the video ends and stays for 15 seconds, also while the next one loads and starts; with no answer it stays queued and is asked again later. Turn on Hold rating questions until I stop watching to be asked only after you stop. Back or Backspace drops that video. It also covers videos played by Seren, and stays silent when the Trakt add-on's own rating popup will ask. Allow re-rating of media (off by default) asks again about a video you already rated, with your current rating selected; picking the same rating changes nothing, and with it off you only get an Already rated notice.
 - **Scrobble notification (7.5.198–7.5.200).** Settings → Accounts → Show a notification on scrobble (off by default). A short notice when a video starts, pauses, resumes and stops. With one watch service it is named; with several, only a service that failed is named. It covers videos played by Seren too. After 3 failure notices, no more are shown until Kodi restarts. 7.5.199 also stops a Seren play from being sent to Simkl by both add-ons.
+- **Sort by and Genre on movie and TV lists (7.5.203–7.5.223).** Two context menu entries, both off until you turn them on in Settings → Other → Context menu (Show Genre in the context menu, Show Sort by in the context menu). They work in opened lists, and with the Titan Bingie Mod and Bingie skins on home screen rows too. Genre sits above Sort by; anime lists have their own 62 choices and the Asian lists their own set. Your own lists (watchlist, history, collection, user lists) are sorted and filtered as a whole; on most other lists it is the titles of each page. When a genre leaves an opened list short, it is filled from the pages after it (up to 10 more pages or about 6 seconds), so a rare genre can still show only a few titles, or a message such as "No News titles found in the pages checked". A pick lasts until you leave the list unless Settings → Widgets → Remember sort and genre choice is on; widget rows always keep it. Choose All genres or Default order to clear a pick. Episode and season lists, search-as-you-type rows and most rows in the information dialog have neither entry.
+- **Simkl list pages (7.5.213).** Going to the next page of a Simkl list reuses what Simkl sent for up to 10 minutes instead of asking again, because Simkl has a daily request limit. A change made on simkl.com or another device can take that long to show on later pages.
 
 ## 3. First-Time Setup
 
@@ -783,6 +785,8 @@ Right-click (or long-press) an item to see these TMDb Helper entries. Each can b
 | **Simkl options** | Mark watched / unwatched, unwatched seasons (shows, 7.0.77), plan to watch, hold, drop, set as watching, rating |
 | **TMDb user options** | Your TMDb favourites, watchlist, rating and lists |
 | **WeTrakr options** | Set as watched / unwatched, reset resume position, add or change rating (needs *Enable WeTrakr* and a sign-in) |
+| **Genre** | Movies and TV shows: show one genre of the list (off until turned on, section 2) |
+| **Sort by** | Reorder the list (off until turned on, section 2) |
 | **Manage artwork** | Choose artwork for the item from TMDb, fanart.tv (listed only while a fanart.tv option is on, 7.0.83) and TheTVDB, sorted by source or language, with an option to show every language (7.0.81) |
 | **Refresh details** | Reload the item's details |
 | **Add to library** | Save the item to your Kodi library (section 13) |
@@ -1057,6 +1061,7 @@ Settings are visible at the **Standard** level. Defaults below are the shipped d
 |---|---|---|
 | Next page item | off | Next Page row on long widget lists |
 | List sort order | service order | Sorts Trakt, MDBList, Simkl and WeTrakr lists by release date, date added or title; service order leaves them as the service gives them (7.0.17) |
+| Remember sort and genre choice | off | Each list opens with what you last picked for it with Sort by or Genre (section 2) |
 | Hide watched items | off | Hide watched titles in widgets |
 | Rebuild widgets in the background | on | Background rebuild of widgets used in the last 24 hours |
 | Cache the rows and banners of the skin | on | Hub rows and banners of the active skin are cached on disk and refreshed in the background (7.0.4) |
@@ -1106,7 +1111,7 @@ Default player for movies / episodes (none) · Play automatically using availabl
 |---|---|
 | **Details** | Configure provider data allowlist · Container content fallback for service listitems without mediatypes (off) · Readahead caching of service listitems (off) · Refresh cached Kodi Library details |
 | **Page multipliers** (higher is slower) | Library windows (2) · TMDb basic lists (1) · Trakt basic lists (1) · Trakt sync lists (1). Trakt basic lists also sets the page size (20 times the number) of MDBList and Simkl lists, Next Up included |
-| **Context menu** | Show or hide each entry from section 9 (all on) |
+| **Context menu** | Show or hide each entry from section 9 (all on, except Show Genre and Show Sort by) |
 | **Artwork** | Genre icons folder (TMDb) · Genre icon folder (Trakt) · Provider icons folder (TMDb) |
 | **Notifications** | Authorisation and sync notifications on startup (on; the sign-in notice at Kodi start) · Trakt / MDBList / Simkl sync progress notifications (on; WeTrakr syncs use it too) · Connection error notifications (on) · Save changes while a service is paused (off; see Daily Request Limits and Saved Changes) |
 | **Anime** | Anime episode enrichment (on) — overlays anime-specific episode titles, plots and thumbnails from AniZip (any anime in the Fribb list) or, for other shows, from Seren's anime cache |

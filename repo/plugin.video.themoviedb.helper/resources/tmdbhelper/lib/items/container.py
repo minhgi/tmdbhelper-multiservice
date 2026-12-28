@@ -46,6 +46,11 @@ from tmdbhelper.lib.items.kodi import KodiDb
 """
 
 
+TOP_UP_PAGES = 10  # a genre page that comes up short: at most this many following pages,
+TOP_UP_TITLES = 400  # this many titles looked at,
+TOP_UP_SECONDS = 6  # and no further page started after this long
+
+
 EPLIST_PREWARM_WAIT = 0.8  # seconds without another episode list request before a neighbouring season is built
 
 
@@ -59,6 +64,59 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         self.handle = handle  # plugin:// handle
         self.paramstring = paramstring  # plugin://plugin.video.themoviedb.helper?paramstring
         self.params = kwargs  # paramstring dictionary
+        from tmdbhelper.lib.items.listsort import apply as apply_list_sort, get_options, row_id, row_choice, shown_media, shown_remembered
+        self.row_build = None  # True: built by the service for the skin-row cache (always a single page)
+        self.plain_row = None  # (address, params) of a row built in a picked sort
+        self.row_id = ''  # set for a list that can be sorted: what a widget row's Sort by is kept under
+        as_row = False  # a widget / skin row built in the sort picked on it (7.5.207)
+        from tmdbhelper.lib.items.listgenre import row_choice as genre_row_choice, list_choice as genre_list_choice, is_asked
+        if get_options(kwargs):
+            self.row_id = row_id(kwargs)  # before apply() changes sort_by
+            key = row_choice(kwargs) if handle != -1 else None  # the service builds exactly the address it is given
+            genre = genre_row_choice(kwargs) if handle != -1 else ''
+            if (key or genre) and not get_condvisibility('Window.IsVisible(MyVideoNav.xml)') and (self.is_widget or self.is_skin_row):
+                if key:
+                    kwargs['list_sort'] = key  # is_skin_row was asked first: it compares the plain address with the skin's rows
+                    self.paramstring = f'{paramstring}&list_sort={key}'
+                if genre:
+                    kwargs['list_genre'] = genre
+                    self.paramstring = f'{self.paramstring}&list_genre={genre}'
+                as_row = True
+        elif is_asked(kwargs) and handle != -1:  # an anime / Asian drama row is built in its Genre, under its own address
+            genre = genre_row_choice(kwargs)
+            if genre and not get_condvisibility('Window.IsVisible(MyVideoNav.xml)') and self.shown_as_row:
+                kwargs['list_genre'] = genre
+                self.paramstring = f'{paramstring}&list_genre={genre}'
+                as_row = True
+        if as_row:
+            self.plain_row = (paramstring, {k: v for k, v in kwargs.items() if k not in ('list_sort', 'list_genre')})  # before apply()
+        # a list sorted and filtered as it is shown. A copy: get_tmdb_id() changes a collection's tmdb_type later
+        self.title_list = dict(kwargs) if shown_media(kwargs) else None
+        self.show_row_id = row_id({k: v for k, v in kwargs.items() if k != 'page'}) if self.title_list else ''  # what its row's picks are kept under
+        picked = bool(kwargs.get('list_sort'))  # apply() runs either way: it also clears the last list's sort on this thread
+        self.update_listing = False  # endOfDirectory(updateListing=) set True to replace current path
+        if handle != -1 and not as_row:
+            from tmdbhelper.lib.items.listsort import take_replace
+            self.update_listing = take_replace(kwargs)  # asked of the address as it is, before a remembered pick is added
+        if self.opened_list:
+            from tmdbhelper.lib.items.listsort import note_opened
+            note_opened(paramstring)
+        browsing = handle != -1 and not boolean(kwargs.get('widget', False)) and get_condvisibility('Window.IsVisible(MyVideoNav.xml)')
+        used = apply_list_sort(kwargs, browsing=browsing)
+        genre_browsing = browsing
+        if self.title_list:
+            opened = browsing and self.opened_list  # never a row of the information dialog in front of a list
+            if opened:
+                used = shown_remembered(self.title_list)
+                if used:
+                    kwargs['list_sort'] = self.title_list['list_sort'] = used
+            if not is_asked(kwargs):
+                genre_browsing = opened
+        self.genre = genre_list_choice(kwargs, genre_browsing) if get_options(kwargs) or is_asked(kwargs) or self.title_list else ''
+        genre_remembered = bool(self.genre) and not kwargs.get('list_genre')
+        if self.genre:
+            kwargs['list_genre'] = self.genre  # the Next page tile takes it along
+        self.sort_remembered = bool(used) and not picked or genre_remembered  # the path does not name the pick, so no saved copy of the page
         self.parent_params = self.params.copy()  # TODO: CLEANUP
         self.filters = {
             'filter_key': self.params.get('filter_key', None),
@@ -70,8 +128,9 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         }
 
         # endOfDirectory
-        self.update_listing = False  # endOfDirectory(updateListing=) set True to replace current path
         self.cache_to_disc = True  # endOfDirectory(cacheToDisc=) False: Kodi keeps no saved copy of the page (menus, GitHub issue #13)
+        if (kwargs.get('list_sort') or kwargs.get('list_genre')) and not str(kwargs.get('info')).startswith('random_'):  # a random list keeps its saved page, so Back does not draw another set
+            self.cache_to_disc = False  # a picked sort is never a saved page: the add-on must run to take its place in the history
         self.plugin_category = ''  # Container.PluginCategory / ListItem.Property(widget)
         self.container_content = ''  # Container.Content({})
         self.empty_quiet = False  # a list that has nothing to look up (a person list with no person id): finish it empty, no TMDb request and no popup (7.0.118)
@@ -83,7 +142,6 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         self._old_list_api = None
         self.sort_methods = []  # List of kwargs dictionaries [{'sortMethod': SORT_METHOD_UNSORTED}]
         self.sort_by_dbid = False
-        self.row_build = None  # True: built by the service for the skin-row cache (always a single page)
         self._built_at = 0  # 7.5.151: time the build of this list started (the WatchStamp of a list Kodi keeps for Back)
 
         # KodiDB
@@ -144,6 +202,105 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         if self.context_additions_make_node:
             return [(get_localized(32496), 'RunScript(plugin.video.themoviedb.helper,make_node)')]
         return []
+
+    @cached_property
+    def opened_on_other_skin(self):
+        """ A list open in the Videos window on a skin other than Bingie. A widget=true address is always a home row """
+        from tmdbhelper.lib.items.listsort import skin_has_menus
+        if skin_has_menus() or self.is_widget or self.row_build or self.handle == -1:
+            return False
+        return bool(get_condvisibility('Window.IsVisible(MyVideoNav.xml)'))
+
+    @cached_property
+    def no_menus(self):
+        """ Another skin's home screen: no Sort by and no Genre there """
+        from tmdbhelper.lib.items.listsort import skin_has_menus
+        return not skin_has_menus() and not self.opened_on_other_skin
+
+    @cached_property
+    def shown_as_row(self):
+        """ A widget or skin row. A discover row is never a saved skin row, so there: anything opened outside the Videos window """
+        if self.is_widget or self.row_build or self.is_skin_row:
+            return True
+        return self.params.get('info') == 'discover' and self.handle != -1 and not get_condvisibility('Window.IsVisible(MyVideoNav.xml)')
+
+    @property
+    def opened_list(self):
+        """ A list open in the Videos window itself, not a row of the information dialog in front of one. Asked each time: a list
+        opened from that dialog starts building while the dialog is still closing """
+        return bool(self.handle != -1 and get_condvisibility('Window.IsVisible(MyVideoNav.xml) + !Window.IsVisible(movieinformation)'))
+
+    @cached_property
+    def _row_pick_applies(self):
+        """ A row's saved picks are for its first page, shown as a widget or skin row """
+        if not self.show_row_id or self.handle == -1 or self.params.get('page'):
+            return False
+        return bool(not get_condvisibility('Window.IsVisible(MyVideoNav.xml)') and self.shown_as_row)
+
+    def _row_order(self):
+        """ The sort of a list sorted as shown: from its address (or remembered), else the one saved for its row; '' as built """
+        if not self.title_list:
+            return ''
+        from tmdbhelper.lib.items.listsort import ROW_ONLY_SORTS, row_only_choice
+        key = self.title_list.get('list_sort')
+        if key:
+            return key if key in ROW_ONLY_SORTS else ''  # "default" ends here
+        return (row_only_choice(self.show_row_id) or '') if self._row_pick_applies else ''
+
+    def _row_genre(self):
+        """ The genre of a list filtered as shown, the same way; '' to show all """
+        if not self.title_list:
+            return ''  # your own lists are filtered as they are built
+        from tmdbhelper.lib.items.listgenre import saved_row, valid_key, is_asked
+        if is_asked(self.title_list):
+            return ''  # AniList or TMDb was asked for the genre
+        if self.genre:
+            return self.genre
+        if self.title_list.get('list_genre') or not self._row_pick_applies:
+            return ''
+        key = saved_row(self.show_row_id)  # the id the menu saves under
+        return key if key and valid_key(self.title_list, key) else ''
+
+    def _menu_target(self):
+        """ For a list that picks anew on every build, the address of the list it turned into; else '' """
+        from tmdbhelper.lib.items.listsort import PICKS_ANEW
+        if str(self.params.get('info')) not in PICKS_ANEW:
+            return ''
+        from urllib.parse import urlencode
+        params = {k: v for k, v in self.parent_params.items() if v and k not in ('page', 'list_sort', 'list_genre')}
+        params.setdefault('plugin_category', self.plugin_category)
+        return urlencode(params) if params.get('info') else ''
+
+    @cached_property
+    def genre_menu(self):
+        """ The command of the titles' Genre: where Sort by is """
+        from tmdbhelper.lib.items.listgenre import allowed
+        if self.no_menus or not self.sort_menu:
+            return ''
+        from urllib.parse import parse_qsl
+        target = self._menu_target()
+        if not allowed(dict(parse_qsl(target)) if target else self.title_list or self.params):
+            return ''
+        return self.sort_menu.replace('sort_widget_row', 'genre_widget_row', 1).replace('sort_current_list', 'genre_current_list', 1)
+
+    @cached_property
+    def sort_menu(self):
+        """ The command of the titles' Sort by, '' for a list that cannot be sorted. A widget / skin row has its own """
+        if self.no_menus:
+            return ''
+        if self.title_list:
+            from tmdbhelper.lib.items.listsort import row_command, current_command
+            if self.shown_as_row:
+                if self.params.get('page') and not get_condvisibility('Window.IsVisible(MyVideoNav.xml)'):
+                    return ''  # a row's later page: the pick is made on its first
+                return row_command(self.show_row_id, self._menu_target())
+            return current_command(self._menu_target()) if self.opened_list else ''
+        if not self.row_id:
+            return ''
+        if self.is_widget or self.row_build or self.is_skin_row:
+            from tmdbhelper.lib.items.listsort import row_command
+            return row_command(self.row_id)
+        return 'RunScript(plugin.video.themoviedb.helper,sort_current_list)'
 
     @cached_property
     def context_additions_make_node(self):
@@ -369,7 +526,8 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 li.params['hidewatched'] = self.hide_source  # a season's episode list inherits it
 
             li.menu_switches = self.menu_switches
-            li.set_context_menu(additions=self.context_additions)  # Set the context menu items
+            is_title = not self.title_list or li.infolabels.get('mediatype') in ('movie', 'tvshow')  # an award list also holds episodes
+            li.set_context_menu(additions=self.context_additions, sort_menu=self.sort_menu if is_title else '', genre_menu=self.genre_menu if is_title else '')  # Set the context menu items
             li.set_uids_to_info()  # Add unique ids to properties so accessible in skins
             li.set_thumb_to_art(self.thumb_override == 2) if self.thumb_override else None  # Special override for calendars to prevent thumb spoilers
             li.set_params_reroute(self.is_fanarttv, self.params.get('extended'), self.is_cacheonly)  # Reroute details to proper end point
@@ -819,15 +977,108 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         """ True when the sync threads started in get_directory may fetch something (and so import `requests`, about 0.3 s the first time). """
         return True
 
+    def _default_order_items(self):
+        """ A sorted row left with no titles (Hide watched takes them out after the page is cut, so a sort such as Random
+        can pick only watched ones) is shown in its default order. The saved sort stays. """
+        from tmdbhelper.lib.items.routes import get_container
+        paramstring, params = self.plain_row
+        plain = get_container(params.get('info'))(-1, paramstring, **dict(params))  # handle -1: no saved sort is applied
+        plain.row_build = self.is_skin_row
+        plain.get_tmdb_id()
+        return plain.get_directory(items_only=True)
+
+    def _following_page(self, tile, genre):
+        """(the genre candidates of the page the Next page tile opens, built; how many titles that page held); None for no page."""
+        from tmdbhelper.lib.items.listgenre import surely_not, _genre_ids
+        from tmdbhelper.lib.items.router import Router
+        from tmdbhelper.lib.items.routes import get_container
+        router = Router(-1, tile.get_url().split('?', 1)[1])  # exactly what pressing Next page opens
+        page = get_container(router.params.get('info'))(-1, router.paramstring, **router.params)
+        page.row_build = False
+        for name in ('trakt_playdata', 'mdblist_playdata', 'simkl_playdata', 'wetrakr_playdata', 'sort_menu', 'genre_menu', 'menu_switches'):
+            setattr(page, name, getattr(self, name))  # synced once, and the titles carry this list's menus
+        page.get_tmdb_id()
+        rows = page.get_items(**page.params)
+        if not rows:
+            return None
+        names = _genre_ids()
+        wanted = [i for i in rows if not surely_not(i, genre, names)]
+        page.property_params = page.set_params_to_container()
+        page.plugin_category = page.params.get('plugin_category') or page.plugin_category
+        return page.build_items(wanted), len(rows)
+
+    def _filter_page(self, items, genre):
+        """The titles of the genre. An opened list that comes up short of a page is filled from the pages after it, used
+        whole, and Next page goes on after the last one used, so no title is skipped."""
+        from tmdbhelper.lib.items.listgenre import filter_shown, note_none, anime_unanswered
+        opened = self.opened_list
+        if not opened or self.container_update or self.container_refresh:
+            return filter_shown(items, genre, first_page=not self.params.get('page'), fetch=opened)
+
+        def title(i):
+            media = (getattr(i, 'infolabels', None) or {}).get('mediatype')
+            if media in ('movie', 'tvshow'):
+                return media, str((getattr(i, 'unique_ids', None) or {}).get('tmdb') or id(i))
+
+        def split(rows):
+            tile = next((i for i in rows if i and getattr(i, 'next_page', None)), None)
+            return [i for i in rows if i and i is not tile], tile
+
+        def once(rows, seen):  # TMDb can list a title twice, also within what one page holds
+            return [i for i in rows if title(i) is None or not (title(i) in seen or seen.add(title(i)))]
+
+        seen = set()
+        want = sum(1 for i in items if i and title(i))
+        kept = filter_shown(items, genre, first_page=False, fetch=True)
+        if not want:
+            return kept
+        body, tile = split(kept)
+        body = once(body, seen)
+        found = sum(1 for i in body if title(i))
+
+        import time
+        from tmdbhelper.lib.items.listsort import is_own_tile
+        started, pages, looked = time.monotonic(), 0, 0
+        while (tile is not None and found < want and pages < TOP_UP_PAGES and looked < TOP_UP_TITLES
+               and time.monotonic() - started < TOP_UP_SECONDS and not is_own_tile(tile) and self.opened_list):
+            try:
+                following = self._following_page(tile, genre)
+            except Exception as exc:  # the titles found so far are still shown, with the same Next page
+                kodi_log(f'Genre top-up stopped: {type(exc).__name__}', 1)
+                break
+            if following is None:
+                break
+            rows, held = following
+            more, next_tile = split(rows)
+            if next_tile is not None and int(next_tile.next_page) <= int(tile.next_page):
+                break
+            fresh = once(more, seen)
+            anime_unanswered(clear=True)
+            fresh = filter_shown(fresh + ([next_tile] if next_tile is not None else []), genre, first_page=False, fetch=True)
+            if anime_unanswered():
+                break  # AniList did not answer: this page is not used up, Next page opens it
+            fresh, tile = split(fresh)
+            body.extend(fresh)  # titles, and the people a mixed search lists beside them
+            found += sum(1 for i in fresh if title(i))
+            pages, looked = pages + 1, looked + held
+
+        kodi_log(f'Genre top-up: {genre} {found}/{want}, {pages} more page(s), {looked} titles, '
+                 f'{time.monotonic() - started:.1f}s, next={tile.next_page if tile is not None else "end"}', 1)
+        if not found and not self.params.get('page'):  # never an empty first page: its titles are where the menu is
+            note_none(genre, more=tile is not None and not is_own_tile(tile))
+            body = split(items)[0]
+        return body + ([tile] if tile is not None else [])
+
     def get_directory(self, items_only=False, build_items=True):
         # Widget cache: serve cached items instantly for spurious re-requests
         # (e.g. after YouTube trailer causes skin to unload/reload widgets)
         # A plain list the skin shows as a row is cached the same way (separate cache key: is_skin_row)
-        if (self.is_widget or self.is_skin_row) and not items_only and build_items:
+        if (self.is_widget or self.is_skin_row) and not items_only and build_items and not self.opened_on_other_skin \
+                and not (self.opened_list and self._row_genre()):  # a genre page is filled from later pages: its saved copy holds only one
             from tmdbhelper.lib.items.widget_cache import cache_state, load_cache, note_used
             row = not self.is_widget
             if cache_state(self.paramstring, row) != 'miss':  # 'stale' is served too: the service rebuilds it in the background
-                if load_cache(self.paramstring, self.handle, row):
+                if load_cache(self.paramstring, self.handle, row, order=self._row_order(), genre=self._row_genre()):
                     note_used(self.paramstring, row)
                     return
 
@@ -874,6 +1125,10 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
 
         # never a widget or a skin row (they have their own show-old-then-rebuild), a search, or a background build
         self.show_old_ok = bool(self.handle != -1 and build_items and not items_only and not search_cache and not self.is_widget and not self.is_skin_row)
+        if self.sort_remembered:
+            self.show_old_ok = False
+            if not str(self.params.get('info')).startswith('random_'):
+                self.cache_to_disc = False
 
         with TimerList(self.timer_lists, 'total', logging=self.log_timers):
             if not self.is_fastsearch:
@@ -887,7 +1142,10 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 self.simkl_playdata.pre_sync_start(**self.params)
                 self.wetrakr_playdata.pre_sync_start(**self.params)
             with TimerList(self.timer_lists, 'get_list', logging=self.log_timers):
-                items = self.get_items(**self.params)
+                from tmdbhelper.lib.items.listgenre import scope as genre_scope
+                from tmdbhelper.lib.items.listsort import SUPPORT
+                with genre_scope(self.genre if self.params.get('info') in SUPPORT else ''):  # your own lists: filtered before paging
+                    items = self.get_items(**self.params)
             if not items:
                 if build_items and not items_only and self._switched_off_service() and self._opened_in_library_window():
                     self._go_to_main_menu()
@@ -914,20 +1172,31 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 items = self.build_items(items)
                 if items_only:
                     return items
+                if self.plain_row and not any(li and li.infolabels.get('mediatype') in ('movie', 'tvshow', 'season', 'episode') for li in items):
+                    items = self._default_order_items() or items  # Sort by is on the titles: a row must not lose them all
                 # Widget cache: save built items before adding to Kodi directory
                 if self.is_widget:
                     from tmdbhelper.lib.items.widget_cache import save_cache
                     save_cache(self.paramstring, items, self.plugin_category, self.container_content, **self._row_info())
-                elif self.is_skin_row and not (self.container_update or self.container_refresh):
+                elif self.is_skin_row and not (self.container_update or self.container_refresh or self.opened_on_other_skin):  # a saved row holds its context menu
                     from tmdbhelper.lib.items.widget_cache import save_cache
                     save_cache(self.paramstring, items, self.plugin_category, self.container_content, row=True, **self._row_info())
                 elif eplist and not self._used_old():  # old data is never saved: it is rebuilt and saved after the list
                     from tmdbhelper.lib.items.widget_cache import save_eplist_cache
                     save_eplist_cache(self.paramstring, items, eplist_built, self, self._eplist_seasons_total() if self.params.get('info') == 'episodes' else None, eplist_before)
+                genre = self._row_genre()  # the saved copy above keeps every genre, in default order
+                if genre:
+                    items = self._filter_page(items, genre)
+                    if self.opened_list and not any(items):  # a last page with no such title
+                        self._finish_empty_row()
+                        return
                 marks = self._stale_kodi_marks(items)  # normally []: only items Kodi still holds a resume point for that no service has one for
                 if marks:
                     marks = self._reset_kodi_marks(marks, 'BEFORE_LIST')
-                self.add_items(items)
+                order = self._row_order()
+                if order:
+                    from tmdbhelper.lib.items.listsort import sort_shown
+                self.add_items(sort_shown(items, order) if order else items)
                 if not self.is_widget:
                     self._warm_next_page(items)
             self.finish_container()

@@ -955,8 +955,23 @@ def _translate_discover_params(tmdb_type, params):
 
 class ListDiscover(ContainerDirectory):
     def get_items(self, tmdb_type, **kwargs):
+        from tmdbhelper.lib.items.listgenre import asian_choice, asian_apply, clear_note, note_none
+        genre = asian_choice(dict(kwargs, tmdb_type=tmdb_type))  # a Genre picked on an Asian list: TMDb filters
         kwargs.pop('info', None)
-        items = self.tmdb_api.get_discover_list(tmdb_type, **_translate_discover_params(tmdb_type, kwargs))
+        kwargs.pop('list_genre', None)
+        kwargs.pop('list_sort', None)  # applied to the page as shown: never part of the TMDb query
+
+        def _discover(key=''):
+            params = _translate_discover_params(tmdb_type, dict(kwargs))  # a copy: it changes what it is given
+            return self.tmdb_api.get_discover_list(tmdb_type, **(asian_apply(params, key, tmdb_type) if key else params))
+
+        items = _discover(genre)
+        if genre:
+            if items:
+                clear_note(genre)
+            else:  # nothing of that genre: the plain list, so there is still a title to open the menu on
+                note_none(genre)
+                items = _discover()
         self.kodi_db = self.get_kodi_database(tmdb_type)
         self.library = convert_type(tmdb_type, 'library')
         self.container_content = convert_type(tmdb_type, 'container')

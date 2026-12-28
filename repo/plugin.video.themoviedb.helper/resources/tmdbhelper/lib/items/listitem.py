@@ -120,9 +120,12 @@ class _ListItem(object):
     def unaired_bool(self):
         return False
 
-    def set_context_menu(self, additions=None):
+    def set_context_menu(self, additions=None, sort_menu='', genre_menu=''):
         from tmdbhelper.lib.items.context import ContextMenu
         self.context_menu += ContextMenu(self).get()
+        if sort_menu or genre_menu:
+            from tmdbhelper.lib.items.context import add_sort_menu
+            add_sort_menu(self, sort_menu, genre_menu)
         if not additions:
             return
         self.context_menu += additions

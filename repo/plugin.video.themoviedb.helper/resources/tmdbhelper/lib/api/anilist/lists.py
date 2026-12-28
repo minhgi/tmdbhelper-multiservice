@@ -17,6 +17,7 @@ import time
 from tmdbhelper.lib.items.container import ContainerDirectory
 from tmdbhelper.lib.addon.plugin import ADDONPATH, PLUGINPATH
 from tmdbhelper.lib.addon.logger import kodi_log
+from tmdbhelper.lib.api.anilist.genres import apply as apply_genre
 
 ANILIST_URL = 'https://graphql.anilist.co'
 ANILIST_QUERY = (
@@ -281,7 +282,7 @@ class _ListAnilist(ContainerDirectory):
         variables = self._variables(**kwargs)
         if movies and variables is not None:
             variables = dict(variables, format=MOVIE_FORMAT)
-        rows = anilist_rows(self.tmdb_api, variables) if variables is not None else []
+        rows = self._rows(variables, kwargs) if variables is not None else []
         if not rows:
             return self._empty()
         # Not self.simkl_api.get_paginated(): that object only exists while the Simkl service toggle is on
@@ -291,6 +292,18 @@ class _ListAnilist(ContainerDirectory):
         self.set_mixed_content(response.paginated_items_dict)
         self.library = 'video'
         return response.items + response.next_page
+
+    def _rows(self, variables, params):
+        """The list's rows, narrowed to the Genre picked on it; a pick with no titles shows the whole list and says so."""
+        from tmdbhelper.lib.items.listgenre import anime_choice, clear_note, note_none
+        key = anime_choice(params)
+        if key:
+            rows = anilist_rows(self.tmdb_api, apply_genre(variables, key))
+            if rows:
+                clear_note(key)
+                return rows
+            note_none(key)
+        return anilist_rows(self.tmdb_api, variables)
 
 
 class ListAnimeSeason(_ListAnilist):

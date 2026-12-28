@@ -50,7 +50,7 @@ def sort_list(**kwargs):
     from xbmcgui import Dialog
     from tmdbhelper.lib.addon.plugin import executebuiltin, format_folderpath, encode_url
     from tmdbhelper.lib.api.trakt.sorting import get_sort_methods
-    sort_methods = get_sort_methods(kwargs['info'])
+    sort_methods = get_sort_methods(kwargs['info'], kwargs.get('tmdb_type'))
     x = Dialog().contextmenu([i['name'] for i in sort_methods])
     if x == -1:
         return

@@ -283,6 +283,11 @@
                     </constraints>
                     <control type="spinner" format="string"/>
                 </setting>
+                <setting id="list_sort_remember" type="boolean" label="32914" help="32915">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
                 <setting id="widgets_hidewatched" type="boolean" label="32142" help="32621">
                     <level>0</level>
                     <default>false</default>
@@ -1948,6 +1953,16 @@
                 <setting id="contextmenu_sync_tmdb" type="boolean" label="32522" help="32694">
                     <level>0</level>
                     <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="contextmenu_show_genre" type="boolean" label="32933" help="32935">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="contextmenu_show_sort_by" type="boolean" label="32934" help="32936">
+                    <level>0</level>
+                    <default>false</default>
                     <control type="toggle"/>
                 </setting>
                 <setting id="contextmenu_manage_artwork" type="boolean" label="32222" help="32695">

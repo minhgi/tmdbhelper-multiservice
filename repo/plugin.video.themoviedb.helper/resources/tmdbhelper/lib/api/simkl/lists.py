@@ -2,19 +2,19 @@ import re
 from tmdbhelper.lib.items.container import ContainerDirectory
 from tmdbhelper.lib.addon.plugin import get_localized
 from tmdbhelper.lib.addon.logger import kodi_log
+from tmdbhelper.lib.addon import simkl_pages
+from tmdbhelper.lib.api.simkl.api import saved_pages_folder
 
 BASE_URL = 'https://api.simkl.com'
 
 
-def _simkl_get(simkl_api, path):
-    url = f'{BASE_URL}{path}?client_id={simkl_api.client_id}'
-    response = simkl_api.get_api_request(url, headers=simkl_api.auth_headers)
-    if response is None:
-        return None
-    try:
-        return response.json()
-    except Exception:
-        return None
+def _simkl_get(simkl_api, path, page=None):
+    """One list read. Page 2 onwards uses the answer kept from the last 10 minutes (addon/simkl_pages.py)."""
+    def _fetch():
+        response = simkl_api.get_api_request(f'{BASE_URL}{path}?client_id={simkl_api.client_id}', headers=simkl_api.auth_headers)
+        return response.content if response is not None and response.status_code == 200 else None
+    return simkl_pages.read(
+        saved_pages_folder(), simkl_pages.who(simkl_api.refresh_token), path, page, _fetch, lambda msg: kodi_log(msg, 1))
 
 
 def _normalize_plantowatch(movies_raw, shows_raw):
@@ -496,13 +496,13 @@ class ListPlanToWatch(ContainerDirectory):
     def get_items(self, tmdb_type=None, page=None, **kwargs):
         movies_raw = shows_raw = None
         if tmdb_type != 'tv':
-            r = _simkl_get(self.simkl_api, '/sync/all-items/movies/plantowatch')
+            r = _simkl_get(self.simkl_api, '/sync/all-items/movies/plantowatch', page)
             movies_raw = (r or {}).get('movies')
         if tmdb_type != 'movie':
-            r = _simkl_get(self.simkl_api, '/sync/all-items/shows/plantowatch')
+            r = _simkl_get(self.simkl_api, '/sync/all-items/shows/plantowatch', page)
             shows_raw = (r or {}).get('shows')
         normalized = _normalize_plantowatch(movies_raw, shows_raw)
-        r = _simkl_get(self.simkl_api, '/sync/all-items/anime/plantowatch')
+        r = _simkl_get(self.simkl_api, '/sync/all-items/anime/plantowatch', page)
         _merge_anime(normalized, _resolve_anime(self.tmdb_api, (r or {}).get('anime')), tmdb_type, with_added=True)
         if not normalized:
             return
@@ -523,12 +523,12 @@ class ListHistory(ContainerDirectory):
     def get_items(self, tmdb_type=None, page=None, **kwargs):
         movies_raw = shows_raw = None
         if tmdb_type != 'tv':
-            r = _simkl_get(self.simkl_api, '/sync/all-items/movies/completed')
+            r = _simkl_get(self.simkl_api, '/sync/all-items/movies/completed', page)
             movies_raw = (r or {}).get('movies')
         if tmdb_type != 'movie':
-            r = _simkl_get(self.simkl_api, '/sync/all-items/shows/completed')
+            r = _simkl_get(self.simkl_api, '/sync/all-items/shows/completed', page)
             shows_raw = (r or {}).get('shows')
-        r = _simkl_get(self.simkl_api, '/sync/all-items/anime/completed')
+        r = _simkl_get(self.simkl_api, '/sync/all-items/anime/completed', page)
         normalized = _normalize_history(movies_raw, shows_raw, _resolve_anime(self.tmdb_api, (r or {}).get('anime')))
         if not normalized:
             return
@@ -562,13 +562,13 @@ class ListDropped(ContainerDirectory):
     def get_items(self, tmdb_type=None, page=None, **kwargs):
         movies_raw = shows_raw = None
         if tmdb_type != 'tv':
-            r = _simkl_get(self.simkl_api, '/sync/all-items/movies/notinteresting')
+            r = _simkl_get(self.simkl_api, '/sync/all-items/movies/notinteresting', page)
             movies_raw = self._only_dropped((r or {}).get('movies'))
         if tmdb_type != 'movie':
-            r = _simkl_get(self.simkl_api, '/sync/all-items/shows/notinteresting')
+            r = _simkl_get(self.simkl_api, '/sync/all-items/shows/notinteresting', page)
             shows_raw = self._only_dropped((r or {}).get('shows'))
         # Anime has a bucket of its own; an anime film counts as a movie, anything else as a show.
-        r = _simkl_get(self.simkl_api, '/sync/all-items/anime/notinteresting')
+        r = _simkl_get(self.simkl_api, '/sync/all-items/anime/notinteresting', page)
         anime_raw = _resolve_anime(self.tmdb_api, self._only_dropped((r or {}).get('anime')))
         # _normalize_plantowatch is a generic id/title/year extractor with no
         # plantowatch-specific behaviour — reused here for the dropped bucket.
@@ -592,10 +592,10 @@ class ListWatching(ContainerDirectory):
     """
 
     def get_items(self, tmdb_type=None, page=None, **kwargs):
-        r = _simkl_get(self.simkl_api, '/sync/all-items/shows/watching')
+        r = _simkl_get(self.simkl_api, '/sync/all-items/shows/watching', page)
         shows_raw = (r or {}).get('shows')
         normalized = _normalize_plantowatch(None, shows_raw)
-        r = _simkl_get(self.simkl_api, '/sync/all-items/anime/watching')
+        r = _simkl_get(self.simkl_api, '/sync/all-items/anime/watching', page)
         _merge_anime(normalized, _resolve_anime(self.tmdb_api, (r or {}).get('anime')), 'tv')
         if not normalized:
             return
@@ -612,10 +612,10 @@ class ListHold(ContainerDirectory):
     """
 
     def get_items(self, tmdb_type=None, page=None, **kwargs):
-        r = _simkl_get(self.simkl_api, '/sync/all-items/shows/hold')
+        r = _simkl_get(self.simkl_api, '/sync/all-items/shows/hold', page)
         shows_raw = (r or {}).get('shows')
         normalized = _normalize_plantowatch(None, shows_raw)
-        r = _simkl_get(self.simkl_api, '/sync/all-items/anime/hold')
+        r = _simkl_get(self.simkl_api, '/sync/all-items/anime/hold', page)
         _merge_anime(normalized, _resolve_anime(self.tmdb_api, (r or {}).get('anime')), 'tv')
         if not normalized:
             return
@@ -672,7 +672,7 @@ class ListInProgress(ContainerDirectory):
         kodi_log(f'Simkl In Progress anime: {len(rows)} rows the season rule cannot place, {len(targets)} placed by the AniList / Fribb mapping', 1)
         return targets
 
-    def _get_started_shows(self, paused_times, scope):
+    def _get_started_shows(self, paused_times, scope, page=None):
         """Shows Simkl lists as 'watching' that have a watched episode and one still to watch, as [(last watched, row)].
         A show whose episode was finished has no /sync/playback entry any more but is still in progress (live-probed
         2026-11-01: after one episode Simkl answers status 'watching', watched_episodes_count 1, next_to_watch 'S01E02'; with
@@ -682,12 +682,12 @@ class ListInProgress(ContainerDirectory):
         a row whose next episode TMDb positively says has not aired is left out (_anime_next_unaired).
         None when the watching list could not be read."""
         from tmdbhelper.lib.api.mdblist.lists import _in_scope
-        r = _simkl_get(self.simkl_api, '/sync/all-items/shows/watching')
+        r = _simkl_get(self.simkl_api, '/sync/all-items/shows/watching', page)
         if not isinstance(r, dict):
             return None
         anime_raw = []
         if scope in (None, 'anime'):  # as Next Up: the other scopes would drop the anime rows anyway, so skip the title matching
-            ra = _simkl_get(self.simkl_api, '/sync/all-items/anime/watching')
+            ra = _simkl_get(self.simkl_api, '/sync/all-items/anime/watching', page)
             anime_raw = _resolve_anime(self.tmdb_api, ra.get('anime')) if isinstance(ra, dict) else []
 
         def _started(item):
@@ -758,14 +758,14 @@ class ListInProgress(ContainerDirectory):
 
     def get_items(self, tmdb_type=None, page=None, anime_only=None, asian_only=None, other_only=None, **kwargs):
         from tmdbhelper.lib.api.mdblist.lists import _get_scope
-        raw = _simkl_get(self.simkl_api, '/sync/playback')
+        raw = _simkl_get(self.simkl_api, '/sync/playback', page)
         if isinstance(raw, list) and tmdb_type != 'movie':
             raw = self._drop_watched_pauses(raw)
         normalized = _normalize_inprogress(raw if isinstance(raw, list) else [])
         scope = _get_scope(anime_only, asian_only, other_only)
         if tmdb_type != 'movie':
             paused_times = _paused_show_times(raw if isinstance(raw, list) else [])
-            started = self._get_started_shows(paused_times, scope)
+            started = self._get_started_shows(paused_times, scope, page)
             if started is None:
                 kodi_log('Simkl In Progress: the watching list could not be read - listing only the shows with a paused episode', 1)
             elif started:
@@ -798,7 +798,7 @@ class ListInProgressEpisodes(ContainerDirectory):
 
     def get_items(self, page=None, anime_only=None, asian_only=None, other_only=None, **kwargs):
         from tmdbhelper.lib.api.mdblist.lists import _get_scope, _in_scope
-        raw = _simkl_get(self.simkl_api, '/sync/playback')
+        raw = _simkl_get(self.simkl_api, '/sync/playback', page)
         rows = _playback_episodes(raw if isinstance(raw, list) else [])
         scope = _get_scope(anime_only, asian_only, other_only)
         # Simkl numbers episodes the TVDB way: keep only the episodes TMDb's numbering has (one cached details call per show)
@@ -836,8 +836,8 @@ class ListNextUp(ContainerDirectory):
     def get_items(self, tmdb_type=None, page=None, anime_only=None, asian_only=None, other_only=None, **kwargs):
         from tmdbhelper.lib.api.mdblist.lists import _get_scope, _in_scope
         scope = _get_scope(anime_only, asian_only, other_only)
-        r = _simkl_get(self.simkl_api, '/sync/all-items/shows/watching')
-        ra = _simkl_get(self.simkl_api, '/sync/all-items/anime/watching')
+        r = _simkl_get(self.simkl_api, '/sync/all-items/shows/watching', page)
+        ra = _simkl_get(self.simkl_api, '/sync/all-items/anime/watching', page)
         rows = _normalize_nextup(
             r.get('shows') if isinstance(r, dict) else None, ra.get('anime') if isinstance(ra, dict) else None)
         anime_rows = [row for row in rows if row['season'] is None]

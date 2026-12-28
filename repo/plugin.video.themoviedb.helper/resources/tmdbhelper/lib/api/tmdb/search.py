@@ -103,7 +103,7 @@ class ListSearch(ContainerDirectory):
             # Trigger container update using new path with query after adding items
             # Prevents onback from re-prompting for user input by re-writing path
 
-        self.update_listing = True if update_listing else False
+        self.update_listing = bool(update_listing) or self.update_listing  # or a Sort by / Genre pick taking its place
         self.container_content = convert_type(tmdb_type, 'container', items=items)
         self.kodi_db = self.get_kodi_database(tmdb_type)
         self.plugin_category = f'{get_localized(137)} - {query} ({tmdb_type})'

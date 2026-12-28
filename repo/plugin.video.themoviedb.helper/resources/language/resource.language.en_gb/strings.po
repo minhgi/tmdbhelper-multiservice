@@ -4424,3 +4424,208 @@ msgstr ""
 msgctxt "#32892"
 msgid "Your current rating"
 msgstr ""
+
+msgctxt "#32893"
+msgid "Date added (newest)"
+msgstr ""
+
+msgctxt "#32894"
+msgid "Date collected (newest)"
+msgstr ""
+
+msgctxt "#32895"
+msgid "Recently watched"
+msgstr ""
+
+msgctxt "#32896"
+msgid "Release date (newest)"
+msgstr ""
+
+msgctxt "#32897"
+msgid "Title (A-Z)"
+msgstr ""
+
+msgctxt "#32898"
+msgid "Release date (oldest)"
+msgstr ""
+
+msgctxt "#32899"
+msgid "List rank"
+msgstr ""
+
+msgctxt "#32900"
+msgid "Rating (highest)"
+msgstr ""
+
+msgctxt "#32901"
+msgid "Popularity"
+msgstr ""
+
+msgctxt "#32902"
+msgid "Year (newest)"
+msgstr ""
+
+msgctxt "#32903"
+msgid "Runtime (shortest)"
+msgstr ""
+
+msgctxt "#32904"
+msgid "Votes (most)"
+msgstr ""
+
+msgctxt "#32905"
+msgid "Plays (most)"
+msgstr ""
+
+msgctxt "#32906"
+msgid "Date added (oldest)"
+msgstr ""
+
+msgctxt "#32907"
+msgid "Title (Z-A)"
+msgstr ""
+
+msgctxt "#32908"
+msgid "Year (oldest)"
+msgstr ""
+
+msgctxt "#32909"
+msgid "Runtime (longest)"
+msgstr ""
+
+msgctxt "#32910"
+msgid "List rank (reversed)"
+msgstr ""
+
+msgctxt "#32911"
+msgid "Plays (fewest)"
+msgstr ""
+
+msgctxt "#32912"
+msgid "Random"
+msgstr ""
+
+msgctxt "#32913"
+msgid "Default order"
+msgstr ""
+
+msgctxt "#32914"
+msgid "Remember sort and genre choice"
+msgstr ""
+
+msgctxt "#32915"
+msgid "Off: a pick made with Sort by or Genre lasts until you leave the list. On: each list opens with what you last picked for it. Widget rows always keep your pick."
+msgstr ""
+
+msgctxt "#32916"
+msgid "All genres"
+msgstr ""
+
+msgctxt "#32917"
+msgid "No {} titles in this list"
+msgstr ""
+
+msgctxt "#32918"
+msgid "Superhero"
+msgstr ""
+
+msgctxt "#32919"
+msgid "Holiday"
+msgstr ""
+
+msgctxt "#32920"
+msgid "Musical"
+msgstr ""
+
+msgctxt "#32921"
+msgid "Biography"
+msgstr ""
+
+msgctxt "#32922"
+msgid "Martial Arts"
+msgstr ""
+
+msgctxt "#32923"
+msgid "Sport"
+msgstr ""
+
+msgctxt "#32924"
+msgid "Suspense"
+msgstr ""
+
+msgctxt "#32925"
+msgid "Film Noir"
+msgstr ""
+
+msgctxt "#32926"
+msgid "Food"
+msgstr ""
+
+msgctxt "#32927"
+msgid "Travel"
+msgstr ""
+
+msgctxt "#32928"
+msgid "Short"
+msgstr ""
+
+msgctxt "#32929"
+msgid "Mini Series"
+msgstr ""
+
+msgctxt "#32930"
+msgid "Game Show"
+msgstr ""
+
+msgctxt "#32931"
+msgid "Indie"
+msgstr ""
+
+msgctxt "#32932"
+msgid "Podcast"
+msgstr ""
+
+msgctxt "#32933"
+msgid "Show Genre in the context menu"
+msgstr ""
+
+msgctxt "#32934"
+msgid "Show Sort by in the context menu"
+msgstr ""
+
+msgctxt "#32935"
+msgid "Genre on movies, TV shows, anime and Asian titles in lists and widget rows (on the home screen only with the Bingie Mod and Bingie skins). Turning it off hides the entry only: choose All genres first to clear a pick."
+msgstr ""
+
+msgctxt "#32936"
+msgid "Sort by on titles in lists and widget rows (on the home screen only with the Bingie Mod and Bingie skins). Turning it off hides the entry only: choose Default order first to clear a pick."
+msgstr ""
+
+msgctxt "#32937"
+msgid "Romantic Comedy"
+msgstr ""
+
+msgctxt "#32938"
+msgid "Costume & Historical"
+msgstr ""
+
+msgctxt "#32939"
+msgid "Wuxia & Martial Arts"
+msgstr ""
+
+msgctxt "#32940"
+msgid "Thriller & Suspense"
+msgstr ""
+
+msgctxt "#32941"
+msgid "Youth & School"
+msgstr ""
+
+msgctxt "#32942"
+msgid "Medical & Law"
+msgstr ""
+
+msgctxt "#32943"
+msgid "No {} titles found in the pages checked"
+msgstr ""
+

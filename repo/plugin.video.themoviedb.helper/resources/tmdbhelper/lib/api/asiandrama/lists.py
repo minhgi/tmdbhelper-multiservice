@@ -429,7 +429,7 @@ class ListScopedSearch(ListAsianTrending):
                 params['search_media'] = media
             self.container_update = f'{PLUGINPATH}?{urlencode(params)}'
             self.parent_params = params
-        self.update_listing = True if update_listing else False
+        self.update_listing = bool(update_listing) or self.update_listing  # or a Sort by / Genre pick taking its place
         label = f'{SEARCH_SHORT[search_scope]} {SEARCH_MEDIA_WORDS[media]}' if media else SEARCH_LABELS[search_scope]
         self.plugin_category = f'Search {label} - {query}'
         return self._paged(rows, page)

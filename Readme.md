@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.202 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.223 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -99,6 +99,11 @@ The Trakt, MDBList and Simkl menus each have:
 - **Movies:** Your Calendar, Your Calendar DVD, All Calendar, All Calendar DVD, the Asian Movies calendars (all five countries and each country) and the Anime Movies calendar open a Seren-style month poster grid (title, date, countdown badge, rating; Left / Right change the month, also on an empty month)
 - The Kodi library *Next Aired* calendar is unchanged
 
+### Sort by and Genre
+- **Sort by** and **Genre** in the context menu of movie and TV show lists, anime and Asian lists included; both are off until turned on in **Settings → Other → Context menu**
+- On the home screen with the Titan Bingie Mod and Bingie skins; on other skins in opened lists
+- Your own lists are sorted and filtered as a whole; on most other lists it is the titles of each page. An opened list that a genre leaves short is filled from the next pages (up to 10, or about 6 seconds)
+
 ### Tools and Settings
 - **Tools** menu following Seren's: Sync Tools (clear last sync time, force a sync, rebuild database), Clear Cache tools, Open Settings, Backup / Restore Settings, Changelog
 - Every settings category and setting, and every browse-menu row, has a one-line description when highlighted
@@ -165,6 +170,7 @@ Main changes only, newest first. Every version is listed in [`changelog.txt`](re
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.203–7.5.223 | Sort by and Genre in the context menu of movie and TV lists, anime and Asian included (off by default). Simkl list pages reuse the last answer for up to 10 minutes |
 | 7.5.196–7.5.202 | Rating popup as soon as a movie or episode ends, with options to hold the questions until you stop watching and to re-rate (off by default) |
 | 7.5.198–7.5.200 | Optional notification on scrobble, naming a service that fails. A Seren play is no longer sent to Simkl twice |
 | 7.5.194 | Episode lists show the rating followed by the duration on the right |

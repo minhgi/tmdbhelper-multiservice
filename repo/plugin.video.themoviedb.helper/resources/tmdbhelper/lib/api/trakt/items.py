@@ -31,9 +31,13 @@ def _sort_itemlist(items, sort_by=None, sort_how=None, trakt_type=None):
         return sorted(items, key=lambda i: _item_lambda_parent(i, sort_key) or sort_fallback, reverse=sort_reverse)
 
     def _sort_lambda_ignore(items, sort_key: str, sort_fallback=None, sort_reverse=False):
-        if not get_setting('trakt_sortignorearticle'):
-            return _sort_lambda_parent(items, sort_key, sort_fallback, sort_reverse)
-        return sorted(items, key=lambda i: re.sub(REGEX_DEFARTICLE, '', _item_lambda_parent(i, sort_key) or sort_fallback), reverse=sort_reverse)
+        ignore_article = get_setting('trakt_sortignorearticle')
+
+        def _title_key(i):
+            title = _item_lambda_parent(i, sort_key) or sort_fallback
+            return (re.sub(REGEX_DEFARTICLE, '', title) if ignore_article else title).casefold()
+
+        return sorted(items, key=_title_key, reverse=sort_reverse)
 
     def _sort_lambda_max_of(items, sort_keys: list, sort_fallback=None, sort_reverse=False):
         return sorted(items, key=lambda i: max(*[i.get(k) or sort_fallback for k in sort_keys]), reverse=sort_reverse)
