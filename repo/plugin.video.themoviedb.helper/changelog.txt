@@ -1,3 +1,6 @@
+v7.5.232
+- Fixed: WeTrakr Account Info shows the account ID again (missing since 7.5.229).
+
 v7.5.231
 - Changed: "Toggle Re-Use Language Invoker" (Expert settings) now asks first, with OK and Cancel, and says that a Kodi restart is needed; the settings then open again on that button.
 

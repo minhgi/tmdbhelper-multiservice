@@ -300,6 +300,7 @@ def wetrakr_read(api):
         'username': name, 'plan': plan_name(settings.get('plan')), 'joined': joined(settings.get('joined_at')),
         'timezone': part(settings, 'location').get('timezone'),
         'private': {'public': 'No', 'private': 'Yes', 'friends': 'Friends only'}.get(str(part(settings, 'privacy').get('profile')), ''),
+        'account_id': str(user_id or ''),
         'usage': wetrakr_usage(getattr(first, 'headers', None)),
         'movies': count(counters.get('movies'), watched.get('movies_minutes')),
         'shows': count(None if None in started else sum(started)),
