@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.226"
+version="7.5.227"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.226
+  <news>v7.5.227
+  - Sort by and Genre are on home screen rows with every skin
+v7.5.226
   - The WeTrakr sync settings have their own heading on the Sync page
 v7.5.225
   - Settings are regrouped into nine pages: Context menu, Playback and Sync have their own, API Keys is at the bottom of Accounts. Your choices are kept

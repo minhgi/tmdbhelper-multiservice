@@ -79,16 +79,6 @@ SUPPORT = {
 }
 
 
-MENU_SKINS = ('skin.titan.bingie.mod', 'skin.bingie')  # Bingie Mod and Bingie, which share a design
-
-
-def skin_has_menus():
-    """On those skins Sort by and Genre are on home rows and opened lists. On any other only on opened lists: nothing on
-    its home screen, and the picks saved for rows are kept but not applied."""
-    import xbmc
-    return xbmc.getSkinDir() in MENU_SKINS
-
-
 def get_options(params):
     """Keys this list can be sorted by, most used first; empty for a list without Sort by."""
     info = params.get('info')
@@ -201,7 +191,7 @@ def row_only_options(params):
 
 def row_only_choice(name):
     key = _read(ROW_FILE).get(name)
-    return key if key in ROW_ONLY_SORTS and skin_has_menus() else None
+    return key if key in ROW_ONLY_SORTS else None
 
 
 def shown_remembered(params):
@@ -276,7 +266,7 @@ def sort_shown(items, key):
 def row_choice(params):
     """The sort saved for this widget row, or None."""
     options = get_options(params)
-    if not options or params.get(PARAM) or not skin_has_menus():
+    if not options or params.get(PARAM):
         return None
     key = _read(ROW_FILE).get(row_id(params))
     return key if key in options else None

@@ -204,20 +204,6 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         return []
 
     @cached_property
-    def opened_on_other_skin(self):
-        """ A list open in the Videos window on a skin other than Bingie. A widget=true address is always a home row """
-        from tmdbhelper.lib.items.listsort import skin_has_menus
-        if skin_has_menus() or self.is_widget or self.row_build or self.handle == -1:
-            return False
-        return bool(get_condvisibility('Window.IsVisible(MyVideoNav.xml)'))
-
-    @cached_property
-    def no_menus(self):
-        """ Another skin's home screen: no Sort by and no Genre there """
-        from tmdbhelper.lib.items.listsort import skin_has_menus
-        return not skin_has_menus() and not self.opened_on_other_skin
-
-    @cached_property
     def shown_as_row(self):
         """ A widget or skin row. A discover row is never a saved skin row, so there: anything opened outside the Videos window """
         if self.is_widget or self.row_build or self.is_skin_row:
@@ -275,7 +261,7 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
     def genre_menu(self):
         """ The command of the titles' Genre: where Sort by is """
         from tmdbhelper.lib.items.listgenre import allowed
-        if self.no_menus or not self.sort_menu:
+        if not self.sort_menu:
             return ''
         from urllib.parse import parse_qsl
         target = self._menu_target()
@@ -286,8 +272,6 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
     @cached_property
     def sort_menu(self):
         """ The command of the titles' Sort by, '' for a list that cannot be sorted. A widget / skin row has its own """
-        if self.no_menus:
-            return ''
         if self.title_list:
             from tmdbhelper.lib.items.listsort import row_command, current_command
             if self.shown_as_row:
@@ -1073,7 +1057,7 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
         # Widget cache: serve cached items instantly for spurious re-requests
         # (e.g. after YouTube trailer causes skin to unload/reload widgets)
         # A plain list the skin shows as a row is cached the same way (separate cache key: is_skin_row)
-        if (self.is_widget or self.is_skin_row) and not items_only and build_items and not self.opened_on_other_skin \
+        if (self.is_widget or self.is_skin_row) and not items_only and build_items \
                 and not (self.opened_list and self._row_genre()):  # a genre page is filled from later pages: its saved copy holds only one
             from tmdbhelper.lib.items.widget_cache import cache_state, load_cache, note_used
             row = not self.is_widget
@@ -1178,7 +1162,7 @@ class ContainerDirectoryCommon(CommonContainerAPIs):
                 if self.is_widget:
                     from tmdbhelper.lib.items.widget_cache import save_cache
                     save_cache(self.paramstring, items, self.plugin_category, self.container_content, **self._row_info())
-                elif self.is_skin_row and not (self.container_update or self.container_refresh or self.opened_on_other_skin):  # a saved row holds its context menu
+                elif self.is_skin_row and not (self.container_update or self.container_refresh):
                     from tmdbhelper.lib.items.widget_cache import save_cache
                     save_cache(self.paramstring, items, self.plugin_category, self.container_content, row=True, **self._row_info())
                 elif eplist and not self._used_old():  # old data is never saved: it is rebuilt and saved after the list

@@ -596,15 +596,13 @@ def note_none(key, more=False):
 
 def saved_row(name):
     """The genre saved under this row id, or ''."""
-    if not listsort.skin_has_menus():
-        return ''
     key = listsort._read(ROW_FILE).get(name)
     return key if key in GENRES or key in ASIAN or key in ANIME_GENRES else ''
 
 
 def row_choice(params):
     """The genre saved for this widget row, or ''."""
-    if params.get(PARAM) or not allowed(params) or not listsort.skin_has_menus():
+    if params.get(PARAM) or not allowed(params):
         return ''
     key = listsort._read(ROW_FILE).get(listsort.row_id(params))
     return key if key in options(params) else ''

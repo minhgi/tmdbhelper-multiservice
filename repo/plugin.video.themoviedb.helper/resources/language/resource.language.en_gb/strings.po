@@ -4594,11 +4594,11 @@ msgid "Show Sort by in the context menu"
 msgstr ""
 
 msgctxt "#32935"
-msgid "Genre on movies, TV shows, anime and Asian titles in lists and widget rows (on the home screen only with the Bingie Mod and Bingie skins). Turning it off hides the entry only: choose All genres first to clear a pick."
+msgid "Genre on movies, TV shows, anime and Asian titles in lists and widget rows. Turning it off hides the entry only: choose All genres first to clear a pick."
 msgstr ""
 
 msgctxt "#32936"
-msgid "Sort by on titles in lists and widget rows (on the home screen only with the Bingie Mod and Bingie skins). Turning it off hides the entry only: choose Default order first to clear a pick."
+msgid "Sort by on titles in lists and widget rows. Turning it off hides the entry only: choose Default order first to clear a pick."
 msgstr ""
 
 msgctxt "#32937"

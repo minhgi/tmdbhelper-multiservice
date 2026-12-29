@@ -1,3 +1,6 @@
+v7.5.227
+- Changed: "Sort by" and "Genre" are on home screen rows with every skin, not only Bingie Mod and Bingie. The add-on has to be able to tell that a row is a home row: on some skins the entries may be missing or do nothing, or a pick may show only after the row reloads
+
 v7.5.226
 - Changed: the five WeTrakr settings of Cross-Service Sync are together under their own WeTrakr heading on the Sync page, and the fanart.tv artwork rows in General no longer look like part of the row above them
 

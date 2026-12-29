@@ -90,8 +90,6 @@ def _get_settings_salt(row=False):
         from tmdbhelper.lib.items.context import menu_switches_off
         off = menu_switches_off()
         sort += f'|cmoff={off}' if off else ''  # a saved row holds its context menu
-        from tmdbhelper.lib.items.listsort import skin_has_menus
-        sort += '' if skin_has_menus() else '|nomenu'  # no Sort by / Genre there: a row saved on Bingie is not replayed
     except Exception:
         pass
     if not row:
