@@ -2215,9 +2215,15 @@ class BridgeSync(BridgeExtra):
         """Simkl locks writes per user for 20 s (a second write inside it is answered 400 rate_limit)."""
         import time
         if self._simkl_last_write:
-            remaining = _SIMKL_LOCK_SECONDS - (time.monotonic() - self._simkl_last_write)
+            remaining = min(_SIMKL_LOCK_SECONDS, _SIMKL_LOCK_SECONDS - (time.monotonic() - self._simkl_last_write))
             if remaining > 0:
+                if remaining >= 1:
+                    kodi_log(f'BridgeSync: waiting {remaining:.0f} s before the next Simkl write', 1)
+                began = time.monotonic()
                 self._wait(remaining)
+                waited = time.monotonic() - began
+                if waited > remaining + 2:
+                    kodi_log(f'BridgeSync: that wait took {waited:.0f} s instead of {remaining:.0f} s', 1)
 
     def _post(self, target, path, payload):
         """POST payload to a service. Returns (ok, data); ok False = no usable answer (an HTTP error,
@@ -3755,10 +3761,21 @@ class BridgeSync(BridgeExtra):
                      f'or not known to it)', 1)
         self._snapshot_save()
 
+    @staticmethod
+    def _log_resume_post(service, api, key, began, resp):
+        """One line per resume post: the item, the answer and how long it took (never the address, headers or body)."""
+        import time
+        status = getattr(resp, 'status_code', None)
+        if status is None:
+            last = getattr(api, 'last_status', None)
+            status = (last() if last else None) or 'no answer'
+        kodi_log(f'BridgeSync: resume point {key} to {service}: {status} in {time.monotonic() - began:.1f} s', 1)
+
     def _sync_progress(self):
         """Push Trakt resume points to MDBList and Simkl; mirror the ones only MDBList or Simkl holds between those two (_mirror_resume).
         Reverse direction not possible: Trakt /sync/playback is read-only.
         """
+        import time
         wetrakr = bool(_wetrakr_resume_mode())
         if not self._mdb_ok and not self._simkl_ok and not wetrakr:
             return
@@ -3853,11 +3870,13 @@ class BridgeSync(BridgeExtra):
             for row in mdb_movies:
                 try:
                     tmdb_id, progress = int(row[0]), round(float(row[1]), 2)  # MDBList 400s on more than 2 decimals
+                    began = time.monotonic()
                     url = self.mdb.get_request_url('scrobble', 'pause')
                     resp = self.mdb.get_api_request(
                         url,
                         postdata={'movie': {'ids': {'tmdb': tmdb_id}}, 'progress': progress},
                         method='json', headers=self.mdb.auth_headers)
+                    self._log_resume_post('MDBList', self.mdb, f'm:{tmdb_id}', began, resp)
                     failed['MDBList'] += resp is None
                     if resp is not None:
                         self._resume_note(f'm:{tmdb_id}', row[2], not mdb_skip(resp), book)
@@ -3868,6 +3887,7 @@ class BridgeSync(BridgeExtra):
             for row in mdb_eps:
                 try:
                     tmdb_id, progress, season, episode = int(row[0]), round(float(row[1]), 2), int(row[2]), int(row[3])
+                    began = time.monotonic()
                     url = self.mdb.get_request_url('scrobble', 'pause')
                     resp = self.mdb.get_api_request(
                         url,
@@ -3876,6 +3896,7 @@ class BridgeSync(BridgeExtra):
                                      'season': {'number': season, 'episode': {'number': episode}}},
                             'progress': progress},
                         method='json', headers=self.mdb.auth_headers)
+                    self._log_resume_post('MDBList', self.mdb, f'e:{tmdb_id}:{season}:{episode}', began, resp)
                     failed['MDBList'] += resp is None
                     if resp is not None:
                         self._resume_note(f'e:{tmdb_id}:{season}:{episode}', row[4], not mdb_skip(resp), book)
@@ -3898,15 +3919,18 @@ class BridgeSync(BridgeExtra):
                 kodi_log(f'BridgeSync: {len(refused)} Trakt resume point(s) not sent to Simkl - it refused them on the last runs '
                          f'and they have not changed (tried again in a day)', 1)
             if simkl_movies or simkl_ep_rows:
+                kodi_log(f'BridgeSync: sending {len(simkl_movies)} movie + {len(simkl_ep_rows)} episode resume point(s) to Simkl', 1)
                 self._simkl_pace()      # the bridge's own writes just above may still hold Simkl's per-user lock
             for row in simkl_movies:
                 try:
                     tmdb_id, progress = int(row[0]), float(row[1])
+                    began = time.monotonic()
                     url = f'{_SIMKL_BASE}/scrobble/pause?client_id={self.simkl.client_id}'
                     resp = self.simkl.get_api_request(
                         url,
                         postdata={'progress': progress, 'movie': {'ids': {'tmdb': tmdb_id}}},
                         method='json', headers=self.simkl.auth_headers)
+                    self._log_resume_post('Simkl', self.simkl, f'm:{tmdb_id}', began, resp)
                     failed['Simkl'] += resp is None
                     self._resume_note(f'm:{tmdb_id}', row[2], resp is not None)
                     if resp is not None:
@@ -3916,6 +3940,7 @@ class BridgeSync(BridgeExtra):
             for row in simkl_ep_rows:
                 try:
                     tmdb_id, progress, season, episode = int(row[0]), float(row[1]), int(row[2]), int(row[3])
+                    began = time.monotonic()
                     url = f'{_SIMKL_BASE}/scrobble/pause?client_id={self.simkl.client_id}'
                     resp = self.simkl.get_api_request(
                         url,
@@ -3924,6 +3949,7 @@ class BridgeSync(BridgeExtra):
                             'show': {'ids': {'tmdb': tmdb_id}},
                             'episode': {'season': season, 'number': episode}},
                         method='json', headers=self.simkl.auth_headers)
+                    self._log_resume_post('Simkl', self.simkl, f'e:{tmdb_id}:{season}:{episode}', began, resp)
                     failed['Simkl'] += resp is None
                     self._resume_note(f'e:{tmdb_id}:{season}:{episode}', row[4], resp is not None)
                     if resp is not None:

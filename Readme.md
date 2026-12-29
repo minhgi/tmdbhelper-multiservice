@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.227 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.228 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -170,6 +170,7 @@ Main changes only, newest first. Notes by version are in [`changelog.txt`](repo/
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.228 | Fixed: Cross-Service Sync could stop part-way (often at 80%) until Kodi was closed, after it had sent a rating or a dropped / on hold change to Simkl |
 | 7.5.227 | Sort by and Genre are on home screen rows with any skin, not only Titan Bingie Mod and Bingie |
 | 7.5.225–7.5.226 | Settings regrouped into nine pages, with Context menu, Playback and Sync on pages of their own; the API keys are at the bottom of Accounts. No setting was added or removed and your choices are kept |
 | 7.5.203–7.5.223 | Sort by and Genre in the context menu of movie and TV lists, anime and Asian included (off by default). Simkl list pages reuse the last answer for up to 10 minutes |

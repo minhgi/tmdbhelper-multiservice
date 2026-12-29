@@ -794,7 +794,7 @@ class BridgeExtra:
 
     def _status_pace(self):
         self._simkl_pace()
-        self._simkl_last_write = time.time()
+        self._simkl_last_write = time.monotonic()   # the clock _simkl_pace compares with; wall-clock time here made the next wait last years
 
     def _status_trakt_view(self):
         from tmdbhelper.lib.script.sync.dropped import trakt_get_pages

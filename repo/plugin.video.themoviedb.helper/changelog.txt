@@ -1,3 +1,6 @@
+v7.5.228
+- Fixed: Cross-Service Sync could stop part-way (often at 80%, Resume points) until Kodi was closed, after it had sent a rating or a dropped / on hold change to Simkl
+
 v7.5.227
 - Changed: "Sort by" and "Genre" are on home screen rows with every skin, not only Bingie Mod and Bingie. The add-on has to be able to tell that a row is a home row: on some skins the entries may be missing or do nothing, or a pick may show only after the row reloads
 

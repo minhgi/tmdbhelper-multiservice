@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.227"
+version="7.5.228"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.227
+  <news>v7.5.228
+  - Fixed: Cross-Service Sync could stop part-way (often at 80%) until Kodi was closed
+v7.5.227
   - Sort by and Genre are on home screen rows with every skin
 v7.5.226
   - The WeTrakr sync settings have their own heading on the Sync page
