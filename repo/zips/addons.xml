@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.224" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.226" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -29,7 +29,11 @@
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.224
+  <news>v7.5.226
+  - The WeTrakr sync settings have their own heading on the Sync page
+v7.5.225
+  - Settings are regrouped into nine pages: Context menu, Playback and Sync have their own, API Keys is at the bottom of Accounts. Your choices are kept
+v7.5.224
   - Changelog tidy-up. No change to how the add-on works
 v7.5.223
   - Genre message says "found in the pages checked" when later pages were not checked

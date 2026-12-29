@@ -1,3 +1,9 @@
+v7.5.226
+- Changed: the five WeTrakr settings of Cross-Service Sync are together under their own WeTrakr heading on the Sync page, and the fanart.tv artwork rows in General no longer look like part of the row above them
+
+v7.5.225
+- Changed: the settings are regrouped into nine pages: General, Menus and lists, Context menu, Widgets and speed, Playback, Accounts, Sync, Library and Expert. The API keys are at the bottom of Accounts, the fanart.tv artwork choices are in General, Cross-Service Sync and the notifications are in Sync, and what was in Other is split between Menus and lists, Context menu, General, Sync and Expert. No setting was added, removed or renamed, and your choices are kept
+
 v7.5.224
 - Changelog tidy-up. No change to how the add-on works
 

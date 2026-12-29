@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.224 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.226 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -23,7 +23,7 @@
 1. In Kodi: **Settings → File Manager → Add source**, enter `https://minhgi.github.io/tmdbhelper-multiservice/` and give it any name (e.g. "TMDb Helper Multiservice").
 2. **Add-ons → Install from zip file** → pick that source → `repository.tmdbhelper-multiservice-1.0.0.zip`.
 3. **Install from repository → TMDb Helper Multiservice → Video add-ons → TMDb Helper**.
-4. Install the players: **Settings → Players → Install players → Install from URL**, see [Players](#players).
+4. Install the players: **Settings → Playback → Install players → Install from URL**, see [Players](#players).
 
 If the source cannot be browsed, use **Install from zip file → Web Location…** with `https://minhgi.github.io/tmdbhelper-multiservice/repository.tmdbhelper-multiservice-1.0.0.zip`.
 
@@ -100,7 +100,7 @@ The Trakt, MDBList and Simkl menus each have:
 - The Kodi library *Next Aired* calendar is unchanged
 
 ### Sort by and Genre
-- **Sort by** and **Genre** in the context menu of movie and TV show lists, anime and Asian lists included; both are off until turned on in **Settings → Other → Context menu**
+- **Sort by** and **Genre** in the context menu of movie and TV show lists, anime and Asian lists included; both are off until turned on in **Settings → Context menu**
 - On the home screen with the Titan Bingie Mod and Bingie skins; on other skins in opened lists
 - Your own lists are sorted and filtered as a whole; on most other lists it is the titles of each page. An opened list that a genre leaves short is filled from the next pages (up to 10, or about 6 seconds)
 
@@ -111,9 +111,9 @@ The Trakt, MDBList and Simkl menus each have:
 
 ### Cross-Service Sync
 - **On-action mirror:** any context-menu action on one service is silently mirrored to all other enabled services
-- **Bridge sync:** library reconciliation (Trakt, MDBList, Simkl, WeTrakr) about 10 seconds after startup and then every *Sync Interval* minutes (default 180; **Settings → Accounts → Cross-service sync**; off until you turn on *Mirror actions across enabled services*; needs any two of Trakt, MDBList, Simkl and WeTrakr) (Seren's snapshot-delta design: shows are never pushed, season 0 is left out, Trakt is refreshed first, pushed-ledger and per-cycle cap)
+- **Bridge sync:** library reconciliation (Trakt, MDBList, Simkl, WeTrakr) about 10 seconds after startup and then every *Sync Interval* minutes (default 180; **Settings → Sync → Cross-service sync**; off until you turn on *Mirror actions across enabled services*; needs any two of Trakt, MDBList, Simkl and WeTrakr) (Seren's snapshot-delta design: shows are never pushed, season 0 is left out, Trakt is refreshed first, pushed-ledger and per-cycle cap)
 - Shows a progress notification while it runs (follows the sync-notification setting; not shown during playback)
-- **Playback from other add-ons (optional, off by default):** Settings → Accounts → Playback started by other add-ons sends movies and episodes played by add-ons such as Elementum or Seren to MDBList and Simkl (and to Trakt with Include Trakt); a service the playing add-on reports itself is skipped
+- **Playback from other add-ons (on by default):** Settings → Playback → Playback started by other add-ons sends movies and episodes played by add-ons such as Elementum or Seren to MDBList and Simkl (and to Trakt with Include Trakt); a service the playing add-on reports itself is skipped
 
 - **Also kept in step (optional, Log only by default):** ratings, Dropped and On Hold, favorites (Trakt and WeTrakr), custom lists with the same name, resume points into Trakt, and Reset resume position; only changes made after the first run are copied
 
@@ -142,7 +142,7 @@ WeTrakr has its own sync settings (watched marks, watchlist and collection, resu
 ### Other Enhancements
 - **Fast awards lookup:** awards data stored in SQLite for fast, low-memory lookups
 - **Asian drama aliases:** CJK and romanized title variants passed to Seren for better source matching
-- **Install players from zip:** Settings → Players → Install players accepts local `.zip` files
+- **Install players from zip:** Settings → Playback → Install players accepts local `.zip` files
 - **Faster ratings:** fetched in parallel instead of one at a time
 - **Settings backup/restore:** timestamped zip of settings, databases, widget cache and players
 
@@ -153,7 +153,7 @@ WeTrakr has its own sync settings (watched marks, watchlist and collection, resu
 The [`players/`](players) folder holds the player definitions used with this fork: the open-players pack plus players for Seren, Prism, Red Light (Fen Light shape), Otaku Testing and others. `players/tmdbhelper_players.zip` is the same set zipped.
 
 Install from the URL (tested):
-1. **TMDb Helper → Settings → Players → Install players → Install from URL** (or **Update players from URL**).
+1. **TMDb Helper → Settings → Playback → Install players → Install from URL** (or **Update players from URL**).
 2. Enter `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/players/tmdbhelper_players.zip` and confirm.
 
 TMDb Helper remembers the URL, so a later update only needs a confirm. Kodi first asks whether to clear the existing players: **Yes** deletes the player files already in TMDb Helper's players folder, **No** keeps them (files with the same name are overwritten either way).
@@ -170,6 +170,7 @@ Main changes only, newest first. Notes by version are in [`changelog.txt`](repo/
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.225–7.5.226 | Settings regrouped into nine pages, with Context menu, Playback and Sync on pages of their own; the API keys are at the bottom of Accounts. No setting was added or removed and your choices are kept |
 | 7.5.203–7.5.223 | Sort by and Genre in the context menu of movie and TV lists, anime and Asian included (off by default). Simkl list pages reuse the last answer for up to 10 minutes |
 | 7.5.196–7.5.202 | Rating popup as soon as a movie or episode ends, with options to hold the questions until you stop watching and to re-rate (off by default) |
 | 7.5.198–7.5.200 | Optional notification on scrobble, naming a service that fails. A Seren play is no longer sent to Simkl twice |

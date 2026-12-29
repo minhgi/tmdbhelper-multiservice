@@ -1,16 +1,16 @@
-# TMDb Helper 7.5.224 — Install Instructions
+# TMDb Helper 7.5.226 — Install Instructions
 
 Covers four pieces: the **TMDb Helper** add-on (this fork), its two required script modules **script.module.jurialmunkey** and **script.module.infotagger**, the **players**, and connecting your **Trakt / MDBList / Simkl / WeTrakr** accounts.
 
 There are three separate steps, for three kinds of thing:
 
 - **Part 1** — the add-on and its two modules. These are real Kodi add-ons. Install them from the self-hosted repository (recommended, Kodi keeps them updated) or from zip files.
-- **Part 2** — the players. These are not add-ons; they are small `.json` files TMDb Helper reads. They install through **TMDb Helper's own Settings → Players** screen.
+- **Part 2** — the players. These are not add-ons; they are small `.json` files TMDb Helper reads. They install through **TMDb Helper's own Settings → Playback** screen.
 - **Part 3** — connecting accounts and turning on the features you want. Most sync features are off by default (only Trakt scrobbling is on).
 
 Do Part 1 first, then Part 2, then Part 3.
 
-> **This is a personal fork, not in the official Kodi repository.** It uses the same add-on ID as the stock TMDb Helper (`plugin.video.themoviedb.helper`), so it replaces the stock one. The version numbers are above the other builds' (7.5.224 here; 5.4.16 in Kodi's official repository when checked on 2026-10-17, 6.17.9 in the signde repository and 6.18.0 in the upstream source), so Kodi will not offer to "update" you back to any of them.
+> **This is a personal fork, not in the official Kodi repository.** It uses the same add-on ID as the stock TMDb Helper (`plugin.video.themoviedb.helper`), so it replaces the stock one. The version numbers are above the other builds' (7.5.226 here; 5.4.16 in Kodi's official repository when checked on 2026-10-17, 6.17.9 in the signde repository and 6.18.0 in the upstream source), so Kodi will not offer to "update" you back to any of them.
 
 ---
 
@@ -27,7 +27,7 @@ Do Part 1 first, then Part 2, then Part 3.
 
 ### Option A — Install from the repository (recommended)
 
-The repository serves TMDb Helper 7.5.224 **and** the two script modules it needs, which are not in Kodi's official repository.
+The repository serves TMDb Helper 7.5.226 **and** the two script modules it needs, which are not in Kodi's official repository.
 
 1. **Settings → File Manager → Add source**. Enter this address and name it anything (for example "TMDb Helper Multiservice"), then select **OK**:
 
@@ -50,7 +50,7 @@ Use this if you cannot reach GitHub Pages, or want a specific version. Install t
 |---|---|---|
 | 1 | `script.module.jurialmunkey-1.0.4.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/script.module.jurialmunkey/script.module.jurialmunkey-1.0.4.zip` |
 | 2 | `script.module.infotagger-0.0.8.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/script.module.infotagger/script.module.infotagger-0.0.8.zip` |
-| 3 | `plugin.video.themoviedb.helper-7.5.224.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-7.5.224.zip` |
+| 3 | `plugin.video.themoviedb.helper-7.5.226.zip` | `https://raw.githubusercontent.com/minhgi/tmdbhelper-multiservice/main/repo/zips/plugin.video.themoviedb.helper/plugin.video.themoviedb.helper-7.5.226.zip` |
 
 Download each file (or paste the address where your Kodi build accepts a web location) and select it. The add-on will still need the four modules that Kodi's official repository supplies; Kodi fetches those itself when it can. Installing from the repository (Option A) avoids chasing these by hand.
 
@@ -62,7 +62,7 @@ Installing over the stock TMDb Helper is an upgrade, and your settings are kept.
 
 ### Other repositories that carry TMDb Helper
 
-Some skins point you to another repository with its own TMDb Helper (Arctic Fuse 3 uses the signde repository, version 6.17.9). Kodi installs the highest version it can see, and this fork is numbered 7.5.224, above those, so it is not replaced and automatic updates can stay on. Arctic Fuse 3 3.4.0 asks for TMDb Helper 6.17.9 or newer, which 7.x satisfies. Do not install the other build over this one: it is an older version and has none of this fork's features.
+Some skins point you to another repository with its own TMDb Helper (Arctic Fuse 3 uses the signde repository, version 6.17.9). Kodi installs the highest version it can see, and this fork is numbered 7.5.226, above those, so it is not replaced and automatic updates can stay on. Arctic Fuse 3 3.4.0 asks for TMDb Helper 6.17.9 or newer, which 7.x satisfies. Do not install the other build over this one: it is an older version and has none of this fork's features.
 
 ---
 
@@ -103,7 +103,7 @@ Open **Settings → Accounts**. Each service signs in directly from TMDb Helper 
 ### Step 2 — MDBList (optional)
 
 1. **Authorize MDBList account…** — follow the on-screen code and QR code the same way.
-2. The sign-in is enough to open the MDBList lists (since 7.5.106), and from 7.5.114 TMDb Helper renews it by itself; a sign-in made with an older version has to be authorized once more to get this. You can enter your key instead, under Settings → API Keys → **MDbList API key**.
+2. The sign-in is enough to open the MDBList lists (since 7.5.106), and from 7.5.114 TMDb Helper renews it by itself; a sign-in made with an older version has to be authorized once more to get this. You can enter your key instead, under Settings → Accounts → API Keys → **MDbList API key**.
 3. **Account Info** shows the account and your quota.
 
 ### Step 3 — Simkl (optional)
@@ -130,7 +130,7 @@ Turn on at least **Get watched indicators and episode counts** for every service
 
 ### Step 5 — Cross-Service Sync (optional)
 
-In **Settings → Accounts → Cross-service sync**:
+In **Settings → Sync**:
 
 - **Mirror actions across enabled services** (off by default): marking watched, watchlist, rating or collection on one service is mirrored to the other enabled services. It needs any two of Trakt, MDBList, Simkl and WeTrakr (WeTrakr counts only while **Watched marks with WeTrakr** is On), and only applies to actions taken after you turn it on.
 - **Run when something changes** (off by default since 7.5.52): the reconciliation also starts about 20 seconds after you mark something watched or finish a video, and when a service in the sync reports new activity.
@@ -139,14 +139,14 @@ In **Settings → Accounts → Cross-service sync**:
 - **MDBList and Simkl resume points** (Off / Log only / On; default **Log only** since 7.5.52): copies between MDBList and Simkl the resume points that Trakt does not hold.
 - **Anime episodes from Simkl**, **Anime episodes to Simkl** and **Anime un-watches** (each Off / Log only / On; default Log only): carry anime watch history between Simkl and Trakt / MDBList. Log only writes what would happen to the Kodi log and changes nothing; see the User Guide, section 12.
 
-### Step 6 — Optional API keys (Settings → API Keys)
+### Step 6 — Optional API keys (Settings → Accounts, at the bottom)
 
-- **TMDb** works out of the box. A **TMDb user token** is only needed for the *TMDb User* menu (your own lists, ratings, watchlist).
+- **TMDb** works out of the box. Signing in to TMDb is only needed for the *TMDb User* menu (your own lists, ratings, watchlist): TMDb Helper asks when you use it, and can show a QR code for your phone.
 - **MDbList API key** adds MDBList ratings, also with MDBList switched off.
 - **OMDb API key** adds ratings from IMDb and Rotten Tomatoes.
-- **Fanart.tv client key** enables fanart.tv artwork (slower; the *Use fanart.tv for …* switches choose where).
-- **TVDb token** is used by the *TVDb* menu.
-- **Fill missing clearlogos and fanart from TheTVDB** (fanart.tv group; off by default) fills a missing clearlogo or fanart using the add-on's own TheTVDB login; no key has to be entered. It also adds TheTVDB rows to the item context menu's *Manage artwork* list (7.0.81).
+- **Fanart.tv client key** enables fanart.tv artwork (slower; the *Use fanart.tv for …* switches under General → Artwork choose where).
+- The *TVDb* menu needs no key.
+- **Fill missing clearlogos and fanart from TheTVDB** (General → Artwork; off by default) fills a missing clearlogo or fanart using the add-on's own TheTVDB login; no key has to be entered. It also adds TheTVDB rows to the item context menu's *Manage artwork* list (7.0.81).
 
 ---
 
@@ -157,11 +157,11 @@ In **Settings → Accounts → Cross-service sync**:
 | Add the repository source | Settings → File Manager → Add source → `https://minhgi.github.io/tmdbhelper-multiservice/` |
 | Install the repository add-on | Add-ons → Install from zip file → *your source* → `repository.tmdbhelper-multiservice-1.0.0.zip` |
 | Install TMDb Helper (and its modules) | Add-ons → Install from repository → TMDb Helper Multiservice → Video add-ons → TMDb Helper |
-| Install players | TMDb Helper → Settings → Players → Install players → Install from URL |
-| Set default players | TMDb Helper → Settings → Players → Default player for movies / episodes |
+| Install players | TMDb Helper → Settings → Playback → Install players → Install from URL |
+| Set default players | TMDb Helper → Settings → Playback → Default player for movies / episodes |
 | Sign in to Trakt / MDBList / Simkl / WeTrakr | TMDb Helper → Settings → Accounts → Authenticate / Authorize … |
 | Turn on watched marks | TMDb Helper → Settings → Accounts → *service* → Get watched indicators and episode counts |
-| Cross-Service Sync | TMDb Helper → Settings → Accounts → Cross-service sync |
+| Cross-Service Sync | TMDb Helper → Settings → Sync |
 | Back up settings | TMDb Helper → Tools → Backup and Reset → Backup Settings |
 | Force a sync | TMDb Helper → Tools → Sync Tools → Force a sync (shown only when Trakt, MDBList or Simkl is signed in) |
 | Read the changelog | TMDb Helper → Tools → Changelog |

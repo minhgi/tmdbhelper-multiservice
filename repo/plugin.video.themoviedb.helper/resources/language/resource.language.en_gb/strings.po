@@ -3269,15 +3269,15 @@ msgid "MDbList list '{}' deleted."
 msgstr ""
 
 msgctxt "#32601"
-msgid "Language and country, the MPAA prefix, and where TMDb Helper gets extra details and artwork (your local Kodi library and TMDb)."
+msgid "Language and country, the MPAA prefix, and where TMDb Helper gets extra details and artwork (your local Kodi library, TMDb, fanart.tv and TheTVDB)."
 msgstr ""
 
 msgctxt "#32602"
-msgid "What selecting an item does, and which unaired items, specials and season folders are hidden or flattened."
+msgid "The main menu, which items lists show or hide, Next Episodes and calendars, how long a page is, and what selecting an item does."
 msgstr ""
 
 msgctxt "#32603"
-msgid "Options for widgets: the next page item, hiding watched items, and how Next Aired and Next Episodes behave."
+msgid "The next page item, and what is saved or built in the background so widgets, rows and searches open faster."
 msgstr ""
 
 msgctxt "#32604"
@@ -3285,23 +3285,23 @@ msgid "Add items to your Kodi library: folders, automatic updates and Trakt list
 msgstr ""
 
 msgctxt "#32605"
-msgid "Your OMDb, MDBList, Fanart.tv, TVDb and TMDb keys and tokens, and how artwork lookups use them."
+msgid "Cross-Service Sync between Trakt, MDBList, Simkl and WeTrakr: watched marks, ratings, lists and resume points, and its notifications."
 msgstr ""
 
 msgctxt "#32606"
-msgid "Connect Trakt, MDBList, Simkl and WeTrakr, choose what each one syncs, and set up Cross-Service Sync."
+msgid "Connect Trakt, MDBList, Simkl and WeTrakr, choose what each one does, and enter your OMDb, MDBList and Fanart.tv keys."
 msgstr ""
 
 msgctxt "#32607"
-msgid "Choose the default players and install or configure the players used to play movies and episodes."
+msgid "Default players and installed players, playback started by other add-ons, the rating question, the scrobble notification and resume points."
 msgstr ""
 
 msgctxt "#32608"
-msgid "Item details and context menus: caching, page sizes, which context menu entries show, icon folders and notifications."
+msgid "Which entries the context menu shows, and how Sort by and Genre behave."
 msgstr ""
 
 msgctxt "#32609"
-msgid "Advanced options: dummy playback tuning, player rerouting, threads, cache locations and logging."
+msgid "Advanced options: dummy playback tuning, player rerouting, threads, cache locations, logging, item detail caching and icon folders."
 msgstr ""
 
 msgctxt "#32610"
@@ -4627,5 +4627,61 @@ msgstr ""
 
 msgctxt "#32943"
 msgid "No {} titles found in the pages checked"
+msgstr ""
+
+msgctxt "#32944"
+msgid "Language and region"
+msgstr ""
+
+msgctxt "#32945"
+msgid "Menus and lists"
+msgstr ""
+
+msgctxt "#32946"
+msgid "What lists show"
+msgstr ""
+
+msgctxt "#32947"
+msgid "Next episodes and calendars"
+msgstr ""
+
+msgctxt "#32948"
+msgid "Page length"
+msgstr ""
+
+msgctxt "#32949"
+msgid "Sort by and Genre"
+msgstr ""
+
+msgctxt "#32950"
+msgid "Widgets and speed"
+msgstr ""
+
+msgctxt "#32951"
+msgid "Sync"
+msgstr ""
+
+msgctxt "#32952"
+msgid "Basics"
+msgstr ""
+
+msgctxt "#32953"
+msgid "Watched marks"
+msgstr ""
+
+msgctxt "#32954"
+msgid "Ratings"
+msgstr ""
+
+msgctxt "#32955"
+msgid "Lists and status"
+msgstr ""
+
+msgctxt "#32956"
+msgid "Resume points"
+msgstr ""
+
+msgctxt "#32957"
+msgid "WeTrakr"
 msgstr ""
 
