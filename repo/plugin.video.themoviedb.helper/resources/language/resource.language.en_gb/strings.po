@@ -4198,7 +4198,7 @@ msgid "On carries Mark as watched or unwatched from the add-on menu on Trakt, MD
 msgstr ""
 
 msgctxt "#32828"
-msgid "Shows your WeTrakr account details: username, user ID, plan, member since and whether WeTrakr accepts this sign-in."
+msgid "Shows your WeTrakr account details."
 msgstr ""
 
 msgctxt "#32829"
@@ -4683,5 +4683,9 @@ msgstr ""
 
 msgctxt "#32957"
 msgid "WeTrakr"
+msgstr ""
+
+msgctxt "#32958"
+msgid "Turn Re-Use Language Invoker {}? The add-on needs a Kodi restart for this to take effect."
 msgstr ""
 

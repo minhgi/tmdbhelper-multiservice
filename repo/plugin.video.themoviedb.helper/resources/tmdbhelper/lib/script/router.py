@@ -43,6 +43,54 @@ def test_func():
     xbmcgui.Dialog().textviewer('TEST', f'{data}')
 
 
+ADDON_ID = 'plugin.video.themoviedb.helper'
+
+
+def _account_token(service):
+    import xbmcaddon
+    return xbmcaddon.Addon(ADDON_ID).getSettingString(f'{service}_token')  # a new Addon(): reads what the route just saved
+
+
+def _settings_controls(setting_id):
+    """
+    Control ids of a setting's category button and row in the settings window: categories count up from -200, rows from -179.
+    Hidden rows count too, and each new group takes two more ids (separator and heading).
+    """
+    import xbmcaddon
+    import xml.etree.ElementTree as ET
+    root = ET.parse(f"{xbmcaddon.Addon(ADDON_ID).getAddonInfo('path')}/resources/settings.xml").getroot()
+    for index, category in enumerate(root.iter('category')):
+        row = -179
+        for number, group in enumerate(category.findall('group')):
+            row += 2 if number else 0
+            for setting in group.findall('setting'):
+                if setting.get('id') == setting_id:
+                    return index - 200, row
+                row += 1
+
+
+def _reopen_settings(setting_id):
+    """ Open the settings again with the cursor on this setting """
+    import xbmc
+    if xbmc.Monitor().abortRequested():
+        return
+    controls = _settings_controls(setting_id)
+    xbmc.executebuiltin(f'Addon.OpenSettings({ADDON_ID})')
+    for control in controls or ():
+        xbmc.executebuiltin(f'SetFocus({control})')
+
+
+def _reopen_account_settings(route, token_before):
+    """ After an account button of the settings: open them again on Account Info when signed in, else on Authorize """
+    action, service = route.rsplit('_', 1)
+    token = _account_token(service)
+    if not token or (action == 'authenticate' and token == token_before):  # signed out, or the sign-in was cancelled
+        action = 'authenticate'
+    elif action == 'authenticate':
+        action = 'account_info'
+    _reopen_settings(f'{action}_{service}')
+
+
 class Script(object):
     def __init__(self, *args):
         self.params = {}
@@ -243,4 +291,11 @@ class Script(object):
         params_given = set(self.params.keys())
         route_taken = set.intersection(routes_available, params_given).pop()
         kodi_log(['lib.script.router - route_taken\t', route_taken], 0)
-        return self.routing_table[route_taken](**self.params)
+        if not self.params.get('from_settings'):  # only the settings buttons pass it: the context menu, skins and wizards do not open the settings
+            return self.routing_table[route_taken](**self.params)
+        if route_taken == 'toggle_reuselanguageinvoker':  # the one button here whose setting id is not its route
+            self.routing_table[route_taken](**self.params)
+            return _reopen_settings('reuselanguageinvoker_toggle')
+        token_before = _account_token(route_taken.rsplit('_', 1)[1])
+        self.routing_table[route_taken](**self.params)
+        _reopen_account_settings(route_taken, token_before)

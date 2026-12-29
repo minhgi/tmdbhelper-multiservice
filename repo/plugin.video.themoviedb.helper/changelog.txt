@@ -1,3 +1,12 @@
+v7.5.231
+- Changed: "Toggle Re-Use Language Invoker" (Expert settings) now asks first, with OK and Cancel, and says that a Kodi restart is needed; the settings then open again on that button.
+
+v7.5.230
+- Changed: after Authorize, Revoke or Account Info (Trakt, MDBList, Simkl, WeTrakr) the settings open again with the cursor on that service's button: Account Info when signed in, Authorize when signed out or the sign-in was cancelled.
+
+v7.5.229
+- Changed: the Account Info windows (Trakt, MDBList, Simkl, WeTrakr) now show the same rows in the same order. Added where the service gives them: plan, join date, requests used today and when the limit resets, login expiry, and movies, shows, episodes, ratings and collection numbers. When Trakt's summary shows only zeros, the numbers are counted from your Trakt lists. While a service is paused or unreachable, the rows of the last check are shown.
+
 v7.5.228
 - Fixed: Cross-Service Sync could stop part-way (often at 80%, Resume points) until Kodi was closed, after it had sent a rating or a dropped / on hold change to Simkl
 

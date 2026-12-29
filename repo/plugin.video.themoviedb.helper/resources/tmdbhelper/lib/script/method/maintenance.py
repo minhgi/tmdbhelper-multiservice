@@ -109,6 +109,7 @@ def toggle_reuselanguageinvoker():
     Kodi reads the option from addon.xml at startup only (a profile reload does not apply it), so the user restarts Kodi
     """
     import re
+    from xbmc import getLocalizedString
     from xbmcgui import Dialog
     from tmdbhelper.lib.addon.logger import kodi_log
     from tmdbhelper.lib.addon.plugin import ADDONNAME, get_localized, set_setting
@@ -121,12 +122,14 @@ def toggle_reuselanguageinvoker():
         Dialog().ok(ADDONNAME, get_localized(32737))
         return
     enable = match.group(2) != 'true'  # The file is the truth - flip what it says now
+    if not Dialog().yesno(ADDONNAME, get_localized(32958).format('ON' if enable else 'OFF'),
+                          nolabel=getLocalizedString(222), yeslabel=getLocalizedString(186)):  # Kodi's "Cancel" and "OK"
+        return
     if set_reuselanguageinvoker(enable) is None:
         Dialog().ok(ADDONNAME, get_localized(32737))
         return
     set_setting('reuselanguageinvoker_status', 'Enabled' if enable else 'Disabled', 'str')
     kodi_log(f'Re-Use Language Invoker switched {"on" if enable else "off"}', 1)
-    Dialog().ok(ADDONNAME, get_localized(32736).format('ON' if enable else 'OFF'))
 
 
 def sync_reuselanguageinvoker():

@@ -328,9 +328,7 @@ class SimklAPI(RequestAPI):
                                   permitted_types=permitted_types, trakt_style=trakt_style, global_sort=not trakt_style,
                                   shown_titles=True)  # Simkl's titles are not always the ones shown
 
-    def get_account_info(self):
-        if not self.user_token.value:
-            return None
-        return self.get_api_request_json(
-            f'{BASE_URL}/users/settings',
-            headers=self.auth_headers)
+    def account_read(self, path, method=None):
+        """ One read for the account window: the Response of any status, or None. Not through get_simple_api_request: Simkl's stats read is a
+        POST, which would throw away the saved list pages. A pause still holds it (RequestAPI.get_simple_api_request). """
+        return self._send(f'{BASE_URL}{path}', headers={**self.auth_headers, 'Content-Type': 'application/json'}, method=method)

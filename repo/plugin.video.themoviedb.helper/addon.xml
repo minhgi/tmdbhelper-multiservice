@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.228"
+version="7.5.231"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,13 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.228
+  <news>v7.5.231
+  - Changed: "Toggle Re-Use Language Invoker" (Expert settings) now asks first, with OK and Cancel, and says that a Kodi restart is needed; the settings then open again on that button
+v7.5.230
+  - Changed: after Authorize, Revoke or Account Info (Trakt, MDBList, Simkl, WeTrakr) the settings open again with the cursor on that service's button: Account Info when signed in, Authorize when signed out or the sign-in was cancelled
+v7.5.229
+  - The four Account Info windows show the same rows in the same order, with more account and watch numbers
+v7.5.228
   - Fixed: Cross-Service Sync could stop part-way (often at 80%) until Kodi was closed
 v7.5.227
   - Sort by and Genre are on home screen rows with every skin

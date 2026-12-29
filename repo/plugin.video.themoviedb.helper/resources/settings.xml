@@ -762,7 +762,7 @@
                 </setting>
                 <setting id="authenticate_trakt" type="action" label="32010" help="32648">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,authenticate_trakt)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,authenticate_trakt,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -784,7 +784,7 @@
                 </setting>
                 <setting id="account_info_trakt" type="action" label="32574" help="32649">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,account_info_trakt)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,account_info_trakt,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -802,7 +802,7 @@
                 </setting>
                 <setting id="revoke_trakt" type="action" label="32169" help="32650">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,revoke_trakt)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,revoke_trakt,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -964,7 +964,7 @@
                 </setting>
                 <setting id="authenticate_mdblist" type="action" label="32544" help="32659">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,authenticate_mdblist)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,authenticate_mdblist,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -986,7 +986,7 @@
                 </setting>
                 <setting id="account_info_mdblist" type="action" label="32574" help="32660">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,account_info_mdblist)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,account_info_mdblist,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -1004,7 +1004,7 @@
                 </setting>
                 <setting id="revoke_mdblist" type="action" label="32545" help="32661">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,revoke_mdblist)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,revoke_mdblist,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -1119,7 +1119,7 @@
                 </setting>
                 <setting id="authenticate_simkl" type="action" label="32555" help="32668">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,authenticate_simkl)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,authenticate_simkl,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -1141,7 +1141,7 @@
                 </setting>
                 <setting id="account_info_simkl" type="action" label="32574" help="32669">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,account_info_simkl)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,account_info_simkl,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -1159,7 +1159,7 @@
                 </setting>
                 <setting id="revoke_simkl" type="action" label="32556" help="32670">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,revoke_simkl)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,revoke_simkl,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -1259,7 +1259,7 @@
                 </setting>
                 <setting id="authenticate_wetrakr" type="action" label="32814" help="32818">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,authenticate_wetrakr)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,authenticate_wetrakr,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -1274,7 +1274,7 @@
                 </setting>
                 <setting id="account_info_wetrakr" type="action" label="32574" help="32828">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,account_info_wetrakr)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,account_info_wetrakr,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -1292,7 +1292,7 @@
                 </setting>
                 <setting id="revoke_wetrakr" type="action" label="32815" help="32819">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper,revoke_wetrakr)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper,revoke_wetrakr,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -2080,7 +2080,7 @@
                 </setting>
                 <setting id="reuselanguageinvoker_toggle" type="action" label="32734" help="32735">
                     <level>0</level>
-                    <data>RunScript(plugin.video.themoviedb.helper, toggle_reuselanguageinvoker)</data>
+                    <data>RunScript(plugin.video.themoviedb.helper, toggle_reuselanguageinvoker,from_settings)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
