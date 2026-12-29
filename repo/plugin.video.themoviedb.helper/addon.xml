@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.232"
+version="7.5.233"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.232
+  <news>v7.5.233
+  - Fixed: Account Info, when a service can't be read: the "as read" time is now never newer than the oldest row shown, also after a reading that got only some of the details.
+v7.5.232
   - Fixed: WeTrakr Account Info shows the account ID again (missing since 7.5.229)
 v7.5.231
   - Changed: "Toggle Re-Use Language Invoker" (Expert settings) now asks first, with OK and Cancel, and says that a Kodi restart is needed; the settings then open again on that button

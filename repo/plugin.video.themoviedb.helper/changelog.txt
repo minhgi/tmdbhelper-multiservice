@@ -1,3 +1,6 @@
+v7.5.233
+- Fixed: Account Info, when a service can't be read: the "as read" time is now never newer than the oldest row shown, also after a reading that got only some of the details.
+
 v7.5.232
 - Fixed: WeTrakr Account Info shows the account ID again (missing since 7.5.229).
 

@@ -316,10 +316,13 @@ def remember(path, values, who):
     if not who:
         return
     kept = {k: f'{v}' for k, v in values.items() if v not in (None, '', []) and k not in NOT_KEPT}
-    kept = {**remembered(path, who)[0], **kept}     # a detail not read this time keeps its last value
+    last, read_at = remembered(path, who)
+    if not read_at or all(key in kept for key in last):
+        read_at = int(time.time())  # while a value of an older read is left, the older time stays: it is the oldest row's
+    kept = {**last, **kept}     # a detail not read this time keeps its last value
     try:
         with open(path, 'w', encoding='utf-8') as handle:
-            json.dump({'layout': LAYOUT, 'values': kept, 'read_at': int(time.time()), 'who': who}, handle)
+            json.dump({'layout': LAYOUT, 'values': kept, 'read_at': read_at, 'who': who}, handle)
     except (OSError, TypeError, ValueError):
         pass
 
