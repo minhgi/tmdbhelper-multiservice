@@ -1,7 +1,10 @@
+import os
 import re
 import threading
+import time
 from contextlib import contextmanager
 import xbmc
+import xbmcvfs
 import jurialmunkey.plugin
 import jurialmunkey.parser
 from tmdbhelper.lib.addon.consts import LANGUAGES, IMAGEPATH_QUALITY_POSTER
@@ -19,6 +22,8 @@ PLUGINPATH = u'plugin://plugin.video.themoviedb.helper/'
 # object in that moment raises TypeError "Invalid setting type" or returns the default value (GitHub issue #19)
 SETTING_TRIES = 6
 SETTINGS_SOURCE = threading.local()
+SETTINGS_FILE_TRIES = 10  # 0.1 s apart
+_BROKEN_FILE = None  # the state of a settings file that stayed unreadable: not waited for again until it changes
 
 
 def _retry_setting(func, *args):
@@ -31,13 +36,50 @@ def _retry_setting(func, *args):
             xbmc.sleep(50)
 
 
+def _settings_file_state():
+    """ (stamp, whole): Kodi empties the settings file and writes it again on each save; whole = its closing tag is there """
+    try:
+        with open(xbmcvfs.translatePath(f'{ADDONDATA}settings.xml'), 'rb') as f:
+            info = os.fstat(f.fileno())
+            f.seek(max(0, info.st_size - 64))
+            tail = f.read().rstrip()
+    except FileNotFoundError:
+        return None, True  # nothing saved yet: the defaults are right
+    except OSError:
+        return None, False
+    return (info.st_mtime_ns, info.st_size), bool(tail.endswith(b'</settings>') or re.search(rb'<settings[^<>]*/>$', tail))
+
+
+def _new_plugin():
+    """ A newly loaded settings object, or None while the settings file stays broken. Kodi raises nothing when it reads the file in the middle of
+    a save: every setting then has its default value. So the file must be whole before the load, and the same after it.
+    time.sleep, not xbmc.sleep: a waiting Kodi call could run a queued settings callback in the middle of this read """
+    global _BROKEN_FILE
+    for attempt in range(SETTINGS_FILE_TRIES):
+        before = _settings_file_state()
+        plugin = _retry_setting(jurialmunkey.plugin.KodiPlugin, 'plugin.video.themoviedb.helper')
+        _retry_setting(plugin.get_setting, 'service_trakt')  # Kodi reads the file at the first request, not when the object is made
+        if before[1] and before == _settings_file_state():
+            return plugin
+        if before == _BROKEN_FILE:
+            break
+        if attempt < SETTINGS_FILE_TRIES - 1:
+            time.sleep(0.1)
+    if before != _BROKEN_FILE:
+        _BROKEN_FILE = before
+        xbmc.log('[plugin.video.themoviedb.helper]\nThe settings file could not be read whole, keeping the settings read before', xbmc.LOGINFO)
+    return plugin if before[0] is None else None  # no access to the file at all: nothing can be checked, use it as before 7.5.234
+
+
 @contextmanager
 def fresh_settings():
-    """ Settings read on this thread come from a newly loaded Addon object, which a save elsewhere does not reload under us """
+    """ Settings read on this thread come from a newly loaded Addon object, which a save elsewhere does not reload under us.
+    Gives False when the settings file stayed broken: the reads then come from the long-lived object """
     previous = getattr(SETTINGS_SOURCE, 'plugin', None)
-    SETTINGS_SOURCE.plugin = _retry_setting(jurialmunkey.plugin.KodiPlugin, 'plugin.video.themoviedb.helper')
+    plugin = _new_plugin()
+    SETTINGS_SOURCE.plugin = plugin or KODIPLUGIN
     try:
-        yield
+        yield plugin is not None
     finally:
         SETTINGS_SOURCE.plugin = previous
 
@@ -52,7 +94,7 @@ def get_current_setting(setting, mode='bool'):
     elsewhere cannot turn it back to its default for that one read. Text (tokens) keeps the long-lived object """
     if mode == 'str' or getattr(SETTINGS_SOURCE, 'plugin', None):
         return get_setting(setting, mode)
-    return _retry_setting(lambda: jurialmunkey.plugin.KodiPlugin('plugin.video.themoviedb.helper').get_setting(setting, mode))
+    return _retry_setting(lambda: (_new_plugin() or KODIPLUGIN).get_setting(setting, mode))
 
 
 def set_setting(setting, data, mode='bool'):

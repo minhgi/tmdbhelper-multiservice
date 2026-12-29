@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.5.233 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.5.235 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -170,6 +170,7 @@ Main changes only, newest first. Notes by version are in [`changelog.txt`](repo/
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.5.234–7.5.235 | Fixed: settings read while they were being saved could come back as their defaults (saved home rows were rebuilt at start, a switched-off service could count as on), and the MDbList sign-in could be lost or read as missing |
 | 7.5.229–7.5.233 | Account Info shows the same rows for Trakt, MDBList, Simkl and WeTrakr; after Authorize, Revoke or Account Info the settings open again on that button; the Re-Use Language Invoker button asks OK / Cancel first |
 | 7.5.228 | Fixed: Cross-Service Sync could stop part-way (often at 80%) until Kodi was closed, after it had sent a rating or a dropped / on hold change to Simkl |
 | 7.5.227 | Sort by and Genre are on home screen rows with any skin, not only Titan Bingie Mod and Bingie |

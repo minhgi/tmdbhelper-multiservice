@@ -31,10 +31,15 @@ def _num(value):
         return 0.0
 
 
+SAVE_TRIES = 5  # 0.5 s apart
+
+
 def _addon():
-    """ A fresh Addon object: another process may have rotated the login since this process read its settings """
-    import xbmcaddon
-    return xbmcaddon.Addon('plugin.video.themoviedb.helper')
+    """ A fresh Addon object that read the whole settings file, or None: another process may have rotated the login since this process read its
+    settings, and an object loaded while the file was being written reads only defaults and saves nothing """
+    from tmdbhelper.lib.addon.plugin import _new_plugin
+    plugin = _new_plugin()
+    return plugin._addon if plugin else None
 
 
 class MDbListPaginationLists(ListPagination):
@@ -152,16 +157,29 @@ class MDbList(RequestAPI):
         if not (__access__.has_access('internal') or __access__.has_access('mdblist')):
             return '', '', 0.0, ''  # the same gate as api_keys/mdblist.py: other add-ons do not get the sign-in
         addon = _addon()
+        if addon is None:
+            return '', '', 0.0, ''  # not the long-lived object: its old refresh token would be refused and read as a sign-out
         access, refresh, expires, owner = (f'{addon.getSettingString(key) or ""}'.strip() for key in LOGIN_KEYS)
         return access, refresh, _num(expires), owner
 
     @staticmethod
     def _write(**values):
+        """ False when nothing was written """
         if not (__access__.has_access('internal') or __access__.has_access('mdblist')):
-            return  # nor may they change it
+            return False  # nor may they change it
         addon = _addon()
+        if addon is None:
+            return False
         for key, value in values.items():
             addon.setSettingString(key, value)
+        return True
+
+    def _save(self, **values):
+        """ _write, tried again while the settings file is being written: a rotated refresh token that is not saved is lost """
+        for attempt in range(SAVE_TRIES):
+            if self._write(**values):
+                return
+            time.sleep(0.5)
 
     @staticmethod
     def _is_own(access, refresh, owner):
@@ -278,7 +296,7 @@ class MDbList(RequestAPI):
             return ''
         refresh = f'{data.get("refresh_token") or keep_refresh}'
         expires_in = _num(data.get('expires_in'))
-        self._write(mdblist_refresh_token=refresh,
+        self._save(mdblist_refresh_token=refresh,
                     mdblist_token_expires=f'{int(time.time() + expires_in)}' if expires_in else '',
                     mdblist_token_owner=_fingerprint(access) if refresh else '',
                     mdblist_token=access)
@@ -288,7 +306,7 @@ class MDbList(RequestAPI):
         return access
 
     def _clear_login(self):
-        self._write(mdblist_token_owner='', mdblist_refresh_token='', mdblist_token_expires='', mdblist_token='')  # never the API key
+        self._save(mdblist_token_owner='', mdblist_refresh_token='', mdblist_token_expires='', mdblist_token='')  # never the API key
 
     def _signed_out(self):
         self._clear_login()

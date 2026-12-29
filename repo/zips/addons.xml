@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.5.233" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.5.235" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -29,7 +29,11 @@
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.233
+  <news>v7.5.235
+  - Fixed: the MDbList sign-in could be lost or read as missing when settings were being saved at the same moment
+v7.5.234
+  - Fixed: when settings were being saved at the same moment, they could all be read as their defaults for a moment; saved home rows were then rebuilt at start, and a switched-off service could count as on
+v7.5.233
   - Fixed: Account Info, when a service can't be read: the "as read" time is now never newer than the oldest row shown, also after a reading that got only some of the details.
 v7.5.232
   - Fixed: WeTrakr Account Info shows the account ID again (missing since 7.5.229)

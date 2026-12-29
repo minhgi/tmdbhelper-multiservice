@@ -35,19 +35,26 @@ class UpdateMonitor(xbmc.Monitor):
 
     def __init__(self):
         super().__init__()
+        self._widget_settings_state = self._trakt_on = self._menu_state = None
         try:
-            self._widget_settings_state = get_widget_settings_state()
-        except Exception:
-            self._widget_settings_state = None
-        try:
-            from tmdbhelper.lib.addon.plugin import get_setting
-            self._trakt_on = bool(get_setting('service_trakt'))
-        except Exception:
-            self._trakt_on = None
-        try:
-            self._menu_state = self._get_menu_state()
-        except Exception:
-            self._menu_state = None
+            from tmdbhelper.lib.addon.plugin import fresh_settings
+            with fresh_settings():  # the baseline must not be taken from a settings file that is being written
+                try:
+                    self._widget_settings_state = get_widget_settings_state()
+                except Exception:
+                    self._widget_settings_state = None
+                try:
+                    from tmdbhelper.lib.addon.plugin import get_setting
+                    self._trakt_on = bool(get_setting('service_trakt'))
+                except Exception:
+                    self._trakt_on = None
+                try:
+                    self._menu_state = self._get_menu_state()
+                except Exception:
+                    self._menu_state = None
+        except Exception as exc:
+            from tmdbhelper.lib.addon.logger import kodi_log
+            kodi_log(f'UpdateMonitor: settings could not be read at start: {exc}', 1)
 
     @staticmethod
     def _get_menu_state():
@@ -176,8 +183,9 @@ class UpdateMonitor(xbmc.Monitor):
         """Language, artwork or watch-service setting changed: make the skins ask for their widgets again.
         Compared with the last state because the add-on also writes its own settings (tokens, flags) and each write comes here."""
         from tmdbhelper.lib.addon.plugin import fresh_settings
-        with fresh_settings():  # the service's own Addon object is being reloaded while settings are saved (GitHub issue #19)
-            self._react_to_settings()
+        with fresh_settings() as whole:  # the service's own Addon object is being reloaded while settings are saved (GitHub issue #19)
+            if whole:  # else the file is still being written: the save that finishes it sends the next notice
+                self._react_to_settings()
 
     def _react_to_settings(self):
         self._check_trakt_switch()
