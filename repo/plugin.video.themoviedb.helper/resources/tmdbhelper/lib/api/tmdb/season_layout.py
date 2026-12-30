@@ -45,8 +45,9 @@ def _cache_stamp(path):
 
 
 def _cache_read(path):
-    """(True, entries) from the file; no file is a clean (True, {}); a file that cannot be read or parsed right now (another process is
-    replacing it) is (False, {}): that is NOT the same as an empty cache and must never be written back as one."""
+    """(True, entries) from the file; no file is a clean (True, {}); a file that cannot be opened right now (another process is
+    replacing it) is (False, {}): that is NOT the same as an empty cache and must never be written back as one. A file that was read but
+    whose content is damaged (not JSON, not a dict) is (None, {}): _cache_save may replace it."""
     if not path:
         return True, {}
     import os
@@ -56,7 +57,9 @@ def _cache_read(path):
         import json
         with open(path, 'r', encoding='utf-8') as f:
             data = json.load(f)
-        return (True, data) if isinstance(data, dict) else (False, {})
+        return (True, data) if isinstance(data, dict) else (None, {})
+    except ValueError:
+        return None, {}    # read, but not JSON / not UTF-8: JSONDecodeError and UnicodeDecodeError are ValueErrors
     except Exception:
         return False, {}
 
@@ -88,7 +91,8 @@ def _remove_quietly(path):
 def _cache_save(tmdb_id, layout):
     """Remember a layout (None = the show keeps its seasons) for CACHE_TTL. Never raises; a lost write only costs a TMDb request.
     The file is read again right before it is written and the answer is added to what other processes put there meanwhile (the newer
-    entry of a show wins); a file that cannot be read is not overwritten, so one failed read never wipes every other show. """
+    entry of a show wins); a file that cannot be opened is not overwritten, so one failed read never wipes every other show. A damaged
+    one is replaced, after a second look finds the same unchanged file still damaged (it used to stay damaged for good). """
     import time
     global _file_cache, _file_stamp
     try:
@@ -102,8 +106,11 @@ def _cache_save(tmdb_id, layout):
             return
         ok, disk = _cache_read(path)
         if not ok:
+            stamp = _cache_stamp(path)
             time.sleep(0.05)
             ok, disk = _cache_read(path)
+            if ok is None and stamp and stamp == _cache_stamp(path):
+                ok = True      # damaged, and nobody is replacing it: start a new file
         if not ok:
             return
         cache = dict(disk)

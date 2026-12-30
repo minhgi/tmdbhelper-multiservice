@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.6.4"
+version="7.6.5"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.6.4
+  <news>v7.6.5
+  - Fixed: a damaged season layout file is now replaced; before, it stayed damaged and shows split into seasons were looked up again every time
+v7.6.4
   - Fixed: "now playing" is closed again when a service did not answer the start and you go back to the first 1% before stopping
 v7.6.3
   - New: Tools > Sync Tools > Clean up MDBList In Progress removes finished titles still shown as in progress (you see the list first)
