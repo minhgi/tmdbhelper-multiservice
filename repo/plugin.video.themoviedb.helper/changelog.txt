@@ -1,3 +1,6 @@
+v7.6.2
+- Fixed: MDBList kept showing a finished title as playing for a while after it was marked watched.
+
 v7.6.1
 - Fixed: MDBList marked a title watched when it was paused or resumed at 80% or later; only stopping at 75% or later marks it now.
 - Fixed: Cross-Service Sync no longer copies resume points of 80% or more to MDBList, which took them as watched.

@@ -675,6 +675,7 @@ class MDbListScrobbler(PlayerScrobbler):
     service_name = 'MDBList'
     _refreshes_on_report = True  # _mark_watched reloads the lists itself
     _start_pending = False  # a start is owed: posted once a playing time is measured (see _post_start)
+    _session_open = False  # a start went out and no pause after it (see _close_session)
 
     notice_key = 'mdblist'
 
@@ -819,8 +820,29 @@ class MDbListScrobbler(PlayerScrobbler):
         response = self.mdblist_api.get_api_request(url, postdata=payload, method='json', headers=self.mdblist_api.auth_headers)
         if response is None:
             kodi_log(f'MDBList scrobble/pause was not accepted: {payload}', 1)
+        else:
+            self._session_open = False
         self._log_scrobble('pause', response)
         self._update_progress_in_db(self.progress)
+
+    def _close_session(self):
+        """End the session a start opened, just before the watched mark goes out (after it MDBList ignores a pause). sync/watched does not
+        end a session, so the finished title stays "now playing" until the session runs out. The pause marks nothing (_unmarked); the row
+        it leaves is taken off In Progress by the mark and by _clear_progress_in_db. No notice, no local resume row, and a failure never
+        holds the mark back."""
+        if not self._session_open:
+            return
+        self._session_open = False
+        try:
+            payload = self._pause_payload()
+            if not payload:
+                return
+            url = self.mdblist_api.get_request_url('scrobble', 'pause', **self._unmarked(payload))
+            response = self.mdblist_api.get_api_request(url, postdata=payload, method='json', headers=self.mdblist_api.auth_headers)
+            kodi_log(f'Scrobble MDBList close session {self._item_label} at {self.progress:.1f}%: '
+                     + ('sent' if response is not None else 'not accepted'), 1)
+        except Exception as exc:
+            kodi_log(f'Scrobble MDBList close session {self._item_label}: failed - {type(exc).__name__}: {exc}', 1)
 
     def _mark_watched(self):
         if not get_setting('service_mdblist'):
@@ -837,6 +859,7 @@ class MDbListScrobbler(PlayerScrobbler):
         payload = item.build_payload()
         if not payload:
             return
+        self._close_session()
         url = self.mdblist_api.get_request_url('sync', 'watched')
         response = self.mdblist_api.get_api_request(url, postdata=payload, method='json', headers=self.mdblist_api.auth_headers)
         self._log_scrobble('watched', response)
@@ -872,11 +895,12 @@ class MDbListScrobbler(PlayerScrobbler):
                 return  # still owed: the next position update retries
             self._start_pending = False
             if self.progress >= 75:
-                return  # at the watched point: MDBList marks on a start at 80%, and stop() (sync/watched) would leave the session open
+                return  # at the watched point: MDBList marks on a start at 80%, and stop() would only have to close this session again
             payload = self._pause_payload()  # same body as a pause: the item and its progress
             if not payload:
                 return
             url = self.mdblist_api.get_request_url('scrobble', 'start')
+            self._session_open = True  # before the post: one that times out may still have reached the service
             response = self.mdblist_api.get_api_request(url, postdata=payload, method='json', headers=self.mdblist_api.auth_headers)
             self._log_scrobble('start', response)
 
