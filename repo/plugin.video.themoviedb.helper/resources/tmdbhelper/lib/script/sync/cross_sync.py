@@ -1118,38 +1118,68 @@ def mirror_watched_to_wetrakr(tmdb_type, tmdb_id, season, episode, remove):
         kodi_log(f'cross_sync mirror_watched_to_wetrakr error: {type(exc).__name__}: {exc}', 2)
 
 
+def _wetrakr_unwatch_nested(seasons, episodes):
+    """(whole season numbers, season entries for remove/all). A season with no ticked episode is left out: by its number alone it would
+    lose every play."""
+    whole = sorted({int(s) for s in seasons})
+    return whole, [{'number': s} for s in whole] + _wetrakr_nested({s: n for s, n in episodes.items() if int(s) not in whole})
+
+
+def _wetrakr_removed_text(replies):
+    try:
+        removed = replies[0].json()['removed']
+        plays = removed.get('plays')
+        count = len(plays) if isinstance(plays, list) else int(removed['watched']['episodes'])
+    except Exception:
+        count = 0
+    return f'{count} removed' if count else 'done'
+
+
+@_drops_episode_lists
+def send_bulk_unwatched_to_wetrakr(api, tmdb_id, seasons, episodes):
+    """One remove/all for the ticked seasons / episodes of ONE show. Returns (ok, text, changed). Never a whole show: without a nested
+    season the request would wipe every play of the show, so nothing ticked = no request."""
+    try:
+        whole, nested = _wetrakr_unwatch_nested(seasons, episodes)
+        if not nested or not int(tmdb_id):
+            return False, 'failed', False
+        what = f'unwatched marks for picked seasons / episodes of tv {tmdb_id}'
+        body = {'shows': [{'ids': {'tmdb': int(tmdb_id)}, 'status': 'watched', 'seasons': nested}]}
+        from tmdbhelper.lib.script.sync.wetrakr_sync import clear_paused_in_scope  # the paused rows of the ticked seasons / episodes go first (7.5.61)
+        clear_paused_in_scope(api, tmdb_id, seasons=whole, episodes={s: n for s, n in episodes.items() if int(s) not in whole})
+        replies = []
+        status = _wetrakr_write(api, '/sync/tracking/remove/all', body, what, replies)
+        if status == 'failed':
+            from tmdbhelper.lib.addon import outbox
+            if outbox.saved_recently('wetrakr'):
+                return False, 'saved - it will be sent when WeTrakr answers again', False
+            return False, 'failed', False
+        _wetrakr_refresh_local(api)
+        _wetrakr_resync_watched(api)
+        if status != 'ok':
+            return True, 'nothing to remove there', False
+        return True, _wetrakr_removed_text(replies), True
+    except Exception as exc:
+        kodi_log(f'cross_sync send_bulk_unwatched_to_wetrakr error: {type(exc).__name__}: {exc}', 2)
+        return False, 'failed', False
+
+
 @_drops_episode_lists
 def mirror_bulk_unwatched_to_wetrakr(tmdb_id, seasons, episodes):
-    """The ticked seasons / episodes of the Unwatched seasons / episodes pickers, in one request. Never a whole show: without a nested
-    season the request would wipe every play of the show, so nothing is sent then. Returns (ok, text) for the result dialog, or None."""
+    """The ticked seasons / episodes of the Unwatched seasons / episodes pickers of another service, copied to WeTrakr in one request.
+    Returns (ok, text) for the result dialog, or None."""
     try:
         mode = _wetrakr_menu_mode()
         if not mode:
             return None
-        whole_seasons = sorted({int(s) for s in seasons})
-        nested = [{'number': s} for s in whole_seasons]
-        for season, numbers in sorted(episodes.items(), key=lambda pair: int(pair[0])):
-            if int(season) not in whole_seasons and numbers:
-                nested.append({'number': int(season), 'episodes': [{'number': int(n)} for n in sorted(numbers, key=int)]})
+        nested = _wetrakr_unwatch_nested(seasons, episodes)[1]
         api = _wetrakr_client() if nested else None
         if not api:
             return None
-        what = f'unwatched marks for picked seasons / episodes of tv {tmdb_id}'
         if mode == 1:
-            _wetrakr_menu_log(f'log only: On would send the {what} to WeTrakr: {nested}')
+            _wetrakr_menu_log(f'log only: On would send the unwatched marks for picked seasons / episodes of tv {tmdb_id} to WeTrakr: {nested}')
             return None
-        body = {'shows': [{'ids': {'tmdb': int(tmdb_id)}, 'status': 'watched', 'seasons': nested}]}
-        from tmdbhelper.lib.script.sync.wetrakr_sync import clear_paused_in_scope  # the paused rows of the ticked seasons / episodes go first (7.5.61)
-        clear_paused_in_scope(api, tmdb_id, seasons=whole_seasons, episodes={s: n for s, n in episodes.items() if int(s) not in whole_seasons})
-        status = _wetrakr_write(api, '/sync/tracking/remove/all', body, what)
-        if status == 'failed':
-            from tmdbhelper.lib.addon import outbox
-            if outbox.saved_recently('wetrakr'):
-                return False, 'saved - it will be sent when WeTrakr answers again'
-            return False, 'failed'
-        _wetrakr_refresh_local(api)
-        _wetrakr_resync_watched(api)
-        return True, 'done' if status == 'ok' else 'nothing to remove there'
+        return send_bulk_unwatched_to_wetrakr(api, tmdb_id, seasons, episodes)[:2]
     except Exception as exc:
         kodi_log(f'cross_sync mirror_bulk_unwatched_to_wetrakr error: {type(exc).__name__}: {exc}', 2)
         return False, 'failed'
