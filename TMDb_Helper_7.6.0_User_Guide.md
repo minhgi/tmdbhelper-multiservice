@@ -1,6 +1,6 @@
-# TMDb Helper 7.5.160 — Complete Features & Functions Guide
+# TMDb Helper 7.6.0 — Complete Features & Functions Guide
 
-**Version:** 7.5.160 (Enhanced Fork — Personal Build)
+**Version:** 7.6.0 (Enhanced Fork — Personal Build)
 **Platform:** Kodi 20 (Nexus) and above; developed and live-tested on Kodi 22
 **Base add-on:** [jurialmunkey's TMDb Helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper)
 **License:** GNU GPL v3
@@ -46,14 +46,14 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 - **Tools menu, Account Info screens, a description under every setting and menu row.**
 - **Players pack** hosted in the repository.
 
-**Installing:** see `TMDb_Helper_7.5.160_Install_Instructions.md`. Section 3 below summarises it.
+**Installing:** see `TMDb_Helper_7.6.0_Install_Instructions.md`. Section 3 below summarises it.
 
 ### Requirements
 
 | Requirement | Detail |
 |---|---|
 | Kodi | 20 (Nexus) or newer (the add-on asks for Python API 3.0.1); tested on Kodi 22 |
-| Add-on dependencies | `script.module.jurialmunkey`, `script.module.infotagger` (hosted in the repository), plus `requests`, `pil`, `addon.signals`, `beautifulsoup4` from Kodi's own repository |
+| Add-on dependencies | `script.module.jurialmunkey` 1.0.4 or newer, `script.module.infotagger` (hosted in the repository), plus `requests`, `pil`, `addon.signals`, `beautifulsoup4` from Kodi's own repository |
 | To play titles | A player add-on, and a player file for it (see section 8) |
 | Optional | Trakt, MDBList, Simkl and WeTrakr accounts; OMDb, fanart.tv and TVDb keys |
 
@@ -61,7 +61,7 @@ TMDb Helper is a **browsing and widget add-on for Kodi**. It turns the data on T
 
 ## 2. What's New Since the v6.0.81 README
 
-The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.160. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
+The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.6.0. The complete per-version list is in `changelog.txt`; Kodi also shows it under **Tools → Changelog**.
 
 ### Seren parity and sync engine (6.0.82–6.0.121)
 
@@ -513,6 +513,14 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.5.1
 - **Settings regrouped into nine pages (7.5.225–7.5.226).** General, Menus and lists, Context menu, Widgets and speed, Playback, Accounts (the API keys are at the bottom), Sync, Library and Expert; the old API Keys and Other pages are gone. No setting was added, removed or renamed, and your choices are kept.
 - **Sort by and Genre on movie and TV lists (7.5.203–7.5.223).** Two context menu entries, both off until you turn them on in Settings → Context menu (Show Genre in the context menu, Show Sort by in the context menu). They work in opened lists and, since 7.5.227, on home screen rows with any skin (before that only with the Titan Bingie Mod and Bingie skins). The add-on has to be able to tell that a row is a home row, so on some skins the entries may be missing or do nothing, or a pick may show only after the row reloads. Genre sits above Sort by; anime lists have their own 62 choices and the Asian lists their own set. Your own lists (watchlist, history, collection, user lists) are sorted and filtered as a whole; on most other lists it is the titles of each page. When a genre leaves an opened list short, it is filled from the pages after it (up to 10 more pages or about 6 seconds), so a rare genre can still show only a few titles, or a message such as "No News titles found in the pages checked". A pick lasts until you leave the list unless Settings → Context menu → Remember sort and genre choice is on; widget rows always keep it. Choose All genres or Default order to clear a pick. Episode and season lists, search-as-you-type rows and most rows in the information dialog have neither entry.
 - **Simkl list pages (7.5.213).** Going to the next page of a Simkl list reuses what Simkl sent for up to 10 minutes instead of asking again, because Simkl has a daily request limit. A change made on simkl.com or another device can take that long to show on later pages.
+- **Saved lists open faster (7.5.165–7.5.192).** Saved season, episode and search lists are kept much longer and stored compressed (limit 50 MB). Watching or editing one show no longer discards the lists of other shows, and add-on updates and most setting changes keep them. After you watch or mark a title, the lists it ended are built again in the background, not while a video plays. Home rows stay saved across a Kodi restart. After Kodi starts, recently used items are loaded into memory in the background. A mark made on another device can take longer to show on a row you did not touch.
+- **After a Cross-Service Sync run (7.5.161).** Widgets are no longer reloaded when a sync run ends, so their watched marks can stay old until the next play, mark or restart.
+- **Playback starts sooner (7.5.174).** Players that open a direct address (Seren, POV and others) start about 2 seconds sooner. The next episode is prepared for Up Next only when Up Next is installed and enabled.
+- **Play button and long anime seasons (7.5.186–7.5.188).** The Play button on a show's info page offers the next unwatched episode. Anime numbered as one long season (Jujutsu Kaisen episodes 25 to 47) is tracked on the right season and episode in Simkl, including by Cross-Service Sync.
+- **Episode lists (7.5.194).** They show the rating followed by the duration on the right, in skins that have that column, such as Estuary.
+- **Account windows and the invoker button (7.5.229–7.5.231).** The Account Info windows of Trakt, MDBList, Simkl and WeTrakr show the same rows in the same order, each where the service gives it: plan, join date, requests used today and when the limit resets, login expiry, and movie, show, episode, rating and collection numbers. After Authorize, Revoke or Account Info the settings open again on that button. "Toggle Re-Use Language Invoker" asks OK or Cancel first and says that a Kodi restart is needed.
+- **Fixes (7.5.228–7.5.236).** Cross-Service Sync no longer stops part-way after sending a rating or a Dropped / On Hold change to Simkl. Settings and the MDBList sign-in are no longer read as defaults or lost while settings are being saved. Turning *Next page item* on or off rebuilds widgets that were already saved.
+- **7.6.0.** A new version number for the many changes since 7.5.0; the code is the same as 7.5.236.
 
 ## 3. First-Time Setup
 
@@ -1135,7 +1143,7 @@ See section 13. Defaults: update after adding **on**, daily auto-update **off**.
 |---|---|
 | **Dummy ResolvedURL** | Dummy video duration (1.0 s) · Delay after resolving (1.0 s) · Stop before attempting playback (on) · Restrict to library strm (off) |
 | **Player** | Reroute PlayMedia to xbmc.Player() (on) · Recache Kodi Library details when building players (off) |
-| **Other** | Re-Use Language Invoker status and toggle button (off; restart Kodi to apply) · Use alternative TMDb API url (off; uses api.tmdb.org) · Max concurrent threads (0 = unlimited) · Cache database location · Cache image location · Delete cache · Backup Settings & Data · Restore Settings & Data |
+| **Other** | Re-Use Language Invoker status and toggle button (off; the button asks OK or Cancel first; restart Kodi to apply) · Use alternative TMDb API url (off; uses api.tmdb.org) · Max concurrent threads (0 = unlimited) · Cache database location · Cache image location · Delete cache · Backup Settings & Data · Restore Settings & Data |
 | **Debug** | Log timer reports for directories (off) · Debug logging (off) · Log output of TMDb / Trakt request |
 | **Details** | Configure provider data allowlist · Container content fallback for service listitems without mediatypes (off) · Readahead caching of service listitems (off) · Refresh cached Kodi Library details |
 | **Artwork** | Genre icons folder (TMDb) · Genre icon folder (Trakt) · Provider icons folder (TMDb) |
@@ -1194,7 +1202,7 @@ Calendar windows are opened with `RunPlugin(...)`, not as a folder, because the 
 
 ### Dependency note
 
-If a Kodi build resolves TMDb Helper's modules from another repository, the newest version found wins. `script.module.jurialmunkey` 1.0.3 (a fork) and `script.module.infotagger` 0.0.8 are the versions this repository carries; the add-on asks for 1.0.1 and 0.0.5 or newer.
+If a Kodi build resolves TMDb Helper's modules from another repository, the newest version found wins. `script.module.jurialmunkey` 1.0.4 (a fork) and `script.module.infotagger` 0.0.8 are the versions this repository carries; the add-on asks for 1.0.4 and 0.0.5 or newer.
 
 ### Reporting a problem
 
@@ -1202,4 +1210,4 @@ Turn on **Debug logging** (Settings → Expert), repeat the problem, then attach
 
 ---
 
-*On 2026-11-28 the statements corrected that day were checked against the 7.5.52 source and `settings.xml` (not re-tested in Kodi). Earlier checks: source-verified against the 6.0.215 add-on source (`basedir.py`, `settings.xml`, `strings.po`, `router.py`, `players.py`, `downloader.py`, `bridge_sync.py`, `cronjob.py`, `context.py`, `changelog.txt`). Live-confirmed: the players install through Install players → Install from URL; the Left / Right keys page empty days and months in the calendar windows; the Anime and Asian calendar windows open from the shortcut links above; the calendar air time, Today button, badges and watched tick; the anime list matching (first build and saved-table build) and Simkl Next Up for anime (All Next Up, Anime Progress and Movies and TV Shows Progress) on one account. The Simkl-based Asian Drama and Anime TV calendars, the anime score properties (with the Titan Bingie Mod footer labels) and the Anime Recommendations list were live-checked on that account too. The 6.0.216–7.0.2 changes (the monitor properties, the placeholder route and the MDBList Next Up rules) were checked against the add-on source (`listitemtools.py`, `consts.py`, `container.py`, `mdblist/lists.py`); the Cast row in Arctic Fuse 3 was live-tested on 6.0.216, the stats route on 7.0.0, a 229-list sweep of the MDBList, Simkl, Anime and Asian lists on 7.0.0, and MDBList Next Up on the author's account with 7.0.1 and 7.0.2. The 7.0.3–7.0.6 changes (the Re-Use Language Invoker switch, the row cache and the background page build) were live-tested on the author's PC Kodi 22 test install, and the speed figures were read from the kodi.log of an Nvidia Shield running 7.0.4 and timing builds of 7.0.5 and 7.0.6; the new switches were not exercised on the Shield's screen. The 7.0.7 thread-leak fix was measured on the author's Windows PC (Kodi 21.3) by counting the kodi.exe handles over repeated idle and browsing runs; it was copied to the Shield but not tested there. The rest is source-verified only and was not each exercised on a live account.*
+*2026-12-29: brought up to 7.6.0 from the changelog (not re-tested in Kodi for this update). On 2026-11-28 the statements corrected that day were checked against the 7.5.52 source and `settings.xml` (not re-tested in Kodi). Earlier checks: source-verified against the 6.0.215 add-on source (`basedir.py`, `settings.xml`, `strings.po`, `router.py`, `players.py`, `downloader.py`, `bridge_sync.py`, `cronjob.py`, `context.py`, `changelog.txt`). Live-confirmed: the players install through Install players → Install from URL; the Left / Right keys page empty days and months in the calendar windows; the Anime and Asian calendar windows open from the shortcut links above; the calendar air time, Today button, badges and watched tick; the anime list matching (first build and saved-table build) and Simkl Next Up for anime (All Next Up, Anime Progress and Movies and TV Shows Progress) on one account. The Simkl-based Asian Drama and Anime TV calendars, the anime score properties (with the Titan Bingie Mod footer labels) and the Anime Recommendations list were live-checked on that account too. The 6.0.216–7.0.2 changes (the monitor properties, the placeholder route and the MDBList Next Up rules) were checked against the add-on source (`listitemtools.py`, `consts.py`, `container.py`, `mdblist/lists.py`); the Cast row in Arctic Fuse 3 was live-tested on 6.0.216, the stats route on 7.0.0, a 229-list sweep of the MDBList, Simkl, Anime and Asian lists on 7.0.0, and MDBList Next Up on the author's account with 7.0.1 and 7.0.2. The 7.0.3–7.0.6 changes (the Re-Use Language Invoker switch, the row cache and the background page build) were live-tested on the author's PC Kodi 22 test install, and the speed figures were read from the kodi.log of an Nvidia Shield running 7.0.4 and timing builds of 7.0.5 and 7.0.6; the new switches were not exercised on the Shield's screen. The 7.0.7 thread-leak fix was measured on the author's Windows PC (Kodi 21.3) by counting the kodi.exe handles over repeated idle and browsing runs; it was copied to the Shield but not tested there. The rest is source-verified only and was not each exercised on a live account.*
