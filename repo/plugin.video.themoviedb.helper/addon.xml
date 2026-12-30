@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.235"
+version="7.5.236"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.235
+  <news>v7.5.236
+  - Fixed: turning "Next page item" on (or off) now rebuilds widgets that were already saved; they could stay without the Next Page item
+v7.5.235
   - Fixed: the MDbList sign-in could be lost or read as missing when settings were being saved at the same moment
 v7.5.234
   - Fixed: when settings were being saved at the same moment, they could all be read as their defaults for a moment; saved home rows were then rebuilt at start, and a switched-off service could count as on

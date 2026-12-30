@@ -9,7 +9,7 @@ import xbmc
 from tmdbhelper.lib.items.context import CONTEXT_MENU_SWITCHES
 
 WIDGET_SETTINGS = (
-    'fanarttv_enfallback', 'fanarttv_secondpref', 'fanarttv_lookup', 'widget_fanarttv_lookup',
+    'fanarttv_enfallback', 'fanarttv_secondpref', 'fanarttv_lookup', 'widget_fanarttv_lookup', 'widgets_nextpage',
     'service_fanarttv_lookup', 'tvdb_artwork', 'force_english_plot_fallback',
     'service_trakt', 'service_mdblist', 'service_simkl',
     'trakt_watchedindicators', 'mdblist_watchedindicators', 'simkl_watchedindicators',

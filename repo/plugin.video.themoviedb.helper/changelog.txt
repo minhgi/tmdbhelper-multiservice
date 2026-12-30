@@ -1,3 +1,6 @@
+v7.5.236
+- Fixed: turning "Next page item" on (or off) now rebuilds widgets that were already saved; they could stay without the Next Page item.
+
 v7.5.235
 - Fixed: the MDbList sign-in could be lost or read as missing when settings were being saved at the same moment.
 

@@ -87,6 +87,7 @@ def _get_settings_salt(row=False):
         sort += '|skep=1'  # Simkl episode resume points are in the local data from 7.0.109, so rows built before show no Simkl bar; always present, so every cache built before it is rebuilt once
         sort += '|hw=1' if get_setting('widgets_hidewatched') else '|hw=0'  # In Progress show paths changed in 7.0.74 and carry this setting; always present, so every cache built before it is rebuilt once
         sort += '|wftv=1' if not row and get_setting('widget_fanarttv_lookup') else ''  # default off (rows already carry the lookup setting below)
+        sort += '|np=1' if not row and get_setting('widgets_nextpage') else ''  # 7.5.236: a saved widget holds its Next Page item or not (GitHub #25); default off, rows never depend on it
         from tmdbhelper.lib.items.context import menu_switches_off
         off = menu_switches_off()
         sort += f'|cmoff={off}' if off else ''  # a saved row holds its context menu
