@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.6.5 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.6.6 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -65,7 +65,7 @@ The full per-version list of changes is in [`changelog.txt`](repo/plugin.video.t
 ### WeTrakr Service
 - **Auth:** device-code sign-in with a QR code (`wetrakr.com/activate`); TMDb Helper's own app key is built in, no client secret is used
 - **Watched indicators:** local database (marks, resume points, ratings), refreshed only when WeTrakr reports a change on the account
-- **Context menu:** set as watched / unwatched, reset resume position, add or change rating, watchlist (Plan to Watch), drop, put on hold (shows)
+- **Context menu:** set as watched / unwatched, unwatched seasons and episodes, reset resume position, add or change rating, watchlist (Plan to Watch), drop, put on hold (shows)
 - **Scrobbler:** start, pause, seek and stop, marking watched at 75%; silent while `script.wetrakr` reports the same plays
 - **Menus:** In-Progress, In-Progress Episodes, Next Up (with Anime / Asian / other progress menus), Watching, Plan to Watch, Recently Watched, On Hold, Dropped
 - **Also:** Up Next source, Hide watched for In-Progress shows, two-way watched-mark sync with WeTrakr plus WeTrakr watchlist / collection, resume points, ratings and menu-action sync and Simkl ratings (each Log only by default)
