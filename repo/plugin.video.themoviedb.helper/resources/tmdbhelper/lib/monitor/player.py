@@ -352,7 +352,8 @@ class PlayerScrobbler():
         self._notice(action, response)
 
     MIN_PROGRESS_SENT = 1.0      # percent: below this no resume point is saved on any service
-    _start_confirmed = False     # the service accepted a start: only then is there anything to end or remove below 1%
+    _start_confirmed = False     # the service accepted a start: only then is there anything to remove below 1%
+    _starts_out = 0              # starts sent and not refused: the service may be showing the item as playing
     _trakt_start_pending = False
     _seek_repost = False         # the owed start is a skip re-post: no notice
 
@@ -373,9 +374,19 @@ class PlayerScrobbler():
         point went with that start, so the one the stop leaves is taken off again """
         return bool(self._start_confirmed and not self.external and self.current_time and self.progress < self.MIN_PROGRESS_SENT)
 
-    def _note_start(self, response):
-        if response is not None and getattr(response, 'status_code', 200) < 300:
+    def _start_sending(self):
+        """ Call just before a start goes out: a stop can overtake its answer, and one never answered may still have arrived """
+        self._starts_out += 1
+
+    def _note_start(self, response, api=None):
+        """ api: the client that sent it, asked for the status behind an empty answer (a 4xx refusal opened nothing) """
+        status = getattr(response, 'status_code', 200) if response is not None else getattr(api, 'last_status', lambda: None)()
+        if status is None:
+            return
+        if response is not None and status < 300:
             self._start_confirmed = True
+        elif status == 'locked' or 400 <= status < 500:   # 'locked': Simkl's 20 s one-at-a-time lock, this start was dropped
+            self._starts_out -= 1
 
     def _nothing_played(self, action):
         """ True (and logged) while no playing time has been measured. Kodi reports a pause as playback starts, and a pause or stop
@@ -383,7 +394,7 @@ class PlayerScrobbler():
         if not self.current_time:
             kodi_log(f'Scrobble {self.service_name} {action} {self._item_label}: skipped - no playing time measured yet', 1)
             return True
-        if self.progress < self.MIN_PROGRESS_SENT and not self._start_confirmed:
+        if self.progress < self.MIN_PROGRESS_SENT and not self._starts_out:
             kodi_log(f'Scrobble {self.service_name} {action} {self._item_label}: skipped - under 1% played', 1)
             return True
         return False
@@ -398,6 +409,8 @@ class PlayerScrobbler():
         progress = self.progress
         # Trakt refuses a stop under 1% and would keep showing the item as being watched
         self.trakt_item['progress'] = max(progress, self.MIN_PROGRESS_SENT) if method == 'stop' else progress
+        if method == 'start':
+            self._start_sending()
         response = self.trakt_api.get_api_request(
             f'https://api.trakt.tv/scrobble/{method}',
             postdata=self.trakt_item,
@@ -405,7 +418,7 @@ class PlayerScrobbler():
             method='json'
         )
         if method == 'start':
-            self._note_start(response)
+            self._note_start(response, self.trakt_api)
         self._log_scrobble(method, response)
 
     @is_scrobbling
@@ -974,8 +987,9 @@ class MDbListScrobbler(PlayerScrobbler):
                 return
             url = self.mdblist_api.get_request_url('scrobble', 'start')
             self._session_open = True  # before the post: one that times out may still have reached the service
+            self._start_sending()
             response = self.mdblist_api.get_api_request(url, postdata=payload, method='json', headers=self.mdblist_api.auth_headers)
-            self._note_start(response)
+            self._note_start(response, self.mdblist_api)
             self._log_scrobble('start', response)
 
     @PlayerScrobbler.is_scrobbling
@@ -1334,14 +1348,17 @@ class SimklScrobbler(PlayerScrobbler):
             response = None
             target = self._anime_entry()
             if target:
+                self._start_sending()
                 response = self.simkl_api.get_api_request(
                     url, postdata=self._anime_pause_payload(target), method='json', headers=self.simkl_api.auth_headers)
+                self._note_start(response, self.simkl_api)
                 kodi_log(f'Scrobble Simkl start {self._item_label}: sent as anime {target[0]} episode {target[1]}: '
                          f'{"accepted" if response is not None else "not accepted, sending the TMDb numbers"}', 1)
             if response is None:
+                self._start_sending()
                 response = self.simkl_api.get_api_request(
                     url, postdata=payload, method='json', headers=self.simkl_api.auth_headers)
-            self._note_start(response)
+                self._note_start(response, self.simkl_api)
             self._log_scrobble('start', response)
 
     @PlayerScrobbler.is_scrobbling
@@ -1527,6 +1544,8 @@ class WeTrakrScrobbler(PlayerScrobbler):
         if not payload:
             return
         params = {'min_progress': self.MIN_PROGRESS} if action in ('start', 'stop') else None
+        if action == 'start':
+            self._start_sending()
         response = self.wetrakr_api.scrobble(action, payload, params)
         if action == 'start':
             self._note_start(response)

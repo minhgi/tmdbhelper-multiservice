@@ -1,3 +1,6 @@
+v7.6.4
+- Fixed: "now playing" is closed again when a service did not answer the start and you go back to the first 1% before stopping
+
 v7.6.3
 - New: Tools > Sync Tools > Clean up MDBList In Progress removes finished titles still shown as in progress (you see the list first)
 - Fixed: a play stopped in the first 1% no longer saves a resume point or replaces an older one; "now playing" starts at 1%
