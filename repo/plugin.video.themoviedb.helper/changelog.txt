@@ -1,3 +1,8 @@
+v7.6.3
+- New: Tools > Sync Tools > Clean up MDBList In Progress removes finished titles still shown as in progress (you see the list first)
+- Fixed: a play stopped in the first 1% no longer saves a resume point or replaces an older one; "now playing" starts at 1%
+- Fixed: logins, tokens and keys are no longer written to the Kodi log by TMDb Helper
+
 v7.6.2
 - Fixed: MDBList kept showing a finished title as playing for a while after it was marked watched.
 

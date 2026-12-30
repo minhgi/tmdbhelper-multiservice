@@ -313,6 +313,8 @@ class PlayerScrobbler():
         if not self.is_match(tmdb_type, tmdb_id):
             return
         self.current_time = current_time
+        if self._trakt_start_pending:
+            self._post_trakt_start()
 
     @property
     def trakt_item(self):
@@ -349,25 +351,61 @@ class PlayerScrobbler():
         kodi_log(f'Scrobble {self.service_name} {action} {self._item_label} at {self.progress:.1f}%: {result}', 1)
         self._notice(action, response)
 
+    MIN_PROGRESS_SENT = 1.0      # percent: below this no resume point is saved on any service
+    _start_confirmed = False     # the service accepted a start: only then is there anything to end or remove below 1%
+    _trakt_start_pending = False
+    _seek_repost = False         # the owed start is a skip re-post: no notice
+
+    def _owe_seek_start(self):
+        """ Skipped back under 1%: post the new position once 1% is played again """
+        if not self._trakt_start_pending:
+            self._trakt_start_pending = self._seek_repost = True
+
+    @property
+    def _too_early(self):
+        """ True while no playing time is measured or under 1% is played. A start sent then opens "now playing" and
+        replaces the resume point the service holds, so it stays owed until 1%: a play stopped before that sends nothing """
+        return not self.current_time or self.progress < self.MIN_PROGRESS_SENT
+
+    @property
+    def _rewound_to_start(self):
+        """ Stopping under 1% after the service accepted a start (played on, then back to the beginning). The older resume
+        point went with that start, so the one the stop leaves is taken off again """
+        return bool(self._start_confirmed and not self.external and self.current_time and self.progress < self.MIN_PROGRESS_SENT)
+
+    def _note_start(self, response):
+        if response is not None and getattr(response, 'status_code', 200) < 300:
+            self._start_confirmed = True
+
     def _nothing_played(self, action):
         """ True (and logged) while no playing time has been measured. Kodi reports a pause as playback starts, and a pause or stop
         sent then would put 0% over the progress the service already holds for the item (MDBList and Simkl accept it) """
-        if self.current_time:
-            return False
-        kodi_log(f'Scrobble {self.service_name} {action} {self._item_label}: skipped - no playing time measured yet', 1)
-        return True
+        if not self.current_time:
+            kodi_log(f'Scrobble {self.service_name} {action} {self._item_label}: skipped - no playing time measured yet', 1)
+            return True
+        if self.progress < self.MIN_PROGRESS_SENT and not self._start_confirmed:
+            kodi_log(f'Scrobble {self.service_name} {action} {self._item_label}: skipped - under 1% played', 1)
+            return True
+        return False
 
     @is_trakt_authorized
     def _trakt_scrobble_post(self, method):
-        if method != 'start' and self._nothing_played(method):
+        if method == 'start':
+            if self._too_early:
+                return
+        elif self._nothing_played(method):
             return
-        self.trakt_item['progress'] = self.progress
+        progress = self.progress
+        # Trakt refuses a stop under 1% and would keep showing the item as being watched
+        self.trakt_item['progress'] = max(progress, self.MIN_PROGRESS_SENT) if method == 'stop' else progress
         response = self.trakt_api.get_api_request(
             f'https://api.trakt.tv/scrobble/{method}',
             postdata=self.trakt_item,
             headers=self.trakt_api.headers,
             method='json'
         )
+        if method == 'start':
+            self._note_start(response)
         self._log_scrobble(method, response)
 
     @is_scrobbling
@@ -375,6 +413,20 @@ class PlayerScrobbler():
         if method not in ('start', 'pause', 'stop'):
             return
         self._trakt_scrobble_post(method)
+
+    def _post_trakt_start(self):
+        """ Send Trakt's owed start once 1% is played (see _too_early). Serialised with pause, stop and the skip re-post """
+        with self._seek_lock:
+            if not self._trakt_start_pending or self.stopped or self._stopping:
+                return
+            if self._too_early:
+                return  # still owed: the next position update retries
+            self._trakt_start_pending = False
+            self.notice_muted, self._seek_repost = self._seek_repost, False
+            try:
+                self.trakt_scrobbling('start')
+            finally:
+                self.notice_muted = False
 
     @property
     def _watched_ready(self):
@@ -522,14 +574,17 @@ class PlayerScrobbler():
         if not self.is_match(tmdb_type, tmdb_id):
             return self.stop(tmdb_type, tmdb_id)
         self._start_baseline()
-        self.trakt_scrobbling('start')
+        self._trakt_start_pending = True
+        self._post_trakt_start()
         self.started = True
 
     @is_scrobbling
     def pause(self, tmdb_type, tmdb_id):
         if not self.is_match(tmdb_type, tmdb_id):
             return self.stop(tmdb_type, tmdb_id)
-        self.trakt_scrobbling('pause')
+        with self._seek_lock:
+            self._trakt_start_pending = False  # paused before the start went out: no start may follow for a paused item
+            self.trakt_scrobbling('pause')
 
     _seek_stamp = 0.0
     _seek_thread = None
@@ -568,11 +623,16 @@ class PlayerScrobbler():
             with self._seek_lock:  # a stop that begins now waits for this post, one that began already is seen here
                 if self.stopped or self._stopping or get_condvisibility('Player.Paused'):
                     return  # a pause post already holds the position; resuming posts start; after a stop no start must follow
-                self.notice_muted = True
-                try:
-                    self.trakt_scrobbling('start')
-                finally:
-                    self.notice_muted = False
+                if self._trakt_start_pending:
+                    self._post_trakt_start()  # the first start: its notice is news
+                elif self._too_early:
+                    self._owe_seek_start()
+                else:
+                    self.notice_muted = True
+                    try:
+                        self.trakt_scrobbling('start')
+                    finally:
+                        self.notice_muted = False
             if self._seek_stamp == stamp:
                 return
 
@@ -581,6 +641,7 @@ class PlayerScrobbler():
         if not self.started:
             return
         self._stopping = True  # a skip re-post not sent yet is dropped (see _seek_post)
+        self._trakt_start_pending = False
         locked = self._seek_lock.acquire(timeout=SEEK_LOCK_WAIT)  # a re-post being sent goes first, the stop follows it
         try:
             self._stop(tmdb_type, tmdb_id)
@@ -844,6 +905,18 @@ class MDbListScrobbler(PlayerScrobbler):
         except Exception as exc:
             kodi_log(f'Scrobble MDBList close session {self._item_label}: failed - {type(exc).__name__}: {exc}', 1)
 
+    def _drop_new_point(self):
+        """ Remove the resume point a stop under 1% has just left (see _rewound_to_start) """
+        try:
+            payload = self._pause_payload()
+            if payload:
+                payload.pop('progress', None)
+                url = self.mdblist_api.get_request_url('scrobble', 'clear')
+                self.mdblist_api.get_api_request(url, postdata=payload, method='json', headers=self.mdblist_api.auth_headers)
+            self._clear_progress_in_db()
+        except Exception as exc:
+            kodi_log(f'Scrobble MDBList remove resume point {self._item_label}: failed - {type(exc).__name__}', 1)
+
     def _mark_watched(self):
         if not get_setting('service_mdblist'):
             return
@@ -891,8 +964,8 @@ class MDbListScrobbler(PlayerScrobbler):
             if self.external or not self._resume_ready:
                 self._start_pending = False
                 return
-            if not self.current_time:
-                return  # still owed: the next position update retries
+            if self._too_early:
+                return  # still owed until 1% is played: the next position update retries
             self._start_pending = False
             if self.progress >= 75:
                 return  # at the watched point: MDBList marks on a start at 80%, and stop() would only have to close this session again
@@ -902,6 +975,7 @@ class MDbListScrobbler(PlayerScrobbler):
             url = self.mdblist_api.get_request_url('scrobble', 'start')
             self._session_open = True  # before the post: one that times out may still have reached the service
             response = self.mdblist_api.get_api_request(url, postdata=payload, method='json', headers=self.mdblist_api.auth_headers)
+            self._note_start(response)
             self._log_scrobble('start', response)
 
     @PlayerScrobbler.is_scrobbling
@@ -937,6 +1011,8 @@ class MDbListScrobbler(PlayerScrobbler):
                 self._report_watched(self._mark_watched)
             else:
                 self._post_pause()
+                if self._rewound_to_start:
+                    self._drop_new_point()
                 if self.external and self._resume_ready:
                     self.refresh_after_stop()
             self.stopped = True
@@ -1248,8 +1324,8 @@ class SimklScrobbler(PlayerScrobbler):
             if self.external or not self._resume_ready:
                 self._start_pending = False
                 return
-            if not self.current_time:
-                return  # still owed: the next position update retries
+            if self._too_early:
+                return  # still owed until 1% is played: the next position update retries
             self._start_pending = False
             payload = self._pause_payload()  # same body as a pause: the item and its progress
             if not payload:
@@ -1265,6 +1341,7 @@ class SimklScrobbler(PlayerScrobbler):
             if response is None:
                 response = self.simkl_api.get_api_request(
                     url, postdata=payload, method='json', headers=self.simkl_api.auth_headers)
+            self._note_start(response)
             self._log_scrobble('start', response)
 
     @PlayerScrobbler.is_scrobbling
@@ -1300,6 +1377,8 @@ class SimklScrobbler(PlayerScrobbler):
                 self._report_watched(self._mark_watched)
             else:
                 self._post_pause()
+                if self._rewound_to_start:
+                    self._clear_progress_in_db()  # deletes the row the pause just made (its id is stored with it)
                 if self.external and self._resume_ready:
                     self.refresh_after_stop()
             self.stopped = True
@@ -1449,9 +1528,26 @@ class WeTrakrScrobbler(PlayerScrobbler):
             return
         params = {'min_progress': self.MIN_PROGRESS} if action in ('start', 'stop') else None
         response = self.wetrakr_api.scrobble(action, payload, params)
+        if action == 'start':
+            self._note_start(response)
         self._log_scrobble(action, response)
         if action in ('pause', 'stop'):
             self._forget_last_activities(response)
+
+    def _drop_new_point(self):
+        """ Remove the resume point a stop under 1% has just left (see _rewound_to_start) """
+        try:
+            payload = dict(self._payload() or {})
+            payload.pop('progress', None)
+            if payload:
+                response = self.wetrakr_api.user_request('DELETE', '/scrobble/playing', body=payload)
+                kodi_log(f'Scrobble WeTrakr remove resume point {self._item_label}: HTTP {getattr(response, "status_code", "no answer")}', 1)
+        except Exception as exc:
+            kodi_log(f'Scrobble WeTrakr remove resume point {self._item_label}: failed - {type(exc).__name__}', 1)
+
+    def _owe_seek_start(self):
+        if not self._start_pending:
+            self._start_pending = self._seek_repost = True
 
     def _post_start(self):
         """ POST /scrobble/start once a playing time is measured. WeTrakr takes a start on a paused item as "playing at this position", so a
@@ -1463,10 +1559,14 @@ class WeTrakrScrobbler(PlayerScrobbler):
             if not self._ready:
                 self._start_pending = False
                 return
-            if not self.current_time:
-                return  # still owed: the next position update retries
+            if self._too_early:
+                return  # still owed until 1% is played: the next position update retries
             self._start_pending = False
-            self._post('start')
+            self.notice_muted, self._seek_repost = self._seek_repost, False
+            try:
+                self._post('start')
+            finally:
+                self.notice_muted = False
 
     @PlayerScrobbler.is_scrobbling
     def trakt_scrobbling(self, method):
@@ -1474,7 +1574,7 @@ class WeTrakrScrobbler(PlayerScrobbler):
         if method != 'start':
             return
         with self._service_lock:
-            if self.stopped or not self._ready or self._nothing_played('start'):
+            if self.stopped or not self._ready or self._too_early:
                 return
             self._post('start')
 
@@ -1511,6 +1611,8 @@ class WeTrakrScrobbler(PlayerScrobbler):
         try:
             if self._ready and not self._nothing_played('stop'):
                 self._post('stop')  # WeTrakr itself logs the play at or above MIN_PROGRESS and keeps a pause below it
+                if self._rewound_to_start:
+                    self._drop_new_point()
             self.stopped = True
         finally:
             if locked:

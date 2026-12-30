@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.6.2"
+version="7.6.3"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,11 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.6.2
+  <news>v7.6.3
+  - New: Tools > Sync Tools > Clean up MDBList In Progress removes finished titles still shown as in progress (you see the list first)
+  - Fixed: a play stopped in the first 1% no longer saves a resume point or replaces an older one; "now playing" starts at 1%
+  - Fixed: logins, tokens and keys are no longer written to the Kodi log by TMDb Helper
+v7.6.2
   - Fixed: MDBList kept showing a finished title as playing for a while after it was marked watched
 v7.6.1
   - Fixed: MDBList marked a title watched when it was paused or resumed at 80% or later; only stopping at 75% or later marks it now

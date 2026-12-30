@@ -65,3 +65,29 @@ def is_cleared(cleared, key, paused_at):
     """True when a point saved at paused_at is one the user cleared (saved at or before the clear)."""
     at = cleared.get(key)
     return bool(at) and str(paused_at or '')[:19] <= at[:19]
+
+
+def note_other_addon(tmdb_type, tmdb_id, season=None, episode=None):
+    """The same record for plugin.video.seren's bridge, so it does not post a removed point back. Only when its folder
+    exists. Never raises."""
+    try:
+        import xbmcvfs
+        path = xbmcvfs.translatePath('special://profile/addon_data/plugin.video.seren/' + _FILE)
+        if tmdb_type == 'movie':
+            season = episode = None
+        elif season is None or episode is None:
+            return
+        key = point_key(tmdb_id, season, episode)
+        if not key or not os.path.isdir(os.path.dirname(path)):
+            return
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = {k: v for k, v in json.load(f).items() if isinstance(v, str)}
+        except FileNotFoundError:
+            data = {}
+        data[key] = datetime.now(timezone.utc).strftime(_FORMAT)
+        with open(path + '.tmp', 'w', encoding='utf-8') as f:
+            json.dump(data, f)
+        os.replace(path + '.tmp', path)
+    except Exception:
+        pass

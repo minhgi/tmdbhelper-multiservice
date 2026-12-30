@@ -3819,6 +3819,9 @@ class BridgeSync(BridgeExtra):
         if cleared:
             movie_rows = [r for r in movie_rows if not resume_cleared.is_cleared(cleared, f'm:{int(r[0])}', r[2])]
             ep_rows = [r for r in ep_rows if not resume_cleared.is_cleared(cleared, f'e:{int(r[0])}:{int(r[2])}:{int(r[3])}', r[4])]
+        # A point at or under 1% is not a place to resume from: it stays on Trakt and is copied nowhere
+        movie_rows = [r for r in movie_rows if float(r[1] or 0) > 1]
+        ep_rows = [r for r in ep_rows if float(r[1] or 0) > 1]
 
         if wetrakr:
             try:

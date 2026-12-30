@@ -145,6 +145,73 @@ def sync_force():
     _report('Synced', done, failed)
 
 
+def mdblist_clean():
+    """Clean up MDBList In Progress: remove the resume points of titles already watched. The list is shown first, and
+    nothing is removed unless MDBList's resume points and the whole watched history could be read."""
+    from xbmcgui import Dialog
+    from tmdbhelper.lib.addon.dialog import BusyDialog
+    if 'MDBList' not in connected_services() or _bridge_busy():
+        return
+    from tmdbhelper.lib.addon import read_hold
+    from tmdbhelper.lib.api.mdblist.api import MDbList
+    from tmdbhelper.lib.api.mdblist.lists import _get_user_endpoint
+    from tmdbhelper.lib.script.sync import playback_cleanup
+    read_hold.release('mdblist')
+    api = MDbList()
+    def fetch(*path, **query):
+        return _get_user_endpoint(api, *path, **query)
+
+    with BusyDialog():
+        found = playback_cleanup.find(fetch)
+    if found is None:
+        Dialog().ok(TITLE, 'MDBList could not be read completely. Nothing was removed.')
+        return
+    if not found:
+        Dialog().ok(TITLE, "Nothing to clean up. No finished title is left in MDBList's In Progress.")
+        return
+    labels = [f"{item['title']}  ({item['progress']:.0f}%)" for item in found]
+    picked = Dialog().multiselect('Finished titles still in In Progress', labels, preselect=playback_cleanup.preticked(found))
+    if not picked:
+        return
+    if not Dialog().yesno(TITLE, f'Remove {len(picked)} resume point(s) from MDBList? This cannot be undone.'):
+        return
+    with BusyDialog():
+        still = playback_cleanup.unchanged(fetch, [found[index] for index in picked])
+        removed = sum(1 for item in still or [] if _clear_resume_point(api, item))
+    api.mdblist_syncdata.reset_lastactivities()
+    _refresh_widgets()
+    kodi_log(f'MDBList clean up: {len(found)} finished, {len(picked)} chosen, {removed} removed', 1)
+    Dialog().ok(TITLE, f"{removed} of {len(picked)} removed from MDBList's In Progress")
+
+
+def _clear_resume_point(api, item):
+    """POST /scrobble/clear for one entry of playback_cleanup.find(). True when MDBList accepted it. The local
+    resume point goes too, unless another one of the same title is being kept."""
+    try:
+        url = api.get_request_url('scrobble', 'clear')
+        if api.get_api_request(url, postdata={'id': item['id']}, method='json', headers=api.auth_headers) is None:
+            return False
+    except Exception as exc:
+        kodi_log(f'MDBList clean up: not removed - {type(exc).__name__}', 1)
+        return False
+    if item['shared']:
+        return True
+    media, tmdb_id = item['key'][0], item['key'][1]
+    tmdb_type = 'movie' if media == 'movie' else 'tv'
+    season, episode = item['key'][2:] if media == 'episode' else (None, None)
+    try:
+        syncdata = api.mdblist_syncdata
+        item_id = syncdata.get_name(tmdb_type, tmdb_id, season, episode)
+        syncdata.cache.execute_sql(
+            'UPDATE simplecache SET paused_progress=0, paused_at=NULL, paused_id=NULL WHERE id=?', (item_id,))
+    except Exception as exc:
+        kodi_log(f'MDBList clean up: local resume point not cleared - {type(exc).__name__}', 1)
+    from tmdbhelper.lib.monitor import resume_cleared
+    resume_cleared.note(tmdb_type, tmdb_id, season, episode)
+    resume_cleared.note_other_addon(tmdb_type, tmdb_id, season, episode)
+    return True
+
+
 def sync_rebuild():
     """Rebuild Database: empty every connected service's sync tables, then sync again from scratch."""
     from xbmcgui import Dialog
@@ -262,6 +329,7 @@ ACTIONS = {
     'sync_clear': sync_clear,
     'sync_force': sync_force,
     'sync_rebuild': sync_rebuild,
+    'mdblist_clean': mdblist_clean,
     'clear_cache': clear_cache,
     'clear_cache_select': clear_cache_select,
     'clear_search_history': clear_search_history,

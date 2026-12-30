@@ -1,9 +1,25 @@
 from timeit import default_timer as timer
 from tmdbhelper.lib.addon.plugin import get_setting, format_name, get_localized
 import jurialmunkey.logger as jurialmunkey_logger
+from tmdbhelper.lib.addon.log_redact import redact
 
 
-LOGGER = jurialmunkey_logger.Logger(
+class _Logger(jurialmunkey_logger.Logger):
+    """ Every line goes through redact: a player address or a source can carry a login or a key """
+
+    def kodi_log(self, value, level=0):
+        try:
+            if isinstance(value, list):
+                value = ''.join(map(str, value))
+            if isinstance(value, bytes):
+                value = value.decode('utf-8', 'replace')
+            value = redact(f'{value}')
+        except Exception:
+            value = 'log line withheld: it could not be checked for logins'
+        super().kodi_log(value, level)
+
+
+LOGGER = _Logger(
     log_name='[plugin.video.themoviedb.helper]\n',
     notification_head=f'TheMovieDb Helper {get_localized(257)}',
     notification_text=get_localized(2104),

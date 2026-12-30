@@ -1892,11 +1892,16 @@ def _get_basedir_tools():
 
 
 def _get_basedir_tools_sync():
-    return _build_basedir(None, [
+    from tmdbhelper.lib.script.method.tools import connected_services
+    rows = [
         _tools_action('Clear last sync time', 'Forget when each connected service was last synced, so the next sync checks everything again',
                       'refresh.png', 'sync_clear'),
-        _tools_action('Force a sync', 'Sync Trakt, MDBList, Simkl and WeTrakr now', 'refresh.png', 'sync_force'),
-        _tools_action('Rebuild Database', 'Remove all synced data and sync it again from scratch', 'refresh.png', 'sync_rebuild')])
+        _tools_action('Force a sync', 'Sync Trakt, MDBList, Simkl and WeTrakr now', 'refresh.png', 'sync_force')]
+    if 'MDBList' in connected_services():
+        rows.append(_tools_action('Clean up MDBList In Progress', "Remove titles you have finished from MDBList's In Progress. You see the list first.",
+                                  'refresh.png', 'mdblist_clean'))
+    rows.append(_tools_action('Rebuild Database', 'Remove all synced data and sync it again from scratch', 'refresh.png', 'sync_rebuild'))
+    return _build_basedir(None, rows)
 
 
 def _get_basedir_tools_cache():

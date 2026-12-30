@@ -587,7 +587,7 @@ def _parse_resume(body, kind, params=None):
         cutoff = float((params or {}).get('min_progress') or MIN_PROGRESS) if kind == 'stop' else float(RESUME_CUTOFF)
     except (TypeError, ValueError):
         return None
-    if not 0 < progress < cutoff:
+    if not 1 <= progress < cutoff:  # under 1% is not a place to resume from
         return None
     item = _parse_stop(dict(body, progress=100), {'min_progress': 1})      # the same shapes as a finished play: only the progress differs
     if not item or item['media'] not in ('movie', 'ep'):
