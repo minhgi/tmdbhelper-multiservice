@@ -1,3 +1,6 @@
+v7.6.0
+- Version number moved up to 7.6.0 for the many changes made since 7.5.0. The code is the same as 7.5.236.
+
 v7.5.236
 - Fixed: turning "Next page item" on (or off) now rebuilds widgets that were already saved; they could stay without the Next Page item.
 

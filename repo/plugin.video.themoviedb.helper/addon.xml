@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.5.236"
+version="7.6.0"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.5.236
+  <news>v7.6.0
+  - Version number moved up to 7.6.0 for the many changes made since 7.5.0. The code is the same as 7.5.236.
+v7.5.236
   - Fixed: turning "Next page item" on (or off) now rebuilds widgets that were already saved; they could stay without the Next Page item
 v7.5.235
   - Fixed: the MDbList sign-in could be lost or read as missing when settings were being saved at the same moment
