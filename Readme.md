@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.6.0 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.6.4 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -170,6 +170,7 @@ Main changes only, newest first. Notes by version are in [`changelog.txt`](repo/
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.6.1–7.6.4 | New: **Tools > Sync Tools > Clean up MDBList In Progress** removes finished titles still shown as in progress. A play stopped in its first 1% no longer saves a resume point or replaces an older one. MDBList titles are no longer marked watched by a pause or resume, and TMDb Helper masks logins, tokens and keys in its own log lines |
 | 7.6.0 | New version number for the many changes made since 7.5.0; the same code as 7.5.236 |
 | 7.5.236 | Fixed: turning **Next page item** on or off now rebuilds widgets that were already saved; they could stay without the Next Page item |
 | 7.5.234–7.5.235 | Fixed: settings read while they were being saved could come back as their defaults (saved home rows were rebuilt at start, a switched-off service could count as on), and the MDbList sign-in could be lost or read as missing |
