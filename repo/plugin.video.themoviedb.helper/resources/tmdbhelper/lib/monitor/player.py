@@ -714,8 +714,9 @@ class MDbListScrobbler(PlayerScrobbler):
 
     @property
     def _api_progress(self):
-        """MDBList rejects (HTTP 400, which the request layer drops silently) any progress with more than 2 decimals."""
-        return round(min(max(self.progress, 0), 100), 2)
+        """MDBList rejects (HTTP 400, which the request layer drops silently) any progress with more than 2 decimals.
+        Never 100: a pause at its min_progress (100 at most) marks the item watched."""
+        return round(min(max(self.progress, 0), 99.99), 2)
 
     def _pause_payload(self):
         """Build /scrobble/pause payload (POV-confirmed format with 'ids' wrapper)."""
@@ -727,6 +728,12 @@ class MDbListScrobbler(PlayerScrobbler):
                          'season': {'number': self.season, 'episode': {'number': self.episode}}},
                 'progress': self._api_progress
             }
+
+    @staticmethod
+    def _unmarked(payload):
+        """Query parameters of a pause. MDBList marks the item watched when one arrives at 80% or more, unless min_progress is above the
+        position (a query parameter; in the body it is ignored). Only stop() decides what is watched here. Below 80% nothing is added."""
+        return {'min_progress': 100} if payload['progress'] >= 80 else {}
 
     def _update_progress_in_db(self, progress):
         """Write pause progress directly to MDbListSync.db.
@@ -808,7 +815,7 @@ class MDbListScrobbler(PlayerScrobbler):
         payload = self._pause_payload()
         if not payload or self._nothing_played('pause'):
             return
-        url = self.mdblist_api.get_request_url('scrobble', 'pause')
+        url = self.mdblist_api.get_request_url('scrobble', 'pause', **self._unmarked(payload))
         response = self.mdblist_api.get_api_request(url, postdata=payload, method='json', headers=self.mdblist_api.auth_headers)
         if response is None:
             kodi_log(f'MDBList scrobble/pause was not accepted: {payload}', 1)
@@ -852,7 +859,8 @@ class MDbListScrobbler(PlayerScrobbler):
           - only while resume points are posted at all (mdblist_playprogress): with that off nothing would ever save it again;
           - never before a playing time is measured: a stop without one posts nothing (see _nothing_played), so a start sent then
             followed by a quick stop would leave the item with no resume point;
-          - never for playback another add-on started: that add-on reports its own start and pause, and two add-ons' posts cannot be ordered.
+          - never for playback another add-on started: that add-on reports its own start and pause, and two add-ons' posts cannot be ordered;
+          - never at 75% or later (see below).
         Serialised with pause and stop (_service_lock) so a start never lands after them. Sent once per start / resume; a failure is not retried."""
         with self._service_lock:
             if not self._start_pending or self.stopped:
@@ -863,6 +871,8 @@ class MDbListScrobbler(PlayerScrobbler):
             if not self.current_time:
                 return  # still owed: the next position update retries
             self._start_pending = False
+            if self.progress >= 75:
+                return  # at the watched point: MDBList marks on a start at 80%, and stop() (sync/watched) would leave the session open
             payload = self._pause_payload()  # same body as a pause: the item and its progress
             if not payload:
                 return

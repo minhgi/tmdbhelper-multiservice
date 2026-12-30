@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addons><addon id="plugin.video.themoviedb.helper" version="7.6.0" name="TMDb Helper" provider-name="jurialmunkey">
+<addons><addon id="plugin.video.themoviedb.helper" version="7.6.1" name="TMDb Helper" provider-name="jurialmunkey">
 <requires>
   <import addon="xbmc.python" version="3.0.1" />
   <import addon="script.module.requests" version="2.9.1" />
@@ -29,7 +29,10 @@
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.6.0
+  <news>v7.6.1
+  - Fixed: MDBList marked a title watched when it was paused or resumed at 80% or later; only stopping at 75% or later marks it now
+  - Fixed: Cross-Service Sync no longer copies resume points of 80% or more to MDBList, which took them as watched
+v7.6.0
   - Version number moved up to 7.6.0 for the many changes made since 7.5.0. The code is the same as 7.5.236.
 v7.5.236
   - Fixed: turning "Next page item" on (or off) now rebuilds widgets that were already saved; they could stay without the Next Page item

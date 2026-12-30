@@ -101,6 +101,7 @@ _STAMP_RE = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}')
 # Removals made outside Kodi (setting cross_sync_removals): 0 off, 1 log only, 2 watchlist + collection, 3 also watched history
 _MIRROR_TOLERANCE = 2.0        # percent: a MDBList / Simkl resume point within this of the other service's is the same point (resume mirror)
 _MIRROR_MIN, _MIRROR_MAX = 4.0, 96.0   # the same 4-96 % gate the In Progress lists show points in
+_MDB_RESUME_BELOW = 80.0  # percent: MDBList marks a title watched when a pause arrives at this or more, so such a resume point is not sent to it
 _RESUME_FAIL_RUNS = 2          # a Simkl resume point refused on this many runs in a row is not sent again for _RESUME_FAIL_SECONDS ...
 _RESUME_FAIL_SECONDS = 86400   # ... unless Trakt's copy of it changes (a title Simkl does not know answers 404 every time, ~8 s a run)
 _REMOVE_MASS_CAP = 10         # more than this many items (or 5% of the snapshot) vanishing from one service at once looks like an
@@ -3400,6 +3401,14 @@ class BridgeSync(BridgeExtra):
             book[key] = [paused_at or '', 1, now]
 
     @staticmethod
+    def _mdb_resume_ok(progress):
+        """False for a resume point MDBList would take as a finished play (compared as it is sent: rounded to 2 decimals)."""
+        try:
+            return round(float(progress), 2) < _MDB_RESUME_BELOW
+        except (TypeError, ValueError):
+            return True  # not a number: the posting code deals with it as before
+
+    @staticmethod
     def _resume_due(have, paused_at):
         """Whether a Trakt resume point should go to a target. `have` is the paused_at of the target's resume point for
         the item (None = it has none, False = it has one without a time)."""
@@ -3584,8 +3593,10 @@ class BridgeSync(BridgeExtra):
 
         cleared = resume_cleared.load()
 
-        def due(point, have, key_str):
+        def due(point, have, key_str, to_mdb=False):
             progress, at = point
+            if to_mdb and not self._mdb_resume_ok(progress):
+                return False
             if not (low <= progress <= high):
                 return False
             if resume_cleared.is_cleared(cleared, key_str, at):
@@ -3629,10 +3640,10 @@ class BridgeSync(BridgeExtra):
                     stats['numbering'] += 1
         for key, point in sp.items():                                   # Simkl -> MDBList
             if key[0] == 'movie':
-                if key[1] not in trakt_movies and due(point, mp.get(key), f'm:{key[1]}') and not finished('movie', str(key[1]), point[1]):
+                if key[1] not in trakt_movies and due(point, mp.get(key), f'm:{key[1]}', True) and not finished('movie', str(key[1]), point[1]):
                     to_mdb_movies.append((key[1], point[0], point[1]))
                     chosen.add(f'm:{key[1]}')
-            elif key[1:] not in trakt_eps and due(point, mp.get(key), f'e:{key[1]}:{key[2]}:{key[3]}')                     and not finished('episode', f'{key[1]}:{key[2]}:{key[3]}', point[1]):
+            elif key[1:] not in trakt_eps and due(point, mp.get(key), f'e:{key[1]}:{key[2]}:{key[3]}', True)                     and not finished('episode', f'{key[1]}:{key[2]}:{key[3]}', point[1]):
                 if self._simkl_numbering_ok(key[1], key[2], key[3]):
                     to_mdb_eps.append((key[1], point[0], key[2], key[3], point[1]))
                     chosen.add(f'e:{key[1]}:{key[2]}:{key[3]}')
@@ -3823,8 +3834,8 @@ class BridgeSync(BridgeExtra):
             if have is None:
                 kodi_log('BridgeSync: MDBList resume points could not be read - none sent to it this cycle', 1)
             else:
-                mdb_movies = [r for r in movie_rows if self._resume_due(have.get(('movie', str(int(r[0])))), r[2])]
-                mdb_eps = [r for r in ep_rows if self._resume_due(have.get(('episode', str(int(r[0])), int(r[2]), int(r[3]))), r[4])]
+                mdb_movies = [r for r in movie_rows if self._mdb_resume_ok(r[1]) and self._resume_due(have.get(('movie', str(int(r[0])))), r[2])]
+                mdb_eps = [r for r in ep_rows if self._mdb_resume_ok(r[1]) and self._resume_due(have.get(('episode', str(int(r[0])), int(r[2]), int(r[3]))), r[4])]
         if self._simkl_ok:
             have = self._simkl_playback()
             if have is None:
