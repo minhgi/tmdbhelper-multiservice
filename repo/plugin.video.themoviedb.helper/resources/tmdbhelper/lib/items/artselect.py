@@ -241,12 +241,11 @@ class _ArtworkSelector():
     def select_artwork(self, tmdb_type, tmdb_id, container_refresh=False, blacklist=None, season=None, layout_season=None):
         if blacklist is None:
             blacklist = []
-        with BusyDialog():
-            item = self.get_item(tmdb_type, tmdb_id, season)
-        if not item:
-            return
-        ftv_id, ftv_type = self.get_ftv_typeid(tmdb_type, item, season=season)
-        item_artwork = self.get_item_artwork(item['artwork'], is_season=season is not None)
+        # The type list is built from what is already saved, however old, so it opens at once: a title not saved yet has no thumbnails in it.
+        # Details are loaded (get_item) only after a type is picked (GitHub issue #26).
+        saved = self._cache.get_cache(self.get_cache_name(tmdb_type, tmdb_id, season)) or {}
+        ftv_type = self.get_ftv_typeid(tmdb_type, None, season=season)[1]
+        item_artwork = self.get_item_artwork(saved['artwork'], is_season=season is not None) if saved.get('artwork') else {}
         if layout_season is not None:  # a layout season has no artwork of its own at TMDb: show what was chosen for it (real season 1's otherwise)
             from tmdbhelper.lib.api.tmdb.season_layout import layout_art
             item_artwork = {**item_artwork, **layout_art(tmdb_id, layout_season)}
@@ -258,7 +257,17 @@ class _ArtworkSelector():
 
         # Get artwork of type from every source (TMDb, fanart.tv and, when set up, TheTVDB)
         with BusyDialog():
-            records = self.get_art_records(tmdb_type, tmdb_id, artwork_type, item, ftv_type, ftv_id, season=season)
+            item = self.get_item(tmdb_type, tmdb_id, season)
+            if item:
+                ftv_id, ftv_type = self.get_ftv_typeid(tmdb_type, item, season=season)
+                records = self.get_art_records(tmdb_type, tmdb_id, artwork_type, item, ftv_type, ftv_id, season=season)
+        if not item:  # TMDb could not be reached or has no such title
+            Dialog().notification(
+                get_localized(39123),
+                get_localized(32217).format(tmdb_type, tmdb_id))
+            if container_refresh:
+                _after_art_change(tmdb_type, tmdb_id)
+            return
 
         # Nothing found so notify user
         if not records:

@@ -1,3 +1,6 @@
+v7.6.7
+- Changed: Artwork Manager shows its list of artwork types at once. For a title it has not saved yet the list has no thumbnails that first time, and the details are loaded after you pick a type
+
 v7.6.6
 - New: the WeTrakr menu now has "Unwatched seasons" and "Unwatched episodes", as Trakt and MDBList do
 
