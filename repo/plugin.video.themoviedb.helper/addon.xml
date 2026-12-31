@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.6.8"
+version="7.6.9"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.6.8
+  <news>v7.6.9
+  - Fix: the AniList score and the anime rank numbers could be missing on a title's first visit
+v7.6.8
   - New: MyDramaList (score and rank), Viki and Douban (score) ratings for Korean, Chinese and Japanese live-action shows and movies, for skins that show them
 v7.6.7
   - Changed: Artwork Manager shows its list of artwork types at once. For a title it has not saved yet the list has no thumbnails that first time, and the details are loaded after you pick a type

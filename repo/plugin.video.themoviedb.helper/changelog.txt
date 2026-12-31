@@ -1,3 +1,6 @@
+v7.6.9
+- Fix: the AniList score and the anime rank numbers could be missing on a title's first visit
+
 v7.6.8
 - New: MyDramaList (score and rank), Viki and Douban (score) ratings for Korean, Chinese and Japanese live-action shows and movies, for skins that show them
 

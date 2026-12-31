@@ -227,7 +227,8 @@ class CommonMonitorDetails(CommonContainerAPIs):
         if (item.get('infoproperties') or {}).get('original_language') not in ('ja', 'zh'):
             return item
         from tmdbhelper.lib.api.anilist.scores import lookup
-        item['infoproperties'].update(lookup(tmdb_type, tmdb_id, season))
+        values = lookup(tmdb_type, tmdb_id, season)
+        item['infoproperties'].update(values)   # read the dictionary only now: the OMDb thread replaces it while we wait
         return item
 
     def get_asian_ratings(self, item, tmdb_type, tmdb_id, season=None, focused=True):
