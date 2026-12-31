@@ -4,6 +4,7 @@ Main changes only, newest first. Notes by version are in [`changelog.txt`](repo/
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.6.7 | Changed: the Artwork Manager shows its list of artwork types without loading the title's details first. For a title not saved yet, the list has no thumbnails that first time and the details load after you pick a type |
 | 7.6.6 | New: the WeTrakr menu has **Unwatched seasons** and **Unwatched episodes**, as the Trakt and MDBList menus do |
 | 7.6.1–7.6.5 | New: **Tools > Sync Tools > Clean up MDBList In Progress** removes finished titles still shown as in progress. A play stopped in its first 1% no longer saves a resume point or replaces an older one. MDBList titles are no longer marked watched by a pause or resume, and TMDb Helper masks logins, tokens and keys in its own log lines. A damaged season layout file is now replaced, so shows split into seasons are remembered again. |
 | 7.6.0 | New version number for the many changes made since 7.5.0; the same code as 7.5.236 |
