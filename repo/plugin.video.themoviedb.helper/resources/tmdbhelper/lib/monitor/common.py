@@ -74,7 +74,8 @@ SETPROP_RATINGS = {
     'rottentomatoes_reviewsrotten', 'rottentomatoes_consensus', 'rottentomatoes_usermeter',
     'rottentomatoes_userreviews', 'trakt_rating', 'trakt_votes', 'letterboxd_rating',
     'letterboxd_votes', 'mdblist_rating', 'mdblist_votes', 'myanimelist_rating', 'myanimelist_votes', 'myanimelist_rank', 'myanimelist_popularity',
-    'anilist_rating', 'anilist_rank', 'anilist_popularity', 'goldenglobe_wins',
+    'anilist_rating', 'anilist_rank', 'anilist_popularity', 'mydramalist_rating', 'mydramalist_rank',
+    'douban_rating', 'douban_votes', 'viki_rating', 'goldenglobe_wins',
     'goldenglobe_nominations', 'oscar_wins', 'oscar_nominations', 'award_wins', 'award_nominations',
     'emmy_wins', 'emmy_nominations', 'tmdb_rating', 'tmdb_votes', 'top250',
     'total_awards_won', 'awards_won', 'awards_won_cr', 'academy_awards_won', 'goldenglobe_awards_won',
@@ -229,6 +230,26 @@ class CommonMonitorDetails(CommonContainerAPIs):
         item['infoproperties'].update(lookup(tmdb_type, tmdb_id, season))
         return item
 
+    def get_asian_ratings(self, item, tmdb_type, tmdb_id, season=None, focused=True):
+        # Korean / Japanese / Chinese live action only (anime has get_anime_ratings). Read-ahead (focused=False) and season or
+        # episode pages only read saved scores; both sites score season 2 and later separately, so those get nothing.
+        if focused:
+            from tmdbhelper.lib.api.asiandrama.scores import focus
+            focus(tmdb_type, tmdb_id)
+        infoproperties, infolabels = item.get('infoproperties') or {}, item.get('infolabels') or {}
+        language = infoproperties.get('original_language')
+        if language not in ('ko', 'ja', 'zh', 'cn') or try_int(season) > 1:
+            return item
+        if any(try_int(v) == 16 for k, v in list(infoproperties.items()) if k.startswith('genre.') and k.endswith('.tmdb_id')):
+            return item   # animation
+        from tmdbhelper.lib.api.asiandrama.scores import lookup
+        values = lookup(tmdb_type, tmdb_id, {
+            'title': infolabels.get('title'), 'original': infolabels.get('originaltitle'), 'language': language,
+            'year': f"{infolabels.get('premiered') or infolabels.get('year') or ''}"[:4],
+            'imdb': (item.get('unique_ids') or {}).get('imdb')}, cache_only=not focused or season not in (None, ''))
+        item['infoproperties'].update(values)   # read the dictionary only now: the OMDb thread replaces it while we wait
+        return item
+
     def get_tvdb_awards(self, item, tmdb_type, tmdb_id):
         try:
             awards = self.all_awards[tmdb_type][str(tmdb_id)]
@@ -253,7 +274,7 @@ class CommonMonitorDetails(CommonContainerAPIs):
                 item['infoproperties'][f'{t}_cr'] = '[CR]'.join(all_awards_cr)
         return item
 
-    def get_all_ratings(self, item, tmdb_type, tmdb_id, season=None, episode=None):
+    def get_all_ratings(self, item, tmdb_type, tmdb_id, season=None, episode=None, focused=True):
         try:
             trakt_type = {'movie': 'movie', 'tv': 'show'}[tmdb_type]
         except KeyError:
@@ -268,6 +289,7 @@ class CommonMonitorDetails(CommonContainerAPIs):
             SafeThread(target=self.get_tvdb_awards, args=(item, tmdb_type, tmdb_id)),
             SafeThread(target=self.get_mdblist_ratings, args=(item, trakt_type, tmdb_id)),
             SafeThread(target=self.get_anime_ratings, args=(item, tmdb_type, tmdb_id), kwargs={'season': season}),
+            SafeThread(target=self.get_asian_ratings, args=(item, tmdb_type, tmdb_id), kwargs={'season': season, 'focused': focused}),
             SafeThread(target=self.get_nextaired, args=(item, tmdb_type, tmdb_id)),
         ]
         for t in threads:

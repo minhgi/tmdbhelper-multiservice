@@ -126,7 +126,7 @@ class ListItemDetails(ImageManipulations):
         if not self._itemdetails or not self._itemdetails.listitem:
             return {}
         _listitem = deepcopy(self._itemdetails.listitem) if use_deepcopy else self._itemdetails.listitem
-        return self._parent.get_all_ratings(_listitem, self._itemdetails.tmdb_type, self._itemdetails.tmdb_id, self._season, self._episode) or {}
+        return self._parent.get_all_ratings(_listitem, self._itemdetails.tmdb_type, self._itemdetails.tmdb_id, self._season, self._episode, focused=self._position == 0) or {}
 
     def get_nextaired(self):
         if not self._itemdetails or not self._itemdetails.listitem:
