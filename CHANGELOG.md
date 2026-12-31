@@ -4,6 +4,7 @@ Main changes only, newest first. Notes by version are in [`changelog.txt`](repo/
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.6.8–7.6.9 | New: **MyDramaList**, **Viki** and **Douban** ratings for Korean, Chinese and Japanese live action, for skins that show them. Fixed: the AniList score and the anime rank numbers could be missing on a title's first visit |
 | 7.6.7 | Changed: the Artwork Manager shows its list of artwork types without loading the title's details first. For a title not saved yet, the list has no thumbnails that first time and the details load after you pick a type |
 | 7.6.6 | New: the WeTrakr menu has **Unwatched seasons** and **Unwatched episodes**, as the Trakt and MDBList menus do |
 | 7.6.1–7.6.5 | New: **Tools > Sync Tools > Clean up MDBList In Progress** removes finished titles still shown as in progress. A play stopped in its first 1% no longer saves a resume point or replaces an older one. MDBList titles are no longer marked watched by a pause or resume, and TMDb Helper masks logins, tokens and keys in its own log lines. A damaged season layout file is now replaced, so shows split into seasons are remembered again. |
