@@ -4,7 +4,7 @@ Main changes only, newest first. Notes by version are in [`changelog.txt`](repo/
 
 | Versions | Main changes |
 |----------|--------------|
-| 7.6.13–7.6.15 | New: an **average rating** out of 10 from the site scores, for skins that show it. Fixed: an episode's IMDb score could be the whole show's (it is now the episode's own, from OMDb, or blank); a special could use the show's Trakt score |
+| 7.6.13–7.6.16 | New: an **average rating** out of 10 from the site scores, for skins that show it. Fixed: an episode's IMDb score could be the whole show's (it is now the episode's own, from OMDb, or blank); a special could use the show's Trakt score; an episode with its own IMDb id under a show with none was left blank |
 | 7.6.11–7.6.12 | New: a notice when Trakt refuses the saved sign-in, so you know to authorize again; the saved login is kept |
 | 7.6.10 | New: **studio and network icons** for skins that turn them on: the coloured studio pack's icon whatever the capitals of its file name, and one made from TMDb's logo where the pack has none |
 | 7.6.8–7.6.9 | New: **MyDramaList**, **Viki** and **Douban** ratings for Korean, Chinese and Japanese live action, for skins that show them. Fixed: the AniList score and the anime rank numbers could be missing on a title's first visit |
