@@ -4,7 +4,8 @@ The WeTrakr entries send to WeTrakr first and copy to the other three only as it
 Each entry lists what ITS service has watched for the open show (read from that service's local sync data, refreshed first) and lets
 the user tick the seasons / episodes to unwatch. The removal is sent as ONE request per service (a loop of single-item posts would hit
 Trakt's write rate limit part-way), to the service whose menu it is first and then mirrored to the other two (and to WeTrakr, setting cross_sync_wetrakr_menu), as 'Mark as unwatched'
-already does. Simkl keeps no episode rows, so it only has the seasons entry and episodes are not sent to it.
+already does. Simkl keeps no full episode rows, so its 'Unwatched episodes' list is Simkl's own answer, asked when the entry is picked
+(ItemSimklUnwatchedEpisodes, unwatch_from_simkl); the other services' pickers still send Simkl no episodes (WeTrakr's does, checked).
 """
 from tmdbhelper.lib.files.ftools import cached_property
 from tmdbhelper.lib.addon.dialog import BusyDialog
@@ -17,6 +18,7 @@ SYNC_KEYS = {'trakt': ('plays', 'watched_episodes', 'aired_episodes'), 'mdblist'
 SERVICE_NAMES = {'trakt': 'Trakt', 'mdblist': 'MDBList', 'simkl': 'Simkl', 'wetrakr': 'WeTrakr'}
 SEASON_TOLERANCE = 2  # episodes a season may differ by between TMDb and Simkl (a split double episode) before the numbering is called different
 WHOLE = 'whole'       # choice marker of the whole-show row
+NOTHING_REMOVED = 'nothing to remove there'
 
 
 def season_label(number):
@@ -309,6 +311,23 @@ class _Simkl(_Service):
         except Exception as exc:
             kodi_log(f'unwatch_lists: Simkl local update failed: {exc}', 2)
 
+    def clear_episodes(self, tmdb_id, episodes):
+        """The removed episodes' local marks and totals, as the single-episode 'Set as unwatched' does (simkl_sync.update_watched_in_db)."""
+        from tmdbhelper.lib.script.sync.watched_totals import previous_plays, adjust_totals
+        try:
+            cache, tmdb_id = self.cache(), int(tmdb_id)
+            for season, numbers in episodes.items():
+                for episode in numbers:
+                    item_id = f'tv.{tmdb_id}.{int(season)}.{int(episode)}'
+                    before = previous_plays(cache, item_id)
+                    cache.execute_sql(cache.statement_insert_or_ignore('simplecache', ('id',)), (item_id,))
+                    cache.execute_sql('UPDATE simplecache SET plays=0, last_watched_at=NULL WHERE id=?', (item_id,))
+                    if before:
+                        adjust_totals(cache, tmdb_id, season, -1)
+            self.syncdata().reset_lastactivities()
+        except Exception as exc:
+            kodi_log(f'unwatch_lists: Simkl local update failed: {exc}', 2)
+
 
 SERVICE_CLASSES = {'trakt': _Trakt, 'mdblist': _MDBList, 'simkl': _Simkl}
 
@@ -325,7 +344,7 @@ def _send_removal(key, service, payload, tmdb_id, seasons, episodes, whole=False
     removed = removed_count(response) if ok else None
     if ok:
         service.after_removal(tmdb_id, seasons, episodes, removed, whole)
-        return True, 'done' if removed is None else (f'{removed} removed' if removed else 'nothing to remove there')
+        return True, 'done' if removed is None else (f'{removed} removed' if removed else NOTHING_REMOVED)
     from tmdbhelper.lib.addon import outbox
     if outbox.saved_recently(key):      # paused with the queue on: the pop-up said so, "failed" would contradict it
         return False, f'saved - it will be sent when {SERVICE_NAMES[key]} answers again'
@@ -381,6 +400,40 @@ def unwatch_from_wetrakr(tmdb_id, seasons, episodes):
             kodi_log(f'unwatch_lists: {key} copy of the WeTrakr picks failed: {exc}', 2)
             done, text = False, 'failed'
         results.append((key, done, text))
+    return results
+
+
+def unwatch_from_simkl(tmdb_id, episodes, entries=None):
+    """The Simkl menu's 'Unwatched episodes': Simkl first, then the copies unwatch() makes. `episodes` {season: [numbers]} are TMDb
+    numbers; `entries` places an anime's episodes on Simkl. Nothing is copied unless Simkl says it removed something."""
+    from tmdbhelper.lib.script.sync.watch_lists import mark_payload
+    episodes = {int(s): sorted({int(e) for e in n}) for s, n in episodes.items() if n}  # an empty season entry would remove the whole season
+    service = SERVICE_CLASSES['simkl']()
+    if not service.enabled():
+        return [('simkl', False, 'not available')]
+    picks = [(s, e) for s, numbers in episodes.items() for e in numbers]
+    if not picks or 0 in episodes or (entries and any(p not in entries for p in picks)):
+        return [('simkl', False, 'nothing was sent')]
+    ok, text = _send_removal('simkl', service, mark_payload('simkl', tmdb_id, picks, entries), tmdb_id, [], {})
+    if not ok or text == NOTHING_REMOVED:
+        return [('simkl', False, text + ' - nothing else was changed')]
+    if text == 'done':  # an answer without a count: what Simkl did is not known
+        return [('simkl', False, 'Simkl did not say what it removed - not copied to the other services')]
+    service.clear_episodes(tmdb_id, episodes)
+    results = [('simkl', True, text)]
+    if not get_setting('cross_sync_services'):
+        return results
+    for key in ('trakt', 'mdblist'):
+        try:
+            target = SERVICE_CLASSES[key]()
+            if not target.enabled():
+                continue
+            answer = _send_removal(key, target, build_payload(key, tmdb_id, [], episodes), tmdb_id, [], episodes)
+        except Exception as exc:
+            kodi_log(f'unwatch_lists: {key} copy of the Simkl picks failed: {exc}', 2)
+            answer = (False, 'failed')
+        results.append((key, *answer))
+    mirror_to_wetrakr(results, 'simkl', tmdb_id, [], episodes, None)
     return results
 
 
@@ -474,6 +527,16 @@ class UnwatchedListBase:
             kodi_log(f'unwatch_lists: {self.service} gate failed: {exc}', 2)
             return None
 
+    @property
+    def heading(self):
+        return self.name
+
+    def nothing_text(self):
+        return f'Nothing is marked as watched on {SERVICE_NAMES[self.service]} for this show.'
+
+    def remove(self, seasons, episodes, whole):
+        return unwatch(self.service, self.tmdb_id, seasons, episodes, whole)
+
     def read(self):
         """(seasons, episodes, whole) from the service's local data after a forced refresh."""
         self.handle.refresh(self.tmdb_id)
@@ -499,9 +562,9 @@ class UnwatchedListBase:
             Dialog().ok(self.name, 'The list could not be read. Nothing was changed.')
             return
         if not choices:
-            Dialog().ok(self.name, f'Nothing is marked as watched on {SERVICE_NAMES[self.service]} for this show.')
+            Dialog().ok(self.name, self.nothing_text())
             return
-        picked = Dialog().multiselect(self.name, [c[0] for c in choices])
+        picked = Dialog().multiselect(self.heading, [c[0] for c in choices])
         if not picked:  # None = cancelled, [] = nothing ticked
             return
         seasons, episodes, whole = [], {}, False
@@ -514,7 +577,7 @@ class UnwatchedListBase:
             else:
                 episodes.setdefault(season, []).append(episode)
         with BusyDialog():
-            results = unwatch(self.service, self.tmdb_id, seasons, episodes, whole)
+            results = self.remove(seasons, episodes, whole)
         lines = [f'{SERVICE_NAMES[key]}: {text}' for key, _, text in results]
         Dialog().ok(self.name, '\n'.join(lines) if lines else 'Nothing was sent.')
         from tmdbhelper.lib.script.method.kodi_utils import reload_widgets
@@ -544,6 +607,43 @@ class ItemMDbListUnwatchedEpisodes(UnwatchedListBase):
 
 class ItemSimklUnwatchedSeasons(UnwatchedListBase):
     service = 'simkl'
+
+
+class ItemSimklUnwatchedEpisodes(UnwatchedListBase):
+    """The Simkl menu's 'Unwatched episodes'. The list is Simkl's own answer, reduced to the episodes that can be removed there
+    (watch_lists.simkl_watched)."""
+    service = 'simkl'
+    episodes = True
+    _entries = None
+    _hidden = 0
+    _sure = True
+
+    def read(self):
+        from tmdbhelper.lib.script.sync.watch_lists import aired_episodes, simkl_watched
+        self._entries = {}
+        aired = aired_episodes(self.tmdb_id)
+        if aired is None:
+            return None
+        found = simkl_watched(self.handle, self.tmdb_id, aired, self._entries)
+        if found is None:
+            return None
+        listed, self._hidden, self._sure = found
+        return {}, listed, False
+
+    @property
+    def heading(self):
+        notes = [f'{self._hidden} not listed'] if self._hidden else []
+        if not self._sure:
+            notes.append('some could not be checked')
+        return f'{self.name} ({", ".join(notes)})' if notes else self.name
+
+    def nothing_text(self):
+        if self._hidden or not self._sure:
+            return 'No watched episode can be listed: Simkl numbers them differently, or they could not be checked. Nothing was changed.'
+        return super().nothing_text()
+
+    def remove(self, seasons, episodes, whole):
+        return unwatch_from_simkl(self.tmdb_id, episodes, self._entries)
 
 
 class WeTrakrUnwatchedListBase(UnwatchedListBase):

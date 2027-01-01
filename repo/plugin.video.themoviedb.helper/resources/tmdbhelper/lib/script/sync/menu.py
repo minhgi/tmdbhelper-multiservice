@@ -17,7 +17,7 @@ from tmdbhelper.lib.script.sync.wetrakr_sync import (
     ItemWeTrakrPlanning)
 from tmdbhelper.lib.script.sync.unwatch_lists import (
     ItemTraktUnwatchedSeasons, ItemTraktUnwatchedEpisodes, ItemMDbListUnwatchedSeasons, ItemMDbListUnwatchedEpisodes,
-    ItemSimklUnwatchedSeasons, ItemWeTrakrUnwatchedSeasons, ItemWeTrakrUnwatchedEpisodes)
+    ItemSimklUnwatchedSeasons, ItemSimklUnwatchedEpisodes, ItemWeTrakrUnwatchedSeasons, ItemWeTrakrUnwatchedEpisodes)
 from tmdbhelper.lib.script.sync.watch_lists import ItemTraktWatchedEpisodes, ItemMDbListWatchedEpisodes, ItemSimklWatchedEpisodes, ItemWeTrakrWatchedEpisodes
 from xbmcgui import Dialog
 
@@ -148,6 +148,7 @@ class SimklMenu(MenuAttributes):
         'simkl_watched_episodes': ItemSimklWatchedEpisodes,
         'simkl_unwatched': ItemSimklUnwatched,
         'simkl_unwatched_seasons': ItemSimklUnwatchedSeasons,
+        'simkl_unwatched_episodes': ItemSimklUnwatchedEpisodes,
         'simkl_watching': ItemSimklWatching,
         'simkl_plantowatch': ItemSimklPlanToWatch,
         'simkl_hold': ItemSimklHold,

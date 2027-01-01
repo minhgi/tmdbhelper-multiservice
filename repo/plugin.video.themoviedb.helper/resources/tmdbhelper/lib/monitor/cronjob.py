@@ -286,9 +286,25 @@ class CronJobMonitor(SafeThread):
         from tmdbhelper.lib.api.trakt.api import show_refused_login_notice
         show_refused_login_notice()
 
+    def _trakt_confirmed(self):
+        """ True when Trakt is on and its startup check (the step before the notice) has passed """
+        from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
+        if not get_setting('service_trakt'):
+            return False
+        from jurialmunkey.parser import boolean
+        from jurialmunkey.window import get_property
+        return bool(boolean(get_property('TraktIsAuth')) and self.trakt_api.authorization and not self.trakt_api.is_token_expired())
+
     def _do_service_sign_in_notice(self):
-        """ Startup popup for the other services (Trakt has its own check above): from the saved sign-in only, no API call """
+        """ One startup popup for every signed-in service. Trakt: only when its check above passed. The others: from the saved sign-in
+        only, no API call """
         from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting, fresh_settings, ADDONPATH
+        try:
+            trakt = self._trakt_confirmed()
+        except Exception as exc:  # the other services are still named
+            from tmdbhelper.lib.addon.logger import kodi_log
+            kodi_log(f'Startup sign-in notice: Trakt state not read: {exc!r}', 1)
+            trakt = False
         with fresh_settings():
             if not get_setting('startup_notifications'):
                 return
@@ -297,6 +313,8 @@ class CronJobMonitor(SafeThread):
                 ('Simkl', 'service_simkl', ('simkl_token',)),
                 ('WeTrakr', 'service_wetrakr', ('wetrakr_token',)),
             ) if get_setting(switch) and any(get_setting(key, 'str') for key in keys)]
+            if trakt:
+                names.insert(0, 'Trakt')
         if not names:
             return
         from xbmcgui import Dialog

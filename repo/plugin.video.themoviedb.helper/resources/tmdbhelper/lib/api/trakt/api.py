@@ -298,16 +298,9 @@ class TraktAPI(RequestAPI, TraktContent, TraktSync):
             return get_property('TraktIsAuth', 'True')
 
         def _confirm_authorization():
-            from timeit import default_timer as timer
             from tmdbhelper.lib.addon.logger import TimerFunc
-            with TimerFunc('Trakt authorization check took', inline=True) as tf:
-                if not _check_authorization():
-                    return
-                if not get_setting('startup_notifications'):
-                    return
-                total_time = timer() - tf.timer_a
-                notification = f'Trakt authorized in {total_time:.3f}s'
-                Dialog().notification('TMDbHelper', notification, icon=f'{ADDONPATH}/icon.png')
+            with TimerFunc('Trakt authorization check took', inline=True):
+                _check_authorization()  # the startup popup names Trakt with the other services (monitor/cronjob.py)
 
         # Set a thread lock property
         with WindowProperty(('TraktCheckingAuth', 1)):

@@ -225,6 +225,37 @@ def simkl_candidates(handle, tmdb_id, aired, entries):
     return [x for x in listable if (x[0], x[1]) not in watched], len(aired) - len(listable)
 
 
+def simkl_watched(handle, tmdb_id, aired, entries):
+    """(aired episodes Simkl has as watched and that can be removed there, how many watched ones are left out, every episode could be
+    checked), or None when it cannot be told. `entries` is filled for an anime. For the 'Unwatched episodes' entry of the Simkl menu."""
+    numbered = [x for x in aired if x[0] > 0]
+    if is_anime(tmdb_id):
+        placed = anime_entries(tmdb_id, numbered)
+        if placed is None:
+            return None
+        keys = sorted({tuple(sorted(ids.items())) for ids, _ in placed.values()})
+        if not keys:
+            return [], 0, False
+        answers = simkl_lookup(handle.api, [{**dict(k), 'type': 'tv'} for k in keys])
+        if answers is None:
+            return None
+        seen = {(k, e) for k, (watched, _) in zip(keys, answers) for s, e in watched if s == 1}
+        found = []
+        for x in numbered:
+            entry = placed.get((x[0], x[1]))
+            if entry and (tuple(sorted(entry[0].items())), entry[1]) in seen:
+                found.append(x)
+                entries[(x[0], x[1])] = entry
+        return found, max(0, len(seen) - len(found)), len(placed) == len(numbered)
+    answers = simkl_lookup(handle.api, [{'tmdb': int(tmdb_id), 'type': 'tv'}])
+    if answers is None:
+        return None
+    watched = answers[0][0]
+    same = simkl_same_seasons(tmdb_id, sorted({s for s, _ in watched if s > 0}), handle.api)
+    found = [x for x in numbered if (x[0], x[1]) in watched and x[1] in same.get(x[0], ())]
+    return found, len(watched) - len(found), True
+
+
 def unwatched_local(service, handle, tmdb_id, episodes):
     """Those of `episodes` [(season, episode, ...)] that the local copy of MDBList / Simkl does not have as watched."""
     cache, tmdb_id = handle.cache(), int(tmdb_id)

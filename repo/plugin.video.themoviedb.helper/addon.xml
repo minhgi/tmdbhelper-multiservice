@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.6.16"
+version="7.6.17"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,10 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.6.16
+  <news>v7.6.17
+- New: Simkl options has Unwatched episodes, as Trakt, MDBList and WeTrakr do
+- Changed: one startup notice names every signed-in service, Trakt included, without the seconds
+v7.6.16
 - Fixed: an episode's own IMDb rating was left blank when the show has no IMDb id
 v7.6.15
 - Fixed: a special (season 0) could use the show's Trakt score
