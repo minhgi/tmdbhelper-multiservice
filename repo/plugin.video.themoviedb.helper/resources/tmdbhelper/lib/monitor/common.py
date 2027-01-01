@@ -5,6 +5,7 @@ from tmdbhelper.lib.files.futils import validate_join
 from tmdbhelper.lib.api.kodi.rpc import get_person_stats
 from tmdbhelper.lib.api.contains import CommonContainerAPIs
 from tmdbhelper.lib.addon.thread import SafeThread
+from tmdbhelper.lib.monitor.average_rating import get_average_rating
 from jurialmunkey.window import WindowPropertySetter
 from jurialmunkey.parser import try_int
 from threading import RLock
@@ -73,7 +74,7 @@ SETPROP_RATINGS = {
     'rottentomatoes_image', 'rottentomatoes_reviewtotal', 'rottentomatoes_reviewsfresh',
     'rottentomatoes_reviewsrotten', 'rottentomatoes_consensus', 'rottentomatoes_usermeter',
     'rottentomatoes_userreviews', 'trakt_rating', 'trakt_votes', 'letterboxd_rating',
-    'letterboxd_votes', 'mdblist_rating', 'mdblist_votes', 'myanimelist_rating', 'myanimelist_votes', 'myanimelist_rank', 'myanimelist_popularity',
+    'letterboxd_votes', 'mdblist_rating', 'mdblist_votes', 'average_rating', 'myanimelist_rating', 'myanimelist_votes', 'myanimelist_rank', 'myanimelist_popularity',
     'anilist_rating', 'anilist_rank', 'anilist_popularity', 'mydramalist_rating', 'mydramalist_rank',
     'douban_rating', 'douban_votes', 'viki_rating', 'goldenglobe_wins',
     'goldenglobe_nominations', 'oscar_wins', 'oscar_nominations', 'award_wins', 'award_nominations',
@@ -297,6 +298,13 @@ class CommonMonitorDetails(CommonContainerAPIs):
             t.start()
         for t in threads:
             t.join()
+
+        # After the join: the OMDb thread replaces item['infoproperties'], and the item is re-used on the next visit
+        infoproperties = item['infoproperties']
+        infoproperties.pop('average_rating', None)
+        average = get_average_rating(infoproperties, season)
+        if average:
+            infoproperties['average_rating'] = average
 
         return item
 

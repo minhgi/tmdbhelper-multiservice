@@ -1,3 +1,6 @@
+v7.6.13
+- New: average of the available site ratings (out of 10) for skins that show it (ListItem property average_rating)
+
 v7.6.12
 - Improved: when Trakt refuses the saved login, Account Manager (if you use it) is asked to repair it before the notice is shown
 
