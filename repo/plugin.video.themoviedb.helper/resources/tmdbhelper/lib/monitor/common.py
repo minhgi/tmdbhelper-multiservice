@@ -5,7 +5,7 @@ from tmdbhelper.lib.files.futils import validate_join
 from tmdbhelper.lib.api.kodi.rpc import get_person_stats
 from tmdbhelper.lib.api.contains import CommonContainerAPIs
 from tmdbhelper.lib.addon.thread import SafeThread
-from tmdbhelper.lib.monitor.average_rating import get_average_rating
+from tmdbhelper.lib.monitor.average_rating import get_average_rating, keep_episode_imdb
 from jurialmunkey.window import WindowPropertySetter
 from jurialmunkey.parser import try_int
 from threading import RLock
@@ -302,6 +302,8 @@ class CommonMonitorDetails(CommonContainerAPIs):
         # After the join: the OMDb thread replaces item['infoproperties'], and the item is re-used on the next visit
         infoproperties = item['infoproperties']
         infoproperties.pop('average_rating', None)
+        if episode not in (None, ''):
+            keep_episode_imdb(infoproperties)
         average = get_average_rating(infoproperties, season)
         if average:
             infoproperties['average_rating'] = average

@@ -1,3 +1,6 @@
+v7.6.14
+- Fixed: an episode's IMDb rating could show the whole show's score; it now shows the episode's own, or none
+
 v7.6.13
 - New: average of the available site ratings (out of 10) for skins that show it (ListItem property average_rating)
 

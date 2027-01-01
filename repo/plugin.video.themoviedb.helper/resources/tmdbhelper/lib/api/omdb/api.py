@@ -111,9 +111,9 @@ class OMDb(RequestAPI):
         if imdb_tv_id and imdb_tv_id != imdb_id:
             # Also merge base tv show details
             tv_ratings = self.get_ratings_awards(imdb_id=imdb_tv_id, cache_only=cache_only)
-            own_rating = (ratings.get('infoproperties') or {}).get('imdb_rating')  # read before the show's values fill the gaps
+            own = ratings.get('infoproperties') or {}  # read before the show's values fill the gaps
+            own = {f'episode_{k}': own[k] for k in ('imdb_rating', 'imdb_votes') if own.get(k)}
             ratings['infoproperties'] = merge_two_dicts(tv_ratings.get('infoproperties', {}), ratings.get('infoproperties', {}))
-            if own_rating:
-                ratings['infoproperties']['episode_imdb_rating'] = own_rating
+            ratings['infoproperties'].update(own)
         item['infoproperties'] = merge_two_dicts(item.get('infoproperties', {}), ratings.get('infoproperties', {}))
         return item
