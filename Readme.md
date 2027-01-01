@@ -145,7 +145,55 @@ WeTrakr has its own sync settings (watched marks, watchlist and collection, resu
 - **Install players from zip:** Settings → Playback → Install players accepts local `.zip` files
 - **Faster ratings:** fetched in parallel instead of one at a time
 - **Settings backup/restore:** timestamped zip of settings, databases, widget cache and players
-- **Studio and network icons (extended colour pack):** to use them you need a **custom skin** that draws them (the stock Titan Bingie Mod does not) and the extra icon add-on **Studio Icons - Coloured - Modded** (`resource.images.studios.coloured`, from the lynxstrike repository), installed and enabled.
+- **Studio and network icons (extended colour pack):** to use them you need a **custom skin** that draws them (the stock Titan Bingie Mod does not) and the extra icon add-on **Studio Icons - Coloured - Modded** (`resource.images.studios.coloured`, from the lynxstrike repository), installed and enabled. The code to add to the skin is [below](#studio-and-network-icons-in-a-custom-skin).
+
+### Studio and network icons in a custom skin
+
+Add these four pieces to a copy of your skin (a skin update replaces its files).
+
+**1. Turn the feature on.** Put these at the top of `Home.xml`, inside `<window>`:
+
+```xml
+<onload>Skin.SetBool(TMDbHelper.Service)</onload>
+<onload>Skin.SetString(TMDbHelper.MonitorContainer,99950)</onload>
+<onload>Skin.SetBool(TMDbHelper.EnableStudioIcons)</onload>
+```
+
+**2. Add the hidden list TMDb Helper fills** inside `<controls>` of every window that shows the icon, for example `MyVideoNav.xml`:
+
+```xml
+<control type="list" id="99950">
+    <left>-1920</left>
+    <width>1</width>
+    <height>1</height>
+    <itemlayout />
+    <focusedlayout />
+</control>
+```
+
+**3. Add the variable** inside `<includes>` in `Includes.xml`. A show gets `network.1.tileicon`, a movie gets `studio.1.tileicon`:
+
+```xml
+<variable name="StudioIcon">
+    <value condition="!String.IsEmpty(Container(99950).ListItem.Property(network.1.tileicon))">$INFO[Container(99950).ListItem.Property(network.1.tileicon)]</value>
+    <value condition="!String.IsEmpty(Container(99950).ListItem.Property(studio.1.tileicon))">$INFO[Container(99950).ListItem.Property(studio.1.tileicon)]</value>
+</variable>
+```
+
+**4. Draw the icon** inside `<controls>` of the same window. Change `<left>` and `<top>` to suit your layout:
+
+```xml
+<control type="image">
+    <left>40</left>
+    <top>900</top>
+    <width>161</width>
+    <height>109</height>
+    <aspectratio>keep</aspectratio>
+    <texture background="true">$VAR[StudioIcon]</texture>
+</control>
+```
+
+A second icon works the same way with `network.2.tileicon` and `studio.2.tileicon`.
 
 ---
 
