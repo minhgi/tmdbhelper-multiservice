@@ -1,6 +1,6 @@
 # TMDb Helper — Enhanced Fork
 
-**Current version:** v7.6.15 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
+**Current version:** v7.6.17 &nbsp;|&nbsp; **Base addon:** [plugin.video.themoviedb.helper](https://github.com/jurialmunkey/plugin.video.themoviedb.helper) &nbsp;|&nbsp; **Skin:** Titan Bingie Mod &nbsp;|&nbsp; **Kodi:** 22 (Piers), portable
 
 > A heavily extended fork of TMDb Helper focused on reliable widget refresh, MDBList, Simkl and WeTrakr integration, cross-service sync across Trakt, MDBList, Simkl and WeTrakr, native Anime and Asian Cinema & TV menus, and Seren-style calendars.
 
@@ -57,7 +57,7 @@ The full per-version list of changes is in [`changelog.txt`](repo/plugin.video.t
 ### Simkl Service
 - **Auth:** Simkl AUTH V2 code sign-in with a QR code
 - **Watched indicators:** local database unioned with Trakt and MDBList (anime included)
-- **Context menu:** mark watched / unwatched, plan to watch, hold, drop, set as watching, rating
+- **Context menu:** mark watched / unwatched, unwatched seasons and episodes, plan to watch, hold, drop, set as watching, rating
 - **Scrobbler:** reports progress on pause, marks watched at ≥ 75%, and clears the server resume point when it finishes
 - **Menus:** Plan to Watch, Recently Watched, Watching, On Hold, Dropped, In-Progress (Movies / TV shows / Combined), Next Up, Account Info
 - **Cross-device resume:** movies, and the episodes of regular shows whose season numbering matches TMDb's (anime excluded), with a progress bar in every list
