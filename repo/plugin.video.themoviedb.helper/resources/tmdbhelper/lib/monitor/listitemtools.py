@@ -1,6 +1,6 @@
 import xbmcgui
 from tmdbhelper.lib.addon.plugin import get_infolabel, get_condvisibility, get_localized, get_setting, get_skindir
-from tmdbhelper.lib.addon.logger import kodi_try_except
+from tmdbhelper.lib.addon.logger import kodi_try_except, kodi_log
 from jurialmunkey.window import get_property, get_current_window
 from tmdbhelper.lib.monitor.common import CommonMonitorFunctions, SETMAIN_ARTWORK, SETPROP_RATINGS
 from tmdbhelper.lib.monitor.itemdetails import ListItemDetails
@@ -10,6 +10,7 @@ from tmdbhelper.lib.monitor.skinsettings import SkinSettings
 from tmdbhelper.lib.items.listitem import ListItem
 from tmdbhelper.lib.files.bcache import BasicCache
 from tmdbhelper.lib.addon.thread import SafeThread
+from tmdbhelper.lib.monitor.studioicons import StudioIcons
 from threading import Lock
 
 CV_USE_LISTITEM = (
@@ -243,7 +244,15 @@ class ListItemMonitorFunctions(CommonMonitorFunctions, ListItemInfoGetter):
         """
         _item = self._item
         _item.get_additional_properties(self.baseitem_properties)
-        _listitem = _item.get_builtitem()
+        # Read now: the OMDb thread replaces the item's infoproperties later
+        _icons = None
+        if self._skin_settings and self._skin_settings.is_enabled('EnableStudioIcons'):
+            _details = _item._itemdetails
+            try:  # an icon problem must not cost the title its info and ratings
+                _icons = StudioIcons(_details.tmdb_type, _details.listitem.get('infoproperties'))
+            except Exception as exc:
+                kodi_log(f'Studio icons: {exc!r}', 1)
+        _listitem = _item.get_builtitem(extra_properties=dict(_icons.ready) if _icons else None)
         _pre_item = self._pre_item
         _detailed = {'artwork': None, 'ratings': None}
 
@@ -269,12 +278,15 @@ class ListItemMonitorFunctions(CommonMonitorFunctions, ListItemInfoGetter):
             # Thread ratings and artwork processing
             t_artwork = SafeThread(target=_process_artwork) if process_artwork else None
             t_ratings = SafeThread(target=_process_ratings) if process_ratings else None
+            t_icons = SafeThread(target=_icons.create) if _icons and _icons.missing else None
             t_artwork.start() if t_artwork else None
             t_ratings.start() if t_ratings else None
+            t_icons.start() if t_icons else None
 
             # Wait for threads to join before readding listitem
             t_artwork.join() if t_artwork else None
             t_ratings.join() if t_ratings else None
+            t_icons.join(2) if t_icons else None  # a slow image server must not hold back the ratings; the icon is then there next time
 
             self.get_property('IsUpdatingRatings', clear_property=True)
 
@@ -287,10 +299,10 @@ class ListItemMonitorFunctions(CommonMonitorFunctions, ListItemInfoGetter):
             self.update_listcontainer_item(
                 _item, _listitem,
                 artwork=_detailed['artwork'] if process_artwork else None,
-                ratings=_detailed['ratings'] if process_ratings else None,
+                ratings={**((_detailed['ratings'] if process_ratings else None) or {}), **(dict(_icons.ready) if _icons else {})} or None,
                 window_id=_window_id, container_id=_container_id)
 
-        if process_artwork or process_ratings:
+        if process_artwork or process_ratings or (_icons and _icons.missing):
             t = SafeThread(target=_process_artwork_ratings)
             t.start()
 

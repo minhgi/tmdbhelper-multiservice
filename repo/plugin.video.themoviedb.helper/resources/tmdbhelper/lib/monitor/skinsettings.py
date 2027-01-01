@@ -26,6 +26,7 @@ class SkinSettings:
         'EnableDesaturate',
         'EnableColors',
         'EnableCurrentWindowImages',
+        'EnableStudioIcons',
     )
 
     @staticmethod

@@ -1,3 +1,6 @@
+v7.6.10
+- New: studio / network logos show whatever the capitals in the coloured studio pack file name, and logos the pack does not have are made from TMDb's logos in the same style (for skins that show them)
+
 v7.6.9
 - Fix: the AniList score and the anime rank numbers could be missing on a title's first visit
 
