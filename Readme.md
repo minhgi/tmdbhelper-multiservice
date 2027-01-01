@@ -145,6 +145,7 @@ WeTrakr has its own sync settings (watched marks, watchlist and collection, resu
 - **Install players from zip:** Settings → Playback → Install players accepts local `.zip` files
 - **Faster ratings:** fetched in parallel instead of one at a time
 - **Settings backup/restore:** timestamped zip of settings, databases, widget cache and players
+- **Studio and network icons (extended colour pack):** to use them you need a **custom skin** that draws them (the stock Titan Bingie Mod does not) and the extra icon add-on **Studio Icons - Coloured - Modded** (`resource.images.studios.coloured`, from the lynxstrike repository), installed and enabled.
 
 ---
 
