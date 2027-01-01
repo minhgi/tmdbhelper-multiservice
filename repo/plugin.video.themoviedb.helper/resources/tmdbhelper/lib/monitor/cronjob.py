@@ -46,6 +46,7 @@ class CronJobMonitor(SafeThread):
             self._do_reset_trakt_lastactivities,
             self._do_check_widget_freshness,  # after the reset above: it reads Trakt's activities fresh and leaves them for the next sync
             self._do_trakt_token_refresh_check,
+            self._do_trakt_refused_notice,
             self._do_wetrakr_renew_check,
             self._do_cleanup_widget_cache,   # Item 5: delete widget_cache/*.json older than 24h (not the saved season / episode / search lists: ep_*.json, se_*.json)
             self._do_cleanup_eplists,        # 7.5.153: once every 24 h, delete the saved season / episode lists whose life is over
@@ -276,6 +277,14 @@ class CronJobMonitor(SafeThread):
             return
         from tmdbhelper.lib.script.method.trakt import get_stats
         get_stats()
+
+    def _do_trakt_refused_notice(self):
+        """ A refused Trakt login is noted by whoever tried to renew it; the notice is shown from here (api/trakt/api.py) """
+        from tmdbhelper.lib.addon.plugin import get_current_setting as get_setting
+        if not get_setting('service_trakt'):
+            return
+        from tmdbhelper.lib.api.trakt.api import show_refused_login_notice
+        show_refused_login_notice()
 
     def _do_service_sign_in_notice(self):
         """ Startup popup for the other services (Trakt has its own check above): from the saved sign-in only, no API call """

@@ -1,3 +1,6 @@
+v7.6.11
+- New: a notice when Trakt refuses the saved login, so you know to authorize again
+
 v7.6.10
 - New: studio / network logos show whatever the capitals in the coloured studio pack file name, and logos the pack does not have are made from TMDb's logos in the same style (for skins that show them)
 

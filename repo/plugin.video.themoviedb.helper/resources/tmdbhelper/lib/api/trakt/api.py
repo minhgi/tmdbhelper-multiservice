@@ -7,6 +7,7 @@ from tmdbhelper.lib.addon.logger import kodi_log
 from tmdbhelper.lib.addon.thread import has_property_lock
 from tmdbhelper.lib.api.api_keys.trakt import CLIENT_ID, CLIENT_SECRET, USER_TOKEN
 from tmdbhelper.lib.api.trakt.content import TraktContent
+import hashlib
 import time
 
 
@@ -66,6 +67,67 @@ class TraktSync:
 
 
 AUTH_URL = 'https://auth.trakt.tv'  # every oauth/... route (device code, token, refresh, revoke); Trakt enforces it from 2027-02-01
+TOKEN_URL = f'{AUTH_URL}/oauth/token'
+REFUSED_LOGIN = 'Trakt.RefusedLogin'      # '<fingerprint>|<time first refused>' of a refresh token Trakt answered invalid_grant to
+SIGNED_OUT_NOTICE = 'Trakt.SignedOutNotice'  # fingerprint of the login already announced in this Kodi session
+REFUSED_WAIT = 120                        # seconds: covers Account Manager's repair at Kodi start (later it only looks every few hours)
+
+
+def _fingerprint(token):
+    return hashlib.sha256(token.encode('utf-8')).hexdigest()[:16] if token else ''
+
+
+def _token_error(response):
+    """ The "error" of a refused token request, '' otherwise """
+    if getattr(response, 'status_code', None) not in (400, 401):
+        return ''
+    try:
+        data = response.json()
+    except ValueError:
+        return ''
+    return str(data.get('error') or '') if isinstance(data, dict) else ''
+
+
+def _note_refused_login(refresh):
+    """ Trakt answered invalid_grant to this refresh token. Only noted here: another add-on that shares the login may have renewed it
+    first, and Account Manager then repairs the stored login. The service shows the notice if the same login is still stored later. """
+    fingerprint = _fingerprint(refresh)
+    if fingerprint and not str(get_property(REFUSED_LOGIN) or '').startswith(f'{fingerprint}|'):
+        get_property(REFUSED_LOGIN, set_property=f'{fingerprint}|{int(time.time())}')
+
+
+def show_refused_login_notice(min_age=REFUSED_WAIT):
+    """ Say once per Kodi session that Trakt refused the saved login. The login itself is never touched here. """
+    value = str(get_property(REFUSED_LOGIN) or '')
+    if not value:
+        return
+    fingerprint, _, since = value.partition('|')
+    try:
+        since = int(since)
+    except ValueError:
+        get_property(REFUSED_LOGIN, clear_property=True)
+        return
+    if time.time() - since < min_age:
+        return
+    from tmdbhelper.lib.addon.plugin import _new_plugin
+    from tmdbhelper.lib.files.futils import json_loads
+    plugin = _new_plugin()
+    if plugin is None:
+        return  # the settings file is being written: look again at the next poll
+    try:
+        stored = (json_loads(plugin.get_setting('trakt_token', 'str') or '{}') or {}).get('refresh_token')
+    except (ValueError, AttributeError):
+        stored = None
+    get_property(REFUSED_LOGIN, clear_property=True)
+    if _fingerprint(stored) != fingerprint:
+        kodi_log('Trakt: the refused login was replaced, no notice needed', 1)
+        return
+    if get_property(SIGNED_OUT_NOTICE) == fingerprint:
+        return
+    get_property(SIGNED_OUT_NOTICE, set_property=fingerprint)
+    kodi_log('Trakt: the saved login was refused (invalid_grant), login kept', 1)
+    Dialog().notification('TMDbHelper', 'Trakt sign-in expired - authorize again in the settings', icon=f'{ADDONPATH}/icon.png')
+
 
 
 class TraktAPI(RequestAPI, TraktContent, TraktSync):
@@ -344,6 +406,13 @@ class TraktAPI(RequestAPI, TraktContent, TraktSync):
         self.auth_dialog.create()
         self.poller()
 
+    def get_simple_api_request(self, request=None, postdata=None, headers=None, method=None):
+        """ get_api_request answers None for a refused request, so the token endpoint's reason is kept here """
+        response = super().get_simple_api_request(request=request, postdata=postdata, headers=headers, method=method)
+        if request == TOKEN_URL:
+            self._refusal.token_error = _token_error(response)
+        return response
+
     def refresh_token(self):
         # Check we haven't attempted too many refresh attempts
         from tmdbhelper.lib.addon.tmdate import set_timestamp
@@ -359,14 +428,18 @@ class TraktAPI(RequestAPI, TraktContent, TraktSync):
         if not self.authorization or not self.authorization.get('refresh_token'):
             kodi_log('Trakt refresh token not found!', 1)
             return
+        sent_refresh_token = self.authorization.get('refresh_token')
         postdata = {
-            'refresh_token': self.authorization.get('refresh_token'),
+            'refresh_token': sent_refresh_token,
             'client_id': self.client_id,
             **self._secret_data(),
             'redirect_uri': 'urn:ietf:wg:oauth:2.0:oob',
             'grant_type': 'refresh_token'}
-        self.authorization = self.get_api_request_json(f'{AUTH_URL}/oauth/token', postdata=postdata)
+        self._refusal.token_error = ''  # a held request never reaches get_simple_api_request
+        self.authorization = self.get_api_request_json(TOKEN_URL, postdata=postdata)
         if not self.authorization or not self.authorization.get('access_token'):
+            if self._refusal.token_error == 'invalid_grant':
+                _note_refused_login(sent_refresh_token)
             kodi_log('Failed to refresh Trakt token!', 2)
             return
         self.on_authenticated(auth_dialog=False)
