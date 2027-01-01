@@ -82,9 +82,9 @@ def get_ratings(self, trakt_type, trakt_id, season=None, episode=None):
         return (None, None)
 
     def _get_url():
-        if episode and season:
+        if episode and season not in (None, ''):
             return f'shows/{trakt_id}/seasons/{season}/episodes/{episode}/ratings'
-        if season:
+        if season not in (None, ''):
             return f'shows/{trakt_id}/seasons/{season}/ratings'
         return f'{trakt_type}s/{trakt_id}/ratings'
 

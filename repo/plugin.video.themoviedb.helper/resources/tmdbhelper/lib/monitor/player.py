@@ -3,7 +3,7 @@ from json import loads
 from threading import RLock
 from jurialmunkey.parser import boolean
 from jurialmunkey.window import get_property
-from tmdbhelper.lib.monitor.average_rating import keep_episode_imdb
+from tmdbhelper.lib.monitor.average_rating import get_average_rating, keep_episode_imdb
 from tmdbhelper.lib.monitor.images import ImageFunctions
 from tmdbhelper.lib.monitor.common import CommonMonitorFunctions, SETPROP_RATINGS, SETMAIN_ARTWORK
 from tmdbhelper.lib.addon.plugin import get_condvisibility, get_infolabel, get_current_setting as get_setting
@@ -1849,12 +1849,21 @@ class PlayerItem():
             SafeThread(target=self._parent.get_trakt_ratings, args=(details, trakt_type), kwargs={'season': self.season, 'episode': self.episode}),
             SafeThread(target=self._parent.get_mdblist_ratings, args=(details, trakt_type), kwargs={'tmdb_id': self.tmdb_id}),
         ]
+        if self.tmdb_type == 'movie':  # these never count for an episode; focused=False = saved scores only
+            threads += [
+                SafeThread(target=self._parent.get_anime_ratings, args=(details, self.tmdb_type, self.tmdb_id)),
+                SafeThread(target=self._parent.get_asian_ratings, args=(details, self.tmdb_type, self.tmdb_id), kwargs={'focused': False}),
+            ]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
         if self.episode not in (None, ''):
             keep_episode_imdb(details['infoproperties'])
+        details['infoproperties'].pop('average_rating', None)
+        average = get_average_rating(details['infoproperties'], self.season if self.tmdb_type == 'tv' else None)
+        if average:
+            details['infoproperties']['average_rating'] = average
 
         return details.get('infoproperties', {})
 

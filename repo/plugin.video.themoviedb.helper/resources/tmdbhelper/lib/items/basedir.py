@@ -2273,6 +2273,9 @@ class ListDetails(ContainerDirectory):
         base_item = ItemBuilder(tmdb_api=self.tmdb_api).get_item(tmdb_type, tmdb_id, season, episode)
         base_item = base_item['listitem'] if base_item else {}
         base_item = self.omdb_api.get_item_ratings(base_item) if self.omdb_api else base_item
+        if self.omdb_api and episode and base_item.get('infoproperties'):
+            from tmdbhelper.lib.monitor.average_rating import keep_episode_imdb
+            keep_episode_imdb(base_item['infoproperties'])
         animation = {v: k for k, v in (self.tmdb_api.genres or {}).items()}.get(16)   # TMDb's name for the Animation genre in your language
         anime = is_anime_item((base_item.get('infoproperties') or {}).get('original_language'), (base_item.get('infolabels') or {}).get('genre'), animation)
         items = get_basedir_details(tmdb_type, tmdb_id, season, episode, base_item, anime=anime)
