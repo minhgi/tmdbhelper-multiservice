@@ -1,3 +1,6 @@
+v7.6.16
+- Fixed: an episode's own IMDb rating was left blank when the show has no IMDb id
+
 v7.6.15
 - Fixed: a special (season 0) could use the show's Trakt score
 - The average rating is also set for the playing title (TMDbHelper.Player.average_rating)

@@ -108,12 +108,14 @@ class OMDb(RequestAPI):
             return item
         ratings = self.get_ratings_awards(imdb_id=imdb_id, cache_only=cache_only)
         imdb_tv_id = _get_item_value(item, key_pairs=[('unique_ids', 'tvshow.tvshow.imdb'), ('unique_ids', 'tvshow.imdb')], starts_with='tt')
+        own = ratings.get('infoproperties') or {}  # read before the show's values fill the gaps
+        own = {f'episode_{k}': own[k] for k in ('imdb_rating', 'imdb_votes') if own.get(k)}
         if imdb_tv_id and imdb_tv_id != imdb_id:
             # Also merge base tv show details
             tv_ratings = self.get_ratings_awards(imdb_id=imdb_tv_id, cache_only=cache_only)
-            own = ratings.get('infoproperties') or {}  # read before the show's values fill the gaps
-            own = {f'episode_{k}': own[k] for k in ('imdb_rating', 'imdb_votes') if own.get(k)}
             ratings['infoproperties'] = merge_two_dicts(tv_ratings.get('infoproperties', {}), ratings.get('infoproperties', {}))
             ratings['infoproperties'].update(own)
+        elif own and not imdb_tv_id and (item.get('infolabels') or {}).get('mediatype') == 'episode':
+            ratings['infoproperties'].update(own)  # the show has no IMDb id: the score looked up is still the episode's
         item['infoproperties'] = merge_two_dicts(item.get('infoproperties', {}), ratings.get('infoproperties', {}))
         return item
