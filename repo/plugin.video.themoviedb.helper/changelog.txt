@@ -1,3 +1,6 @@
+v7.6.12
+- Improved: when Trakt refuses the saved login, Account Manager (if you use it) is asked to repair it before the notice is shown
+
 v7.6.11
 - New: a notice when Trakt refuses the saved login, so you know to authorize again
 

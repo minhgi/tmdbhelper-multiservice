@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <addon id="plugin.video.themoviedb.helper"
-version="7.6.11"
+version="7.6.12"
 name="TMDb Helper"
 provider-name="jurialmunkey">
 <requires>
@@ -32,7 +32,9 @@ provider-name="jurialmunkey">
     <screenshot>resources/screenshot-01.jpg</screenshot>
     <screenshot>resources/screenshot-02.jpg</screenshot>
   </assets>
-  <news>v7.6.11
+  <news>v7.6.12
+- Improved: when Trakt refuses the saved login, Account Manager (if you use it) is asked to repair it before the notice is shown
+v7.6.11
 - New: a notice when Trakt refuses the saved login, so you know to authorize again
 v7.6.10
 - New: studio / network logos show whatever the capitals in the coloured studio pack file name, and logos the pack does not have are made from TMDb&apos;s logos in the same style (for skins that show them)

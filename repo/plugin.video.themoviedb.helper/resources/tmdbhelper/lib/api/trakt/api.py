@@ -1,7 +1,8 @@
+from xbmc import getCondVisibility
 from xbmcgui import Dialog, DialogProgress
 from jurialmunkey.parser import try_int, boolean
 from jurialmunkey.window import get_property
-from tmdbhelper.lib.addon.plugin import get_localized, get_setting, set_setting, ADDONPATH
+from tmdbhelper.lib.addon.plugin import get_localized, get_setting, set_setting, executebuiltin, ADDONPATH
 from tmdbhelper.lib.api.request import RequestAPI
 from tmdbhelper.lib.addon.logger import kodi_log
 from tmdbhelper.lib.addon.thread import has_property_lock
@@ -70,7 +71,11 @@ AUTH_URL = 'https://auth.trakt.tv'  # every oauth/... route (device code, token,
 TOKEN_URL = f'{AUTH_URL}/oauth/token'
 REFUSED_LOGIN = 'Trakt.RefusedLogin'      # '<fingerprint>|<time first refused>' of a refresh token Trakt answered invalid_grant to
 SIGNED_OUT_NOTICE = 'Trakt.SignedOutNotice'  # fingerprint of the login already announced in this Kodi session
-REFUSED_WAIT = 120                        # seconds: covers Account Manager's repair at Kodi start (later it only looks every few hours)
+REFUSED_WAIT = 120                        # seconds: another add-on may renew the shared login meanwhile
+AM_REPAIR = 'accountmgr.trakt.repair'     # window property of Account Manager: 'starting' until its startup sync is through, then 'ready'
+REPAIR_ASKED = 'Trakt.RepairAsked'        # fingerprint of the login Account Manager was already asked to repair
+AM_START_LIMIT = 600                      # seconds: how long a refusal waits for Account Manager to finish starting or become free
+AM_RENEWING = 'accountmgr.trakt.renew.running'  # window property of Account Manager: start time of a renewal or repair
 
 
 def _fingerprint(token):
@@ -96,6 +101,32 @@ def _note_refused_login(refresh):
         get_property(REFUSED_LOGIN, set_property=f'{fingerprint}|{int(time.time())}')
 
 
+def _account_manager_busy():
+    """ Account Manager ignores a repair request while a settings window is open or its own renewal is running. """
+    if getCondVisibility('Window.IsVisible(addonsettings)'):
+        return True
+    try:
+        started = float(get_property(AM_RENEWING, prefix=-1) or 0)
+    except ValueError:
+        return False
+    return bool(started) and time.time() - started < 120
+
+
+def _account_manager_repairs(fingerprint, age):
+    """ True while Account Manager may still repair the stored login: look again at the next poll. """
+    state = str(get_property(AM_REPAIR, prefix=-1) or '')  # not set without an Account Manager that knows the repair
+    if state == 'starting':
+        return age < AM_START_LIMIT
+    if state != 'ready' or get_property(REPAIR_ASKED) == fingerprint:
+        return False
+    if age < AM_START_LIMIT and _account_manager_busy():
+        return True
+    get_property(REPAIR_ASKED, set_property=fingerprint)
+    kodi_log('Trakt: the saved login was refused, asking Account Manager to repair it', 1)
+    executebuiltin('RunScript(script.module.accountmgr,action=traktRepair)')
+    return True
+
+
 def show_refused_login_notice(min_age=REFUSED_WAIT):
     """ Say once per Kodi session that Trakt refused the saved login. The login itself is never touched here. """
     value = str(get_property(REFUSED_LOGIN) or '')
@@ -118,12 +149,16 @@ def show_refused_login_notice(min_age=REFUSED_WAIT):
         stored = (json_loads(plugin.get_setting('trakt_token', 'str') or '{}') or {}).get('refresh_token')
     except (ValueError, AttributeError):
         stored = None
-    get_property(REFUSED_LOGIN, clear_property=True)
     if _fingerprint(stored) != fingerprint:
+        get_property(REFUSED_LOGIN, clear_property=True)
         kodi_log('Trakt: the refused login was replaced, no notice needed', 1)
         return
     if get_property(SIGNED_OUT_NOTICE) == fingerprint:
+        get_property(REFUSED_LOGIN, clear_property=True)
         return
+    if _account_manager_repairs(fingerprint, time.time() - since):
+        return  # the record stays: the next poll sees whether the login was replaced
+    get_property(REFUSED_LOGIN, clear_property=True)
     get_property(SIGNED_OUT_NOTICE, set_property=fingerprint)
     kodi_log('Trakt: the saved login was refused (invalid_grant), login kept', 1)
     Dialog().notification('TMDbHelper', 'Trakt sign-in expired - authorize again in the settings', icon=f'{ADDONPATH}/icon.png')
