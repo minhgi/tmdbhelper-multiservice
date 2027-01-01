@@ -522,6 +522,7 @@ The public README stopped at v6.0.81. Everything below arrived in 6.0.82–7.6.0
 - **Account windows and the invoker button (7.5.229–7.5.231).** The Account Info windows of Trakt, MDBList, Simkl and WeTrakr show the same rows in the same order, each where the service gives it: plan, join date, requests used today and when the limit resets, login expiry, and movie, show, episode, rating and collection numbers. After Authorize, Revoke or Account Info the settings open again on that button. "Toggle Re-Use Language Invoker" asks OK or Cancel first and says that a Kodi restart is needed.
 - **Fixes (7.5.228–7.5.236).** Cross-Service Sync no longer stops part-way after sending a rating or a Dropped / On Hold change to Simkl. Settings and the MDBList sign-in are no longer read as defaults or lost while settings are being saved. Turning *Next page item* on or off rebuilds widgets that were already saved.
 - **7.6.0.** A new version number for the many changes since 7.5.0; the code is the same as 7.5.236.
+- **A notice when Trakt refuses the sign-in (7.6.11).** If Trakt refuses the saved sign-in, TMDb Helper shows *Trakt sign-in expired - authorize again in the settings* once per Kodi session and keeps the saved login. Authorize Trakt again to fix it.
 
 ## 3. First-Time Setup
 
