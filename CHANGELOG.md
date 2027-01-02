@@ -4,6 +4,7 @@ Main changes only, newest first. Notes by version are in [`changelog.txt`](repo/
 
 | Versions | Main changes |
 |----------|--------------|
+| 7.6.18 | New: **Watched seasons** above Watched episodes in the Trakt, MDBList, Simkl and WeTrakr menus: tick seasons and their aired episodes that are not marked watched are marked |
 | 7.6.17 | New: Simkl options has **Unwatched episodes**, as the Trakt, MDBList and WeTrakr menus do. Changed: one startup notice names every signed-in service, Trakt included; the timed "Trakt authorized" pop-up is gone |
 | 7.6.13–7.6.16 | New: an **average rating** out of 10 from the site scores, for skins that show it. Fixed: an episode's IMDb score could be the whole show's (it is now the episode's own, from OMDb, or blank); a special could use the show's Trakt score; an episode with its own IMDb id under a show with none was left blank |
 | 7.6.11–7.6.12 | New: a notice when Trakt refuses the saved sign-in, so you know to authorize again; the saved login is kept |
