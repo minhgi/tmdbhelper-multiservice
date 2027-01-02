@@ -1,3 +1,6 @@
+v7.6.18
+- New: Trakt, MDBList, Simkl and WeTrakr options have Watched seasons, above Watched episodes: tick several seasons and their aired, unwatched episodes are marked watched
+
 v7.6.17
 - New: Simkl options has Unwatched episodes, as Trakt, MDBList and WeTrakr do
 - Changed: one startup notice names every signed-in service, Trakt included, without the seconds

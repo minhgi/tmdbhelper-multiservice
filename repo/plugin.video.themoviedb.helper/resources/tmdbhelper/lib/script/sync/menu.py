@@ -19,6 +19,8 @@ from tmdbhelper.lib.script.sync.unwatch_lists import (
     ItemTraktUnwatchedSeasons, ItemTraktUnwatchedEpisodes, ItemMDbListUnwatchedSeasons, ItemMDbListUnwatchedEpisodes,
     ItemSimklUnwatchedSeasons, ItemSimklUnwatchedEpisodes, ItemWeTrakrUnwatchedSeasons, ItemWeTrakrUnwatchedEpisodes)
 from tmdbhelper.lib.script.sync.watch_lists import ItemTraktWatchedEpisodes, ItemMDbListWatchedEpisodes, ItemSimklWatchedEpisodes, ItemWeTrakrWatchedEpisodes
+from tmdbhelper.lib.script.sync.watch_lists import (
+    ItemTraktWatchedSeasons, ItemMDbListWatchedSeasons, ItemSimklWatchedSeasons, ItemWeTrakrWatchedSeasons)
 from xbmcgui import Dialog
 
 
@@ -58,6 +60,7 @@ class MenuAttributes:
 class Menu(MenuAttributes):
     items = {
         'watched': ItemWatched,
+        'watched_seasons': ItemTraktWatchedSeasons,
         'watched_episodes': ItemTraktWatchedEpisodes,
         'unwatched': ItemUnwatched,
         'unwatched_seasons': ItemTraktUnwatchedSeasons,
@@ -102,6 +105,7 @@ def sync_trakt_item(tmdb_type, tmdb_id, season=None, episode=None, sync_type=Non
 class MDbListMenu(MenuAttributes):
     items = {
         'mdblist_watched': ItemMDbListWatched,
+        'mdblist_watched_seasons': ItemMDbListWatchedSeasons,
         'mdblist_watched_episodes': ItemMDbListWatchedEpisodes,
         'mdblist_unwatched': ItemMDbListUnwatched,
         'mdblist_unwatched_seasons': ItemMDbListUnwatchedSeasons,
@@ -145,6 +149,7 @@ def sync_mdblist_item(tmdb_type, tmdb_id, season=None, episode=None, sync_type=N
 class SimklMenu(MenuAttributes):
     items = {
         'simkl_watched': ItemSimklWatched,
+        'simkl_watched_seasons': ItemSimklWatchedSeasons,
         'simkl_watched_episodes': ItemSimklWatchedEpisodes,
         'simkl_unwatched': ItemSimklUnwatched,
         'simkl_unwatched_seasons': ItemSimklUnwatchedSeasons,
@@ -191,6 +196,7 @@ def sync_simkl_item(tmdb_type, tmdb_id, season=None, episode=None, sync_type=Non
 class WeTrakrMenu(MenuAttributes):
     items = {
         'wetrakr_watched': ItemWeTrakrWatched,
+        'wetrakr_watched_seasons': ItemWeTrakrWatchedSeasons,
         'wetrakr_watched_episodes': ItemWeTrakrWatchedEpisodes,
         'wetrakr_unwatched': ItemWeTrakrUnwatched,
         'wetrakr_unwatched_seasons': ItemWeTrakrUnwatchedSeasons,
